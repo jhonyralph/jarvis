@@ -1,3 +1,17 @@
+# [0.57.0](https://github.com/jhonyralph/jarvis/compare/v0.56.3...v0.57.0) (2026-12-03)
+
+
+### Bug Fixes
+
+* **rotinas:** aviso chega a todos os aparelhos do dono e rotina sem dono para de fingir que rodou ([8ce3f89](https://github.com/jhonyralph/jarvis/commit/8ce3f89fc9691083707d8edc7121122bcef84859))
+* **voz:** Hey Jarvis volta a responder e transcricao para de atrasar (V0) ([cec0255](https://github.com/jhonyralph/jarvis/commit/cec02552c241789351e30c12997757e53b76e7fb))
+
+
+### Features
+
+* **ingles:** prova local de avaliacao de pronuncia (E0) ([8273c82](https://github.com/jhonyralph/jarvis/commit/8273c82be4a0f6138400cb2cb7a5851366c82779))
+* **voz:** Hey Jarvis em camadas contra disparo falso ([963abcf](https://github.com/jhonyralph/jarvis/commit/963abcf4b214ac2abcdb9b491a567ff6ef3664c5))
+
 ## [0.56.3](https://github.com/jhonyralph/jarvis/compare/v0.56.2...v0.56.3) (2026-11-24)
 
 
