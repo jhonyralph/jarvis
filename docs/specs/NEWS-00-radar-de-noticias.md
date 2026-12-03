@@ -14,7 +14,7 @@ links:
   roadmap: "Pedido de 05/09/2026 (Radar de Notícias de IA, nunca cadastrado) ampliado em 02/12/2026 para vários temas"
   design: "Conversa de 2026-12-02 + pesquisa de mercado (ChatGPT Pulse, Gemini Daily Brief, Daily Listen, Alexa Flash Briefing, Particle, Ground News, Feedly Leo, estudo EBU/BBC)"
   adr: "N/A — decisões na seção 6"
-approval_evidence: "Decisões do dono em 2026-12-02 (um relatório por tema; manhã; 1º Hey Jarvis + aba + aviso; sempre com referências). Temas e horário ainda em aberto (D-N1, D-N2)."
+approval_evidence: "Decisões do dono em 2026-12-02 (um relatório por tema; manhã; 1º Hey Jarvis com status + pergunta; aba + aviso; sempre com referências). Temas e horário ainda em aberto (D-N1, D-N2)."
 ---
 
 # Executable spec
@@ -80,10 +80,13 @@ título, 1–3 frases de resumo com marcas `[n]`, selo novo/atualizado, e a list
 título, link, horário).
 
 ### UC-N3 — Briefing no 1º "Hey Jarvis" do dia
-No primeiro "Hey Jarvis" do dia **depois** da coleta, o Jarvis atende o pedido feito e, ao final,
-oferece: "Bom dia. Tenho notícias de N temas — quer ouvir?" Sim → briefing falado (1–2 histórias por
-tema, ≤5 min, fecha com "isso é tudo por hoje"). Não → não oferece de novo nesse dia. A qualquer hora:
-"Jarvis, notícias" / "notícias de IA". Interpretação a confirmar: I-N1.
+No primeiro "Hey Jarvis" do dia **depois** da coleta, o Jarvis atende o pedido feito e, ao final, dá o
+**status** e **pergunta**: "Bom dia. Há novidades em IA (3) e economia (1); BH sem novidades. Quer que
+eu traga?" Sim → briefing falado (1–2 histórias por tema, ≤5 min, fecha com "isso é tudo por hoje");
+"só IA" → só aquele tema. Não → não oferece de novo nesse dia (continua na aba e no aviso). Sem nada
+novo em nenhum tema → não pergunta. A qualquer hora: "Jarvis, notícias" / "notícias de IA".
+(Confirmado pelo dono em 2026-12-02: "vale a pergunta e trazer o status de que há novidade e se é para
+trazer elas.")
 
 ### UC-N4 — Aviso de manhã
 Um único aviso (todos os temas) no celular quando os relatórios ficam prontos, respeitando horário de
@@ -145,8 +148,7 @@ aviso; referências sempre; perguntas de acompanhamento.
 Em aberto:
 - **D-N1** Temas iniciais (ex.: IA, economia, BH?).
 - **D-N2** Horário da coleta/aviso (sugestão: coleta 06:00, aviso 06:30) e horário de silêncio.
-- **I-N1** Confirmar UC-N3: no 1º Hey Jarvis do dia o Jarvis **atende o pedido primeiro** e só
-  depois oferece o briefing (em vez de abrir o dia com as notícias).
+- ~~I-N1~~ Fechada em 2026-12-02: status por tema + pergunta (ver UC-N3).
 
 ## 7) Plano em fases
 
