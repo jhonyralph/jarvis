@@ -38,7 +38,12 @@ function hotwords(): string {
 }
 
 /** Resultado completo de uma transcrição: texto, idioma usado e confiança 0..1 (quando o serviço informa). */
-export interface Transcription { text: string; lang?: string; conf?: number }
+export interface Transcription {
+  text: string; lang?: string; conf?: number;
+  /** Diagnóstico do serviço: duração do áudio, fala que sobrou depois do detector e tempo de decodificação
+   *  (sem a espera na fila). Ausentes num serviço antigo. */
+  audioMs?: number; speechMs?: number; workMs?: number;
+}
 interface Pending { resolve: (result: Transcription) => void; reject: (e: Error) => void; timer: NodeJS.Timeout; }
 
 let proc: ChildProcessWithoutNullStreams | null = null;
@@ -109,24 +114,34 @@ async function spawnProc(): Promise<void> {
     const p = pending.get(id); if (!p) return;
     pending.delete(id); clearTimeout(p.timer);
     if (o.error) p.reject(new Error("STT: " + o.error));
-    else p.resolve({ text: String(o.text || ""), lang: typeof o.lang === "string" ? o.lang : undefined, conf: typeof o.conf === "number" ? o.conf : undefined });
+    else p.resolve({ text: String(o.text || ""), lang: typeof o.lang === "string" ? o.lang : undefined, conf: typeof o.conf === "number" ? o.conf : undefined,
+      audioMs: typeof o.audioMs === "number" ? o.audioMs : undefined, speechMs: typeof o.speechMs === "number" ? o.speechMs : undefined, workMs: typeof o.workMs === "number" ? o.workMs : undefined });
   });
   // O serviço prefixa os diagnósticos DELE com "[stt]"; o resto do stderr é progresso de
   // carga de modelo e não interessa. Antes isto descartava tudo, então um aviso do serviço
   // (ex.: "este Mac roda STT só em CPU") não chegava a lugar nenhum — nem ao hub.log.
+  // As últimas linhas do resto ficam guardadas para o caso de o serviço MORRER: em 2026-11 ele
+  // morreu sem deixar rastro (o próximo pedido pagou 15-20 s de arranque) e o traceback se perdia.
   let errTail = "";
+  const lastErr: string[] = [];
   child.stderr.on("data", (d) => {
     errTail += String(d);
     const lines = errTail.split(/\r?\n/);
     errTail = lines.pop() || "";
     for (const line of lines) {
+      if (line.trim()) { lastErr.push(line.slice(0, 300)); if (lastErr.length > 8) lastErr.shift(); }
       if (!line.startsWith("[stt]")) continue;
       console.warn(line);
       log.info("stt_service", { line });
     }
   });
   child.on("error", (e) => { if (!started) readyReject(e); if (proc === child) killProc(e instanceof Error ? e : new Error(String(e))); });
-  child.on("close", () => { if (!started) readyReject(new Error("STT: serviço encerrou antes de ficar pronto")); if (proc === child) killProc(new Error("STT: serviço encerrou")); });
+  child.on("close", (code, signal) => {
+    // Saída esperada = o próprio Hub matou (killProc já trocou `proc`). Qualquer outra é queda.
+    if (proc === child) log.warn("stt_exit", { code, signal, started, upMs: Date.now() - tSpawn, pending: pending.size, streams: streamListeners.size, stderr: lastErr.join("\n").slice(-1500) });
+    if (!started) readyReject(new Error("STT: serviço encerrou antes de ficar pronto"));
+    if (proc === child) killProc(new Error("STT: serviço encerrou"));
+  });
   ready = voiceDeadline(ready, 30_000, "STT: inicialização excedeu 30 segundos", () => { if (proc === child) killProc(new Error("STT: inicialização sem resposta")); });
   return ready;
 }
@@ -177,13 +192,23 @@ export async function transcribeDetailed(audio: Buffer, opts: { lang?: string; l
     const langs = Array.isArray(opts.langs) && opts.langs.length ? opts.langs : null;
     const req = JSON.stringify({ id, path, lang: lang || null, langs, hotwords: hotwords() }) + "\n";
     return await new Promise<Transcription>((resolve, reject) => {
-      // whisper_service.py processa UM pedido por vez (loop single-threaded): se este travar,
+      // whisper_service.py decodifica UM pedido por vez (a transcrição final passa na frente das
+      // gravações em andamento, mas não de outra transcrição): se este travar,
       // qualquer pedido subsequente ficaria preso atrás dele e estouraria o mesmo timeout, um a
       // um, indefinidamente. Tratamos o timeout como sinal de processo travado: mata + respawna
       // limpo (killProc rejeita todos os pendentes de uma vez, incluindo este).
-      const timer = setTimeout(() => { killProc(new Error("STT: tempo esgotado; tente novamente ou digite o pedido")); }, Math.max(1, 45_000 - ensureMs));
+      const timer = setTimeout(() => {
+        log.warn("stt_timeout", { ensureMs, waitedMs: Date.now() - tDecode, bytes: audio.length, pending: pending.size, streams: streamListeners.size });
+        killProc(new Error("STT: tempo esgotado; tente novamente ou digite o pedido"));
+        // Já recarrega o modelo: a próxima fala (quase sempre logo em seguida — a continuação do
+        // listener ou o "tentar de novo") pagava 15-23 s de arranque dentro do pedido (nov/2026).
+        // Só aqui, e não na queda do processo, para um serviço que morre ao subir não virar laço. O
+        // atraso dá tempo de o processo morto devolver a memória da GPU (senão o novo cai para a CPU).
+        setTimeout(() => { if (!proc) ensureProc().catch(() => { /* o próximo pedido tenta de novo */ }); }, 2_000).unref?.();
+      }, Math.max(1, 45_000 - ensureMs));
       pending.set(id, {
-        resolve: (result) => { log.debug("stt_transcribe", { ensureMs, decodeMs: Date.now() - tDecode }); resolve(result); },
+        // decodeMs = do pedido à resposta (inclui fila); workMs = só a decodificação, medida no serviço.
+        resolve: (result) => { log.debug("stt_transcribe", { ensureMs, decodeMs: Date.now() - tDecode, bytes: audio.length, audioMs: result.audioMs, speechMs: result.speechMs, workMs: result.workMs, streams: streamListeners.size }); resolve(result); },
         reject, timer,
       });
       try { proc!.stdin.write(req); } catch (e) { pending.delete(id); clearTimeout(timer); reject(e instanceof Error ? e : new Error(String(e))); }

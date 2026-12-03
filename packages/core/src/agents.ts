@@ -2158,8 +2158,13 @@ export class CodexAdapter implements AgentAdapter {
 
   async oneShot(text: string, opts?: SendOpts): Promise<AgentReply> {
     validateModelSelection(await this.capabilities(), opts);
-    // run in ONESHOT_CWD (excluded from the native list) so throwaway prompts don't litter the sidebar
-    const args = ["exec", "--cd", ONESHOT_CWD, "--json"];
+    // run in ONESHOT_CWD (excluded from the native list) so throwaway prompts don't litter the sidebar.
+    // ONESHOT_CWD is not a git repo, and with --ignore-user-config (noMcp, below) Codex no longer sees
+    // the `trust_level = "trusted"` entry for it either, so every internal analysis one-shot died in
+    // ~300 ms with "Not inside a trusted directory and --skip-git-repo-check was not specified" — every
+    // "Hey Jarvis" conversation turn logged 2026-11-10..26 failed this way, without a spoken answer.
+    // The sandbox flags below are what bound the call; the git check only guards against a random folder.
+    const args = ["exec", "--cd", ONESHOT_CWD, "--skip-git-repo-check", "--json"];
     if (opts?.noMcp) {
       // Stateless analysis must not inherit the owner's MCP servers, apps, hooks or UI control.
       // These flags are a required capability: an older CLI rejects them, rather than silently

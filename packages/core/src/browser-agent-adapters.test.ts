@@ -68,6 +68,8 @@ test("stateless conversation adapters enforce read-only tool boundaries and actu
     } else {
       assert.equal(got.argv[got.argv.indexOf("--sandbox") + 1], "read-only");
       assert.ok(got.argv.includes("--ignore-user-config"));
+      // Without the user config Codex ignores the oneshot folder's trust entry; the folder is not a git repo.
+      assert.ok(got.argv.includes("--skip-git-repo-check"));
       const disabled = got.argv.filter((_: string, i: number) => got.argv[i - 1] === "--disable");
       for (const tool of ["apps", "plugins", "hooks", "browser_use", "computer_use", "shell_tool", "unified_exec"]) assert.ok(disabled.includes(tool));
     }

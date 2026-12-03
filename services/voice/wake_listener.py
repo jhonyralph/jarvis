@@ -961,6 +961,13 @@ def main():
                 model.reset()
             except Exception as e:
                 report_cycle_error(e)
+                # Um MemoryError no meio de model.predict (visto no wake.log, em
+                # _streaming_melspectrogram) deixa o buffer de espectrograma sem os quadros que
+                # falharam: o detector passa a ver audio "emendado". Limpa o estado e recomeca do zero.
+                try:
+                    model.reset()
+                except Exception:
+                    pass
     except KeyboardInterrupt:
         pass
     finally:

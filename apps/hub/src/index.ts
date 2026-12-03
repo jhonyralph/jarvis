@@ -4047,6 +4047,14 @@ async function conversationRequest(ws: WebSocket, msg: any, text: string): Promi
     conversationLedger.update(principal, clientId, { status: "failed", error: message });
     send(ws, { t: "conversation_reply", requestId: clientId, text: message, error: true });
     sendConversationInbox(ws);
+    // V0 (2026-12-02): a falha encerrava em SILÊNCIO — quem disse "Hey Jarvis" não ouvia nada e a
+    // medição só fechava o turno 30 min depois, como "no_audio" (14 de 30 turnos em nov/2026).
+    if (msg.t === "voice") voiceTurns.end(voiceKey(rid, origin), "error");
+    if (msg.speak === true && !stopped && (conversationSpeechEpoch.get(principal) || 0) === speechEpoch) {
+      const spoken = "Não consegui responder agora. Tente de novo em instantes.";
+      try { speech.useDevice(ws); const wav = await synthesize(spoken, VOICE); enqueueSpeech(LOCAL_ID, conversationId, { audio: wav.toString("base64"), text: spoken }, [ws]); }
+      catch { /* a resposta em texto já foi; a fala é best-effort */ }
+    }
   }
 }
 const executionPrincipalContext = new AsyncLocalStorage<string>();
