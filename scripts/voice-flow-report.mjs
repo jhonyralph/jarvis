@@ -69,6 +69,13 @@ export function summarize(events) {
       fimDaContinuacao: count(flow.filter((e) => e.phase === "follow_end"), (e) => e.reason),
       continuacoesPorChamado: stats(flow.filter((e) => e.phase === "follow_end").map((e) => e.follows)),
       recusadas: flow.filter((e) => e.phase === "rejected").length,
+      // 2ª camada (2026-12-02): antes do bipe o Hub transcreve o trecho do disparo. "recusado" = disparo
+      // descartado sem bipe (não entra em `deteccoes`); "sem_resposta"/"erro"/"sem_hub" = aceito por falha aberta.
+      confirmacao: {
+        porVeredito: count(flow.filter((e) => e.phase === "verify"), (e) => e.reason),
+        tempoMs: stats(flow.filter((e) => e.phase === "verify" && e.reason !== "desligado").map((e) => e.sttMs)),
+        scoreRecusados: stats(flow.filter((e) => e.phase === "verify" && e.reason === "recusado").map((e) => e.score)),
+      },
     },
     fimDeFala: {
       porMotivo: count(endpoints, (e) => `${e.source || "?"}:${e.reason}`),

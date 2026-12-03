@@ -1556,7 +1556,7 @@ function wakeTokenOk(value: unknown): boolean {
 function isLocalWakeMsg(ip: string, msg: any): boolean {
   if (!guard.isLoopback(ip)) return false;
   if (!wakeTokenOk(msg?.wakeToken)) return false;
-  if (msg.t === "wake_hello" || msg.t === "wake_event" || msg.t === "wake_status") return true;
+  if (msg.t === "wake_hello" || msg.t === "wake_event" || msg.t === "wake_status" || msg.t === "wake_verify") return true;
   // Gravação acompanhada (2026-10-27): o listener manda o áudio enquanto você fala e o Hub decide o fim
   // da fala, como no app — antes ele cortava por uma pausa fixa de 0,7 s e num teto de 12 s.
   if (msg.t === "voice_stream_open" || msg.t === "voice_stream_chunk" || msg.t === "voice_stream_close") return true;
@@ -7004,6 +7004,22 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
     wakeListener.delivery = { pending: Math.max(0, Number(msg.delivery?.pending) || 0), failed: Math.max(0, Number(msg.delivery?.failed) || 0), error: typeof msg.delivery?.error === "string" ? msg.delivery.error.slice(0, 300) : undefined };
     log.info("wake_status", { mic: wakeListener.mic, error: wakeListener.micError, device: wakeListener.device });
     broadcastWakeState(); return true;
+  }
+  if (msg.t === "wake_verify") {
+    // 2ª camada do "Hey Jarvis" (2026-12-02): 45 de 61 disparos de nov/2026 vieram sem ninguém falando
+    // (som ambiente no microfone da webcam), e a nota do detector não separava acerto de erro. Como a
+    // verificação da Alexa, o listener manda os ~2 s em volta do disparo e só toca o bipe se a
+    // transcrição ouvir "Jarvis". Sem glossário (ele puxaria a própria palavra). O texto volta só para
+    // o listener desta máquina; nada dele vai para o log do Hub.
+    if (!wakeClients.has(ws)) return true;
+    const id = typeof msg.id === "string" ? msg.id.slice(0, 40) : "";
+    const audio = typeof msg.audio === "string" ? msg.audio : "";
+    if (!id || !audio || audio.length > 400_000) { send(ws, { t: "wake_verify_result", id, error: "pedido inválido" }); return true; }
+    const t0 = Date.now();
+    transcribeDetailed(Buffer.from(audio, "base64"), { ext: "wav", hotwords: false })
+      .then((r) => send(ws, { t: "wake_verify_result", id, text: String(r.text || "").slice(0, 200), ms: Date.now() - t0 }))
+      .catch((e) => send(ws, { t: "wake_verify_result", id, error: String((e as Error)?.message || e).slice(0, 200) }));
+    return true;
   }
   if (msg.t === "wake_event") {
     // Monitoramento do fluxo (2026-10-27): o listener manda cada etapa (detecção, captura, continuação)

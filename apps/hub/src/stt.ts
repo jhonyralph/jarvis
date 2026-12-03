@@ -176,7 +176,9 @@ export async function openTranscriptionStream(sid: string, opts: { lang?: string
 }
 
 /** Como `transcribe`, mas com idioma usado e confiança — e aceitando um CONJUNTO de idiomas. */
-export async function transcribeDetailed(audio: Buffer, opts: { lang?: string; langs?: string[]; ext?: string } = {}): Promise<Transcription> {
+/** `hotwords: false` transcreve SEM o glossário. A confirmação do "Hey Jarvis" precisa disso: o glossário
+ *  começa com "Jarvis" e puxaria o Whisper a escrever exatamente a palavra que se quer verificar. */
+export async function transcribeDetailed(audio: Buffer, opts: { lang?: string; langs?: string[]; ext?: string; hotwords?: boolean } = {}): Promise<Transcription> {
   const lang = opts.lang, ext = opts.ext || "webm";
   // `ext` comes straight from the client — a value like "../../evil.cmd" would write outside tmp.
   // Allow only a short alphanumeric extension; anything else falls back to a safe default.
@@ -190,7 +192,7 @@ export async function transcribeDetailed(audio: Buffer, opts: { lang?: string; l
     const tDecode = Date.now();
     const id = ++seq;
     const langs = Array.isArray(opts.langs) && opts.langs.length ? opts.langs : null;
-    const req = JSON.stringify({ id, path, lang: lang || null, langs, hotwords: hotwords() }) + "\n";
+    const req = JSON.stringify({ id, path, lang: lang || null, langs, hotwords: opts.hotwords === false ? "" : hotwords() }) + "\n";
     return await new Promise<Transcription>((resolve, reject) => {
       // whisper_service.py decodifica UM pedido por vez (a transcrição final passa na frente das
       // gravações em andamento, mas não de outra transcrição): se este travar,

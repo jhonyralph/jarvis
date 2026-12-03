@@ -10,7 +10,9 @@ Run:  python wake_listener.py         (Hub must be running on ws://127.0.0.1:457
 Env:  JARVIS_HUB_WS, JARVIS_WAKE_SESSION(=voice), JARVIS_WAKE_MODEL(=hey_jarvis),
       JARVIS_WAKE_THRESHOLD(=0.5), JARVIS_WAKE_LANG(=pt), JARVIS_WAKE_MODEL_FILE,
       JARVIS_WAKE_DEVICE (trecho do nome ou indice do microfone; vazio = padrao do Windows),
-      JARVIS_WAKE_SILENT_SECS(=10). O launcher (scripts/start-wake.ps1) le ~/.jarvis/hub.env.
+      JARVIS_WAKE_SILENT_SECS(=10), JARVIS_WAKE_VAD(=0.5), JARVIS_WAKE_VERIFY(=1|shadow|0),
+      JARVIS_WAKE_VERIFY_TIMEOUT(=1.5), JARVIS_WAKE_KEEP_CLIPS_DAYS(=14).
+      O launcher (scripts/start-wake.ps1) le ~/.jarvis/hub.env.
 """
 from __future__ import annotations
 
@@ -19,12 +21,15 @@ import io
 import json
 import os
 import queue
+import re
 import sys
 import tempfile
 import threading
 import time
 import traceback
+import unicodedata
 import wave
+from collections import deque
 
 # OpenBLAS (numpy/scipy) reserva um buffer POR NUCLEO ao ser importado: ~750 MB de memoria
 # comprometida por copia numa CPU de 28 threads, sem uso nenhum - o trabalho pesado aqui roda no
@@ -124,6 +129,40 @@ WINDOW_STALE_SECS = 3.0
 # propria voz do Jarvis pelo alto-falante, entao enquanto ele fala o limiar e mais alto.
 BARGE_IN = os.environ.get("JARVIS_WAKE_BARGE_IN", "1") != "0"
 BARGE_THRESHOLD = float(os.environ.get("JARVIS_WAKE_BARGE_THRESHOLD", str(max(THRESHOLD, 0.7))))
+# Disparos falsos (2026-12-02): em nov/2026, 45 de 61 "Hey Jarvis" vieram sem ninguem falar depois do
+# bipe — som ambiente no microfone da webcam, 13 deles entre 5 h e 7 h — e a nota do detector era a mesma
+# nos acertos e nos erros (mediana 0,84 x 0,86), entao subir o limiar nao resolvia. Camadas, como Alexa
+# e Siri fazem: (1) o detector so aceita o disparo se o detector de voz (Silero, embutido no
+# openWakeWord) tambem ouvir voz humana; (2) antes do bipe, os ~2 s em volta do disparo vao ao Hub, que
+# transcreve SEM glossario, e o bipe so toca se ouvir "Jarvis" — sem resposta a tempo, aceita (nao perder
+# um chamado de verdade porque o Hub demorou); (3) cada disparo fica guardado aqui por alguns dias, com o
+# veredito e se a pessoa falou depois, para calibrar as camadas com dado real.
+VAD_THRESHOLD = float(os.environ.get("JARVIS_WAKE_VAD", "0.5"))
+_verify_env = os.environ.get("JARVIS_WAKE_VERIFY", "1").strip().lower()
+VERIFY = "off" if _verify_env in ("0", "off", "no") else "shadow" if _verify_env == "shadow" else "enforce"
+VERIFY_TIMEOUT = max(0.3, float(os.environ.get("JARVIS_WAKE_VERIFY_TIMEOUT", "1.5")))
+PREROLL_SECS = 2.0
+PREROLL_FRAMES = int(PREROLL_SECS * SR / FRAME)
+CLIP_DAYS = float(os.environ.get("JARVIS_WAKE_KEEP_CLIPS_DAYS", "14"))
+CLIP_MAX_FILES = 2000  # teto de seguranca (~2 s de audio = ~64 KB por disparo; 2000 = ~130 MB)
+CLIP_DIR = os.path.join(os.environ.get("JARVIS_HOME") or os.path.expanduser("~"), ".jarvis", "wake-clips")
+# Como o Whisper escreve "Jarvis" em pt-BR: "Jarvis", "Javis", "Jervis", "Djarvis", "Charvis", "Jarbas",
+# "Jar vis". Prefixo restrito de proposito: "Paris", "garis", "jardim" e "Travis" NAO passam.
+_WAKE_WORD_RX = re.compile(r"^(dj|j|g|ch|x|y|h)?[aeiy]h?r?[vbw][iey]+[sz]?$")
+_WAKE_WORD_EXTRA = {"jarbas", "jarvas", "jarves"}
+
+
+def heard_wake_word(text: str) -> bool:
+    """O texto transcrito do trecho do disparo contem algo que soa como "Jarvis"?"""
+    norm = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode("ascii").lower()
+    tokens = re.findall(r"[a-z]+", norm)
+    candidates = tokens + [a + b for a, b in zip(tokens, tokens[1:])]
+    # Sem "r", a palavra tem de ter "v" E terminar em s/z ("Javis"): "Gabi" e "Jave" ("Jave e o nome de
+    # Deus", medido em 02/12) sao outras palavras, nao o Jarvis mal ouvido.
+    return any(4 <= len(c) <= 8 and (c in _WAKE_WORD_EXTRA or (_WAKE_WORD_RX.match(c) and ("r" in c or ("v" in c and c[-1] in "sz"))))
+               for c in candidates)
+
+
 # Entradas que NAO sao microfone: loopback do som do PC (o Jarvis se acordaria com um video dizendo
 # "Hey Jarvis") e os "mapeadores" virtuais do Windows. Nunca viram reserva automatica.
 _NOT_A_MIC = ("mapeador", "mapper", "driver de captura", "primary sound capture", "mixagem", "stereo mix",
@@ -236,6 +275,8 @@ def start_ws():
                     _window["pending"] = None
         elif t in ("voice_stream_ready", "voice_endpoint", "voice_stream_failed", "unauth"):
             _stream_event(m)
+        elif t == "wake_verify_result":
+            _verify_event(m)
         elif t == "wake_state":
             armed = bool(m.get("enabled", True))
             if armed != state["armed"]:
@@ -755,6 +796,120 @@ def identify_speaker(wav_path: str):
         return None
 
 
+# ----------------------------- disparos: confirmacao + registro -------------------------
+_verify = {"id": None, "event": threading.Event(), "result": None}
+
+
+def _verify_event(m):
+    if m.get("id") and m.get("id") == _verify["id"]:
+        _verify["result"] = m
+        _verify["event"].set()
+
+
+def wav_b64(pcm: np.ndarray) -> str:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(pcm.astype(np.int16).tobytes())
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def verify_wake(stream, ws, clip: np.ndarray):
+    """2a camada: o Hub transcreve o trecho do disparo e o bipe so toca se ouvir "Jarvis".
+    Devolve (veredito, texto, ms). Sem Hub ou sem resposta a tempo -> nao recusa (falha aberta)."""
+    if VERIFY == "off":
+        return "desligado", "", 0
+    vid = "wv" + os.urandom(6).hex()
+    _verify.update(id=vid, result=None)
+    _verify["event"].clear()
+    t0 = time.time()
+    if not _hub_send(ws, {"t": "wake_verify", "id": vid, "audio": wav_b64(clip)}):
+        _verify["id"] = None
+        return "sem_hub", "", 0
+    deadline = t0 + VERIFY_TIMEOUT
+    while not _verify["event"].is_set() and time.time() < deadline:
+        try:
+            stream.read(FRAME)  # o microfone segue fluindo; o que entra antes do bipe nao e o pedido
+        except Exception:
+            break
+    _verify["id"] = None
+    ms = int((time.time() - t0) * 1000)
+    result = _verify["result"]
+    if result is None:
+        return "sem_resposta", "", ms
+    if result.get("error"):
+        return "erro", "", ms
+    text = str(result.get("text") or "")
+    return ("aceito" if heard_wake_word(text) else "recusado"), text, ms
+
+
+def save_clip(clip: np.ndarray, meta: dict):
+    """3a camada: guarda o trecho do disparo + o que se sabe dele. So nesta maquina; some em CLIP_DAYS."""
+    if CLIP_DAYS <= 0:
+        return None
+    try:
+        folder = os.path.join(CLIP_DIR, time.strftime("%Y%m%d"))
+        os.makedirs(folder, exist_ok=True)
+        base = os.path.join(folder, time.strftime("%H%M%S") + "_" + (meta.get("flow") or os.urandom(4).hex()))
+        with wave.open(base + ".wav", "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(SR)
+            w.writeframes(clip.astype(np.int16).tobytes())
+        with open(base + ".json", "w", encoding="utf-8") as fh:
+            json.dump(meta, fh, ensure_ascii=False)
+        return base
+    except Exception as e:  # noqa: BLE001 - registro e acessorio; nunca derruba a escuta
+        print("[wake] nao consegui guardar o disparo: " + str(e), flush=True)
+        return None
+
+
+def update_clip(base, **fields):
+    if not base:
+        return
+    try:
+        with open(base + ".json", "r", encoding="utf-8") as fh:
+            meta = json.load(fh)
+        meta.update(fields)
+        with open(base + ".json", "w", encoding="utf-8") as fh:
+            json.dump(meta, fh, ensure_ascii=False)
+    except Exception as e:  # noqa: BLE001
+        print("[wake] nao consegui atualizar o disparo: " + str(e), flush=True)
+
+
+def prune_clips(now: float | None = None):
+    """Apaga pastas de dia mais velhas que CLIP_DAYS e, se passar do teto, os disparos mais antigos."""
+    if not os.path.isdir(CLIP_DIR):
+        return
+    now = time.time() if now is None else now
+    try:
+        days = sorted(d for d in os.listdir(CLIP_DIR) if re.fullmatch(r"\d{8}", d))
+        for d in days:
+            try:
+                age = now - time.mktime(time.strptime(d, "%Y%m%d"))
+            except ValueError:
+                continue
+            if CLIP_DAYS <= 0 or age > (CLIP_DAYS + 1) * 86400:
+                for name in os.listdir(os.path.join(CLIP_DIR, d)):
+                    os.unlink(os.path.join(CLIP_DIR, d, name))
+                os.rmdir(os.path.join(CLIP_DIR, d))
+        files = sorted(
+            os.path.join(CLIP_DIR, d, n)
+            for d in os.listdir(CLIP_DIR) if os.path.isdir(os.path.join(CLIP_DIR, d))
+            for n in os.listdir(os.path.join(CLIP_DIR, d)) if n.endswith(".wav")
+        )
+        for wav_path in files[: max(0, len(files) - CLIP_MAX_FILES)]:
+            for path in (wav_path, wav_path[:-4] + ".json"):
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
+    except Exception as e:  # noqa: BLE001
+        print("[wake] limpeza dos disparos falhou: " + str(e), flush=True)
+
+
 # ----------------------------- main loop -----------------------------------
 _cycle_err = {"sig": None, "count": 0, "at": 0.0}
 
@@ -817,11 +972,12 @@ def listen_and_send(stream, ws):
     if not spoke or pcm.size < SR // 2:  # ninguem falou / < 0.5 s -> ruido
         chime(CHIME_MISS)
         wake_log(ws, "miss", secs=round(pcm.size / SR, 1))
-        return
+        return False
     chime(CHIME_GOT, stream)
     if not send_utterance(ws, pcm, hub_ok):
-        return
+        return True
     follow_ups(stream, ws, hub_ok)
+    return True
 
 
 def run_window(stream, ws, w):
@@ -858,9 +1014,15 @@ def main():
         print("[wake] nao consegui listar dispositivos: " + str(error), flush=True)
 
     kwargs = {"inference_framework": "onnx"}
+    if VAD_THRESHOLD > 0:
+        kwargs["vad_threshold"] = VAD_THRESHOLD  # 1a camada: so dispara com voz humana (Silero)
     model = Model(wakeword_models=[WAKE_FILE] if WAKE_FILE else [WAKE_NAME], **kwargs)
     key = next(iter(model.models.keys()))
-    print(f"[wake] listening for '{key}' (threshold {THRESHOLD}) — say 'Hey Jarvis'", flush=True)
+    print(f"[wake] listening for '{key}' (threshold {THRESHOLD}, vad {VAD_THRESHOLD or 'off'}, confirmacao {VERIFY}, "
+          f"disparos guardados {CLIP_DAYS:g} dias) — say 'Hey Jarvis'", flush=True)
+    prune_clips()
+    last_prune = time.time()
+    preroll = deque(maxlen=PREROLL_FRAMES)
 
     ws = start_ws()
     stream = open_mic()
@@ -885,6 +1047,10 @@ def main():
                 dead = 0
                 continue
             frame = block[:, 0] if block.ndim > 1 else block
+            preroll.append(frame.copy())
+            if time.time() - last_prune > 6 * 3600:
+                prune_clips()
+                last_prune = time.time()
             # Reserva aberta na thread de busca: assume se o atual continua mudo; senao, descarta.
             ready = take_fallback()
             if ready is not None:
@@ -952,11 +1118,29 @@ def main():
                     n = stream.read_available
                     if n > 0:
                         stream.read(n)  # o que entrou enquanto a fala parava e a voz do proprio Jarvis
+                    clip_base = None
                 else:
-                    print(f"[wake] detected (score {score:.2f}) -> capturing", flush=True)
+                    clip = np.concatenate(list(preroll)) if preroll else frame.copy()
+                    verdict, heard, verify_ms = verify_wake(stream, ws, clip)
+                    clip_base = save_clip(clip, {
+                        "flow": _flow["id"], "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "score": round(float(score), 3),
+                        "device": current.get("name") or "", "vad": VAD_THRESHOLD, "verify": VERIFY,
+                        "verdict": verdict, "heard": heard, "verifyMs": verify_ms,
+                    })
+                    wake_log(ws, "verify", reason=verdict, sttMs=verify_ms, chars=len(heard), score=round(float(score), 3))
+                    if verdict == "recusado" and VERIFY == "enforce":
+                        # Disparo sem "Jarvis" no trecho: cancela calado, sem bipe (como a Alexa).
+                        print(f"[wake] disparo descartado (score {score:.2f}): nao ouvi 'Jarvis'", flush=True)
+                        preroll.clear()
+                        model.reset()
+                        _flow["id"] = None
+                        continue
+                    print(f"[wake] detected (score {score:.2f}, confirmacao {verdict}) -> capturing", flush=True)
                 wake_log(ws, "capturing", score=round(float(score), 3), device=(current.get("name") or "")[:60])
                 model.reset()
-                listen_and_send(stream, ws)
+                spoke_after = listen_and_send(stream, ws)
+                update_clip(clip_base, spokeAfter=bool(spoke_after))
+                preroll.clear()
                 _flow["id"] = None
                 model.reset()
             except Exception as e:

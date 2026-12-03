@@ -6,6 +6,8 @@ const L = (o) => JSON.stringify({ t: "2026-10-27T15:00:00.000Z", lvl: "info", ..
 const log = [
   L({ ev: "hub_boot", version: "x" }),
   L({ ev: "voice_flow_config", endpoint: { maxSilenceMs: 3500 }, mergeMs: 10000 }),
+  L({ ev: "wake_flow", phase: "verify", flow: "wf0", reason: "recusado", sttMs: 410, score: 0.84 }),
+  L({ ev: "wake_flow", phase: "verify", flow: "wf1", reason: "aceito", sttMs: 380, score: 0.8 }),
   L({ ev: "wake_detect", score: 0.8, flow: "wf1" }),
   L({ ev: "wake_flow", phase: "capture", flow: "wf1", end: "pausa_neutra", secs: 6.5, readyMs: 120, followUp: false }),
   L({ ev: "voice_stream_endpoint", source: "wake", reason: "pausa_neutra", silenceMs: 1400, speechMs: 5000, shape: "unknown" }),
@@ -20,13 +22,16 @@ const log = [
 
 test("lê só os eventos de voz e ignora linha quebrada", () => {
   const ev = parseLines(log);
-  assert.equal(ev.length, 10);
+  assert.equal(ev.length, 12);
   assert.ok(!ev.some((e) => e.ev === "hub_boot"));
 });
 
 test("resume cada etapa do fluxo", () => {
   const s = summarize(parseLines(log));
   assert.equal(s.heyJarvis.deteccoes, 1);
+  assert.deepEqual(s.heyJarvis.confirmacao.porVeredito, { recusado: 1, aceito: 1 });
+  assert.equal(s.heyJarvis.confirmacao.tempoMs.max, 410);
+  assert.equal(s.heyJarvis.confirmacao.scoreRecusados.p50, 0.84);
   assert.deepEqual(s.heyJarvis.capturas.porFim, { pausa_neutra: 2 });
   assert.equal(s.heyJarvis.capturas.continuacoes, 1);
   assert.deepEqual(s.heyJarvis.fimDaContinuacao, { silencio: 1 });
