@@ -1,3 +1,10 @@
+# [0.58.0](https://github.com/jhonyralph/jarvis/compare/v0.57.0...v0.58.0) (2026-12-03)
+
+
+### Features
+
+* **noticias:** radar de noticias por tema com triagem, resumo com fontes e aba Noticias (NEWS-00 N1) ([322358b](https://github.com/jhonyralph/jarvis/commit/322358bc888c4525aad12dd9e2b3f341d79a3ac5))
+
 # [0.57.0](https://github.com/jhonyralph/jarvis/compare/v0.56.3...v0.57.0) (2026-12-03)
 
 
