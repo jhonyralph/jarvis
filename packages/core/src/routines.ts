@@ -40,6 +40,14 @@ export interface Routine {
 
 export interface RoutineBinding { principalId: string; deviceId?: string }
 
+/** Rotina LEGADA (criada antes da autenticação, sem `principalId`) não pode rodar com a auth ligada:
+ *  o Hub não dá trabalho de fundo a uma identidade adivinhada. O agendador precisa saber disso ANTES
+ *  de carimbar `lastRunAt` — senão a data avança todo dia como se a rotina tivesse rodado e a falha
+ *  fica invisível (a rotina da Deel ficou 4 meses assim). Salvar ou "Rodar agora" pelo dono a vincula. */
+export function routineNeedsOwner(r: Pick<Routine, "principalId">, authEnabled: boolean): boolean {
+  return authEnabled && !(r.principalId && r.principalId.trim());
+}
+
 /** Whether `r` should fire at local time `now`. At-most-once per minute (guards a sub-minute tick). */
 export function isDue(r: Routine, now: Date): boolean {
   if (!r.enabled) return false;

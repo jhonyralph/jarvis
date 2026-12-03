@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isDue, scheduleLabel, validateCron, RoutineStore, type Routine } from "./routines.js";
+import { isDue, scheduleLabel, validateCron, RoutineStore, routineNeedsOwner, type Routine } from "./routines.js";
 
 function routine(over: Partial<Routine> = {}): Routine {
   return { id: "r1", name: "Testes noturnos", prompt: "rode os testes", hour: 8, minute: 0, enabled: true, createdAt: 0, ...over };
@@ -198,4 +198,11 @@ test("refusal messages are readable text, not escape sequences (issue #3)", () =
     assert.equal(v.ok, false, text);
     assert.equal(!v.ok && v.error.includes("\\"), false, "sem barra invertida (escape mal gravado): " + text);
   }
+});
+
+test("routineNeedsOwner: rotina legada sem dono não roda com a auth ligada", () => {
+  assert.equal(routineNeedsOwner(routine(), true), true, "sem principalId + auth ligada → precisa de dono");
+  assert.equal(routineNeedsOwner(routine({ principalId: "  " }), true), true, "principalId em branco conta como ausente");
+  assert.equal(routineNeedsOwner(routine({ principalId: "user-1" }), true), false, "vinculada → pode rodar");
+  assert.equal(routineNeedsOwner(routine(), false), false, "auth desligada → instalação local roda sem dono");
 });
