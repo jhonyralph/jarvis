@@ -1,0 +1,25 @@
+{
+  "_doc": "Conjunto HELD-OUT da E0: criado DEPOIS dos ajustes feitos no bench_pairs.json e nunca usado para ajustar regras/limiar. Frases e vozes diferentes. Mesmo formato do bench_pairs.json.",
+  "pairs": [
+    {"id": "h01", "target": "I think it is true.", "said": "I fink it is true.", "word": 1, "kind": "sub", "exp": "θ", "heard": ["f"], "note": "th -> f"},
+    {"id": "h02", "target": "Thursday is my birthday.", "said": "Tursday is my birthday.", "word": 0, "kind": "sub", "exp": "θ", "heard": ["t"], "note": "th -> t"},
+    {"id": "h03", "target": "Their car is new.", "said": "Deir car is new.", "word": 0, "kind": "sub", "exp": "ð", "heard": ["d"], "note": "th sonoro -> d"},
+    {"id": "h04", "target": "This is a big fish.", "said": "This is a big feesh.", "word": 4, "kind": "sub", "exp": "ɪ", "heard": ["iː", "i"], "note": "fish -> feesh"},
+    {"id": "h05", "target": "Can you fill the cup?", "said": "Can you feel the cup?", "word": 2, "kind": "sub", "exp": "ɪ", "heard": ["iː", "i"], "note": "fill -> feel"},
+    {"id": "h06", "target": "Please leave the room.", "said": "Please live the room.", "word": 1, "kind": "sub", "exp": "iː", "heard": ["ɪ", "i", "ᵻ"], "note": "leave -> live"},
+    {"id": "h07", "target": "I go to school by bus.", "said": "I go to eschool by bus.", "word": 3, "kind": "ins", "exp": "s", "heard": ["i", "ɪ", "e", "ɛ", "ə"], "note": "vogal protética: eschool"},
+    {"id": "h08", "target": "Stop the car.", "said": "Estop the car.", "word": 0, "kind": "ins", "exp": "s", "heard": ["i", "ɪ", "e", "ɛ", "ə"], "note": "vogal protética: estop"},
+    {"id": "h09", "target": "Take a cab.", "said": "Take a cabby.", "word": 2, "kind": "ins", "exp": "b", "heard": ["i", "iː", "ɪ", "ᵻ", "ə"], "note": "vogal epentética: cab-ee"},
+    {"id": "h10", "target": "I need some advice.", "said": "I need some adivice.", "word": 3, "kind": "ins", "exp": "d", "heard": ["i", "iː", "ɪ", "ᵻ", "ə"], "note": "vogal epentética medial: adivice"},
+    {"id": "h11", "target": "My hand is cold.", "said": "My rand is cold.", "word": 1, "kind": "sub", "exp": "h", "heard": ["ɹ", "r", "ɾ"], "note": "h -> r"},
+    {"id": "h12", "target": "The rain is heavy.", "said": "The hain is heavy.", "word": 1, "kind": "sub", "exp": "ɹ", "heard": ["h", "x", "χ"], "note": "r inicial -> h"},
+    {"id": "h13", "target": "I read a lot.", "said": "I head a lot.", "word": 1, "kind": "sub", "exp": "ɹ", "heard": ["h", "x", "χ"], "note": "r inicial -> h"},
+    {"id": "h14", "target": "I asked him.", "said": "I ask him.", "word": 1, "kind": "del", "exp": "t", "heard": [], "note": "-ed final some"},
+    {"id": "h15", "target": "The old man.", "said": "The ole man.", "word": 1, "kind": "del", "exp": "d", "heard": [], "note": "d final some"},
+    {"id": "h16", "target": "He has a hat.", "said": "He has a hot.", "word": 3, "kind": "sub", "exp": "æ", "heard": ["ɑː", "a", "ɔ", "ɑ"], "note": "hat -> hot (a aberto do português)"},
+    {"id": "h17", "target": "Pull the door.", "said": "Pool the door.", "word": 0, "kind": "sub", "exp": "ʊ", "heard": ["uː", "u"], "note": "pull -> pool"},
+    {"id": "h18", "target": "The tip is small.", "said": "The chip is small.", "word": 1, "kind": "sub", "exp": "t", "heard": ["tʃ", "ʃ"], "note": "t -> tch (palatalização)"},
+    {"id": "h19", "target": "The dish is clean.", "said": "The jish is clean.", "word": 1, "kind": "sub", "exp": "d", "heard": ["dʒ", "ʒ"], "note": "d -> dj (palatalização)"},
+    {"id": "h20", "target": "She is my wife.", "said": "She is my wifey.", "word": 3, "kind": "ins", "exp": "f", "heard": ["i", "iː", "ɪ", "ᵻ", "ə"], "note": "vogal epentética: wife-ee"}
+  ]
+}

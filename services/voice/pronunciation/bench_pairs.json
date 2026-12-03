@@ -1,0 +1,29 @@
+{
+  "_doc": "Pares sintéticos da fase E0. 'target' = frase-alvo (o que o aluno deveria dizer). 'said' = texto enviado ao TTS para simular o erro. 'word' = índice (0-based) da palavra-alvo que contém o erro. 'kind' = sub|del|ins. 'exp' = fone esperado (espeak en-us) que foi errado; para 'ins' é o último fone da palavra antes da vogal epentética. 'heard' = fones aceitos como 'ouvido' para contar acerto de fone.",
+  "pairs": [
+    {"id": "p01", "target": "I think so.", "said": "I sink so.", "word": 1, "kind": "sub", "exp": "θ", "heard": ["s"], "note": "th -> s"},
+    {"id": "p02", "target": "Thank you very much.", "said": "Tank you very much.", "word": 0, "kind": "sub", "exp": "θ", "heard": ["t"], "note": "th -> t"},
+    {"id": "p03", "target": "I need three tickets.", "said": "I need tree tickets.", "word": 2, "kind": "sub", "exp": "θ", "heard": ["t"], "note": "th -> t"},
+    {"id": "p04", "target": "This is my brother.", "said": "Dis is my brother.", "word": 0, "kind": "sub", "exp": "ð", "heard": ["d"], "note": "th sonoro -> d"},
+    {"id": "p05", "target": "My mother is here.", "said": "My mudder is here.", "word": 1, "kind": "sub", "exp": "ð", "heard": ["d", "ɾ"], "note": "th sonoro -> d"},
+    {"id": "p06", "target": "The ship is big.", "said": "The sheep is big.", "word": 1, "kind": "sub", "exp": "ɪ", "heard": ["iː", "i"], "note": "ship -> sheep"},
+    {"id": "p07", "target": "Please sit down.", "said": "Please seat down.", "word": 1, "kind": "sub", "exp": "ɪ", "heard": ["iː", "i"], "note": "sit -> seat"},
+    {"id": "p08", "target": "I live here.", "said": "I leave here.", "word": 1, "kind": "sub", "exp": "ɪ", "heard": ["iː", "i"], "note": "live -> leave"},
+    {"id": "p09", "target": "I sleep at night.", "said": "I slip at night.", "word": 1, "kind": "sub", "exp": "iː", "heard": ["ɪ", "i", "ᵻ"], "note": "sleep -> slip"},
+    {"id": "p10", "target": "It is a big dog.", "said": "It is a biggy dog.", "word": 3, "kind": "ins", "exp": "ɡ", "heard": ["i", "iː", "ɪ", "ᵻ", "ə"], "note": "vogal epentética: big-ee"},
+    {"id": "p11", "target": "I like my job.", "said": "I likey my job.", "word": 1, "kind": "ins", "exp": "k", "heard": ["i", "iː", "ɪ", "ᵻ", "ə"], "note": "vogal epentética: like-ee"},
+    {"id": "p12", "target": "Good night.", "said": "Goody night.", "word": 0, "kind": "ins", "exp": "d", "heard": ["i", "iː", "ɪ", "ᵻ", "ə"], "note": "vogal epentética: good-ee"},
+    {"id": "p13", "target": "The cat is black.", "said": "The cat is blacky.", "word": 3, "kind": "ins", "exp": "k", "heard": ["i", "iː", "ɪ", "ᵻ", "ə"], "note": "vogal epentética: black-ee"},
+    {"id": "p14", "target": "The house is red.", "said": "The rouse is red.", "word": 1, "kind": "sub", "exp": "h", "heard": ["ɹ", "r", "ɾ"], "note": "h -> r"},
+    {"id": "p15", "target": "The red car is here.", "said": "The head car is here.", "word": 1, "kind": "sub", "exp": "ɹ", "heard": ["h", "x", "χ"], "note": "r inicial -> h (padrão PT-BR)"},
+    {"id": "p16", "target": "I love rice.", "said": "I love hice.", "word": 2, "kind": "sub", "exp": "ɹ", "heard": ["h", "x", "χ"], "note": "r inicial -> h (padrão PT-BR)"},
+    {"id": "p17", "target": "Hello world.", "said": "Hello word.", "word": 1, "kind": "del", "exp": "l", "heard": [], "note": "world -> word (l some)"},
+    {"id": "p18", "target": "I walked home.", "said": "I walk home.", "word": 1, "kind": "del", "exp": "t", "heard": [], "note": "-ed final some"},
+    {"id": "p19", "target": "I want it now.", "said": "I wan it now.", "word": 1, "kind": "del", "exp": "t", "heard": [], "note": "t final some", "valid": false, "invalid_reason": "par mal desenhado: 'want it' sem t ([wɑnɪt]) é redução nt->n normal no inglês americano; mantido só como clipe correto/contraste"},
+    {"id": "p20", "target": "That is a bad idea.", "said": "That is a bed idea.", "word": 3, "kind": "sub", "exp": "æ", "heard": ["ɛ", "e"], "note": "bad -> bed"},
+    {"id": "p21", "target": "I am hungry.", "said": "I am ungry.", "word": 2, "kind": "del", "exp": "h", "heard": [], "note": "h inicial some"},
+    {"id": "p22", "target": "Help me.", "said": "Hep me.", "word": 0, "kind": "del", "exp": "l", "heard": [], "note": "l em coda some"},
+    {"id": "p23", "target": "Look at the book.", "said": "Luke at the book.", "word": 0, "kind": "sub", "exp": "ʊ", "heard": ["uː", "u"], "note": "look -> Luke"},
+    {"id": "p24", "target": "I want tea.", "said": "I want chee.", "word": 2, "kind": "sub", "exp": "t", "heard": ["tʃ", "ʃ"], "note": "t -> tch (palatalização PT-BR)"}
+  ]
+}
