@@ -3088,7 +3088,7 @@
     // papel com as configurações JÁ abertas, senão o painel continuaria listado para um membro.
     // O botão "</> Editor" é só do dono: sincroniza aqui, quando o Hub diz quem você é (antes ia junto do
     // bloco do VS Code, que saiu — §15.4).
-    function updateOwnerUI(){ settingsOwnerVisibility(!!(authUser&&authUser.role==='owner')); edSyncHeaderBtn(); }
+    function updateOwnerUI(){ settingsOwnerVisibility(!!(authUser&&authUser.role==='owner')); edSyncHeaderBtn(); const nb=document.getElementById('newsBtn'); if(nb)nb.classList.toggle('hidden',!(authUser&&authUser.role==='owner')); }
     E.secGen.onclick=()=>{ tx({t:'sec_invite', role:E.secRole.value, ttlSec:Number(E.secTtl.value), label:(E.secInviteLabel&&E.secInviteLabel.value||'').trim()}); if(E.secInviteLabel)E.secInviteLabel.value=''; };
     let secRepoUrl='';
     E.secRunGen.onclick=()=>{ tx({t:'mint_runner', label:E.secRunLabel.value.trim()}); E.secRunLabel.value=''; };
@@ -5617,6 +5617,7 @@
         else if(m.t==='voice_stream_ready'||m.t==='voice_stream_failed'||m.t==='voice_partial'||m.t==='voice_endpoint'){ onVoiceStreamFrame(m); }
         else if(m.t==='voice_failed'){ showVoiceFailed(m); }
         else if(m.t==='voice_retry_missing'){ voiceStore.get(m.vtid).then(it=>{ if(it&&it.msg) tx(it.msg); else toast(t('voiceGone')); }); }
+        else if(typeof m.t==='string'&&m.t.startsWith('news_')){ if(window.jarvisNewsUI) window.jarvisNewsUI.onMessage(m); }
         else if(m.t==='routines'){ routineTimezone=m.timezone||routineTimezone; renderRoutines(m.routines||[]); validateRoutineCron(); }
         else if(m.t==='fleet'){ renderFleet(m); }
         else if(m.t==='executions_snapshot'){ workApplySnapshot(m); }
@@ -7563,6 +7564,8 @@
     document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'){ stashDraft(); return; }   // vai esconder (lock/background) → salva o draft ANTES de um possível descarte da aba
       if(document.visibilityState==='visible' && (!ws||ws.readyState>1)){ if(reconnectT){clearTimeout(reconnectT);reconnectT=null;} connect(); } });
     window.addEventListener('pagehide', ()=>{ stashDraft(); });   // último recurso antes do unload/descarte
+    // Radar de notícias (NEWS-00 N1): aba própria em news.js; só o dono vê o botão (updateOwnerUI).
+    if(typeof createJarvisNews==='function'){ window.jarvisNewsUI=createJarvisNews({tx}); const nb=document.getElementById('newsBtn'); if(nb)nb.onclick=()=>{ closeSide(); window.jarvisNewsUI.open(); }; }
     const conversationUI=createJarvisConversation({host:E.composer,tx,session:()=>currentSession,runner:sessionRunner,speak:()=>speak,online:()=>!!ws&&ws.readyState===1&&enteredConn,
       open:openSession,record:()=>startRec(false),stop:()=>{stopTTS();lastWasVoice=false;speechWinClosed();},
       settings:()=>{E.settingsBtn.click();settingsGoto('voz');},

@@ -104,3 +104,4 @@ export * from "./speech-chunks.js";
 export * from "./voice-retention.js";
 export * from "./speech-markers.js";
 export * from "./voice-endpoint.js";
+export * from "./news.js";

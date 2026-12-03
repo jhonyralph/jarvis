@@ -26,6 +26,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { AgentRegistry, MockAgentAdapter, ClaudeCodeAdapter, CodexAdapter, AiderAdapter, GeminiCliAdapter, CursorAgentAdapter, CopilotCliAdapter, OpenCodeAdapter, ClineCliAdapter, QwenCodeAdapter, ContinueCliAdapter, KiroCliAdapter, AntigravityCliAdapter, ABORTED, resolveClosestModel, createAgentEventBridge, createEventSequencer, ackThenWork, routePersonalIntent, loadSessionDefaults, saveSessionDefaults, resolveSessionDefaults, normalizePermissionMode, type AgentAdapter, type AgentReply, type SendOpts, type AgentEvent, type PermissionMode, type SessionDefaults, type SessionDefaultsDocument } from "@jarvis/core";
 import { synthesize, listVoices, listVoiceCatalog, hasVoice, warmUp as warmUpTts } from "./tts.js";
 import { transcribeDetailed, openTranscriptionStream, warmUp as warmUpStt } from "./stt.js";
+import { NewsService } from "./news.js";
 import { VoiceStreams } from "./voiceStream.js";
 import { warmUp as warmUpEmbed } from "./embed.js";
 import { pythonDiagnostics } from "./python.js";
@@ -4195,6 +4196,43 @@ function handleRoutineMsg(ws: WebSocket, msg: any): boolean {
   if (msg.t === "routine_run" && typeof msg.id === "string") { const owner = requireOwner(ws); if (!owner) return true; const current = routines.get(msg.id); const binding = { principalId: owner.userId, deviceId: owner.deviceId || undefined }; const r = current && manageable(current, owner.userId) ? routines.update(msg.id, {}, binding) : undefined; if (r) void runRoutine(r, true, actorOf(ws, "routine")); send(ws, listMsg(owner.userId)); return true; }
   return false;
 }
+// ---- Radar de notícias (NEWS-00 N1): coleta diária por tema + aba Notícias (só o dono) ----
+/** IA dos resumos de notícia: a mesma one-shot dos resumos do Hub, em modo só leitura. Prazo longo:
+ *  roda em segundo plano às 08:00, ninguém está esperando na tela. */
+async function newsLlm(prompt: string): Promise<string> {
+  const ctrl = new AbortController();
+  return voiceDeadline((async () => {
+    const agent = summaryAgent();
+    if (!agent.oneShot) throw new Error("a IA de resumos não faz chamadas avulsas");
+    const opts = await summaryAgentOpts(agent);
+    const reply = await agent.oneShot(prompt, { ...opts, signal: ctrl.signal, permissionMode: "plan", managed: { workspaceAccess: "read_only", preventCommits: true } });
+    addUsage("__news__", agent.name, reply.usage);
+    return reply.text || "";
+  })(), 240_000, "a IA demorou demais para resumir as notícias", () => ctrl.abort());
+}
+const news = new NewsService({
+  llm: newsLlm,
+  onEvent: (event) => { for (const c of wss.clients) { const w = c as WebSocket; if (w.readyState === WebSocket.OPEN && !runnerSockets.has(w) && isOwnerSocket(w)) send(w, event); } },
+  log: (ev, fields) => log.info(ev, fields),
+});
+news.start();
+function handleNewsMsg(ws: WebSocket, msg: any): boolean {
+  if (typeof msg?.t !== "string" || !msg.t.startsWith("news_")) return false;
+  if (!requireOwner(ws)) return true;
+  try {
+    if (msg.t === "news_state") { send(ws, news.state()); return true; }
+    if (msg.t === "news_reports") { const date = typeof msg.date === "string" ? msg.date : news.dates()[0] || ""; send(ws, { t: "news_reports", date, reports: date ? news.reports(date) : [] }); return true; }
+    if (msg.t === "news_topic_save") { news.saveTopic(msg.topic); send(ws, news.state()); return true; }
+    if (msg.t === "news_topic_del" && typeof msg.id === "string") { news.removeTopic(msg.id); send(ws, news.state()); return true; }
+    if (msg.t === "news_config") { news.setConfig(msg.config || {}); send(ws, news.state()); return true; }
+    if (msg.t === "news_run") {
+      void news.runAll(typeof msg.topicId === "string" ? msg.topicId : undefined).catch((e) => log.warn("news_run_failed", { error: String(e?.message || e).slice(0, 300) }));
+      send(ws, news.state());
+      return true;
+    }
+  } catch (e: any) { send(ws, { t: "error", message: "Notícias: " + String(e?.message || e) }); return true; }
+  return false;
+}
 const legacyRoutineWarned = new Set<string>();
 // Scheduler: every 30s, fire any routine whose local HH:MM matches now (markRun BEFORE running so a
 // sub-minute re-tick can't double-fire; isDue also guards it). ~2 ticks/minute → never misses a minute.
@@ -6637,7 +6675,7 @@ async function broadcastVoiceState(): Promise<void> {
 // as soon as any critical asset is edited; connected clients then reload after their active turn.
 function webVersion(): string {
   let latest = 0;
-  for (const name of ["index.html", "app.js", "conversation.js", "sw.js"]) try { latest = Math.max(latest, statSync(join(WEB, name)).mtimeMs); } catch { /* missing asset contributes nothing */ }
+  for (const name of ["index.html", "app.js", "conversation.js", "news.js", "sw.js"]) try { latest = Math.max(latest, statSync(join(WEB, name)).mtimeMs); } catch { /* missing asset contributes nothing */ }
   return String(Math.floor(latest));
 }
 let lastWebVersion = webVersion();
@@ -9254,6 +9292,8 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     if (handleSecurityMsg(ws, msg)) return;
     // --- routines (owner-only): scheduled prompts ---
     if (handleRoutineMsg(ws, msg)) return;
+    // --- radar de notícias (owner-only): temas, relatórios do dia, coleta agora ---
+    if (handleNewsMsg(ws, msg)) return;
     // --- fleet dashboard: a read-only snapshot of every machine + totals + plan + parse health ---
     if (msg.t === "fleet") {
       const machines = machineList(ws).map((m: any) => ({ ...m, active: m.local ? activeRuns.size + localManagedRuns.size : (runnerActive.get(m.id)?.size || 0) }));

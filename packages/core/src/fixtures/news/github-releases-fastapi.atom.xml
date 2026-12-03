@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xml:lang="en-US">
+  <id>tag:github.com,2008:https://github.com/fastapi/fastapi/releases</id>
+  <link type="text/html" rel="alternate" href="https://github.com/fastapi/fastapi/releases"/>
+  <link type="application/atom+xml" rel="self" href="https://github.com/fastapi/fastapi/releases.atom"/>
+  <title>Release notes from fastapi</title>
+  <updated>2026-11-18T19:13:45Z</updated>
+  <entry>
+    <id>tag:github.com,2008:Repository/160919119/0.165.0</id>
+    <updated>2026-11-18T19:14:20Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/fastapi/fastapi/releases/tag/0.165.0"/>
+    <title>0.165.0</title>
+    <content type="html">&lt;blockquote&gt;
+&lt;p&gt;FastAPI includes an official skill that helps coding agents use new features and recommended patterns for your installed version. Install it with &lt;code&gt;uvx library-skills&lt;/code&gt; in your project. See &lt;a href=&quot;https://fastapi.tiangolo.com/ai-development/&quot; rel=&quot;nofollow&quot;&gt;Develop with AI&lt;/a&gt;.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h3&gt;Features&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;✨ Add configurable form parsing limits. PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16784&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16784/hovercard&quot;&gt;#16784&lt;/a&gt; by &lt;a href=&quot;https://github.com/tiangolo&quot;&gt;@tiangolo&lt;/a&gt;.&lt;/li&gt;
+&lt;/ul&gt;</content>
+    <author>
+      <name>github-actions[bot]</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/in/15368?s=60&amp;v=4"/>
+  </entry>
+<entry>
+    <id>tag:github.com,2008:Repository/160919119/0.164.0</id>
+    <updated>2026-11-18T13:08:49Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/fastapi/fastapi/releases/tag/0.164.0"/>
+    <title>0.164.0</title>
+    <content type="html">&lt;blockquote&gt;
+&lt;p&gt;FastAPI includes an official skill that helps coding agents use new features and recommended patterns for your installed version. Install it with &lt;code&gt;uvx library-skills&lt;/code&gt; in your project. See &lt;a href=&quot;https://fastapi.tiangolo.com/ai-development/&quot; rel=&quot;nofollow&quot;&gt;Develop with AI&lt;/a&gt;.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h3&gt;Features&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;✨ Add configurable request body size limits. PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16781&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16781/hovercard&quot;&gt;#16781&lt;/a&gt; by &lt;a href=&quot;https://github.com/tiangolo&quot;&gt;@tiangolo&lt;/a&gt;.&lt;/li&gt;
+&lt;/ul&gt;</content>
+    <author>
+      <name>github-actions[bot]</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/in/15368?s=60&amp;v=4"/>
+  </entry>
+<entry>
+    <id>tag:github.com,2008:Repository/160919119/0.163.2</id>
+    <updated>2026-11-17T18:28:44Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/fastapi/fastapi/releases/tag/0.163.2"/>
+    <title>0.163.2</title>
+    <content type="html">&lt;blockquote&gt;
+&lt;p&gt;FastAPI includes an official skill that helps coding agents use new features and recommended patterns for your installed version. Install it with &lt;code&gt;uvx library-skills&lt;/code&gt; in your project. See &lt;a href=&quot;https://fastapi.tiangolo.com/ai-development/&quot; rel=&quot;nofollow&quot;&gt;Develop with AI&lt;/a&gt;.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h3&gt;Refactors&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;♻️ Refactor query, header, and form parameter extraction. PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16779&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16779/hovercard&quot;&gt;#16779&lt;/a&gt; by &lt;a href=&quot;https://github.com/tiangolo&quot;&gt;@tiangolo&lt;/a&gt;.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;Translations&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;🌐 Update translations for ko (update-outdated). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16760&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16760/hovercard&quot;&gt;#16760&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for tr (add-missing). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16772&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16772/hovercard&quot;&gt;#16772&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for pt (add-missing). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16771&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16771/hovercard&quot;&gt;#16771&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for uk (update-outdated). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16773&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16773/hovercard&quot;&gt;#16773&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for uk (add-missing). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16769&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16769/hovercard&quot;&gt;#16769&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for fr (add-missing). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16750&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16750/hovercard&quot;&gt;#16750&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for ja (update-outdated). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16770&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16770/hovercard&quot;&gt;#16770&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for tr (update-outdated). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16765&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16765/hovercard&quot;&gt;#16765&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for zh-hant (update-outdated). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16764&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16764/hovercard&quot;&gt;#16764&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for zh-hant (add-missing). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16768&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16768/hovercard&quot;&gt;#16768&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for hi (update-outdated). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16766&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16766/hovercard&quot;&gt;#16766&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for de (update-outdated). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16762&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16762/hovercard&quot;&gt;#16762&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for zh (add-missing). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16756&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16756/hovercard&quot;&gt;#16756&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for es (update-outdated). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16758&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16758/hovercard&quot;&gt;#16758&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for es (add-missing). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16751&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16751/hovercard&quot;&gt;#16751&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for zh (update-outdated). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16767&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16767/hovercard&quot;&gt;#16767&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for ko (add-missing). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16755&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16755/hovercard&quot;&gt;#16755&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for pt (update-outdated). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16761&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16761/hovercard&quot;&gt;#16761&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for hi (add-missing). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16753&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16753/hovercard&quot;&gt;#16753&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for ja (add-missing). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16752&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16752/hovercard&quot;&gt;#16752&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for ru (add-missing). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16754&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16754/hovercard&quot;&gt;#16754&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for de (add-missing). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16757&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16757/hovercard&quot;&gt;#16757&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;🌐 Update translations for ru (update-outdated). PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16763&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16763/hovercard&quot;&gt;#16763&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/pr-submit&quot;&gt;@pr-submit[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;Internal&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;⬆ Bump opentelemetry-api from 1.45.1 to 1.45.2. PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16743&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16743/hovercard&quot;&gt;#16743&lt;/a&gt; by &lt;a href=&quot;https://github.com/apps/dependabot&quot;&gt;@dependabot[bot]&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;👷 Limit the full test matrix to Python 3.15. PR &lt;a href=&quot;https://github.com/fastapi/fastapi/pull/16776&quot; data-hovercard-type=&quot;pull_request&quot; data-hovercard-url=&quot;/fastapi/fastapi/pull/16776/hovercard&quot;&gt;#16776&lt;/a&gt; by &lt;a href=&quot;https://github.com/tiangolo&quot;&gt;@tiangolo&lt;/a&gt;.&lt;/li&gt;
+&lt;/ul&gt;</content>
+    <author>
+      <name>github-actions[bot]</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/in/15368?s=60&amp;v=4"/>
+  </entry>
+</feed>

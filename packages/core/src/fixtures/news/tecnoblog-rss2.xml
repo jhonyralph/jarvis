@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	 xmlns:media="http://search.yahoo.com/mrss/" >
+
+<channel>
+	<title>Tecnoblog</title>
+	<atom:link href="https://tecnoblog.net/feed/" rel="self" type="application/rss+xml" />
+	<link>https://tecnoblog.net/</link>
+	<description>tecnologia que interessa</description>
+	<lastBuildDate>Wed, 02 Dec 2026 22:32:13 +0000</lastBuildDate>
+	<language>pt-BR</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	
+<atom:link rel="hub" href="https://pubsubhubbub.appspot.com"/>
+<atom:link rel="hub" href="https://pubsubhubbub.superfeedr.com"/>
+<atom:link rel="hub" href="https://websubhub.com/hub"/>
+<atom:link rel="self" href="https://tecnoblog.net/feed/"/>
+	<item>
+		<title>iPhones 18 e 18e podem chegar com RAM de 9 GB</title>
+		<link>https://tecnoblog.net/noticias/iphones-18-e-18e-podem-chegar-com-ram-de-9-gb/</link>
+					<comments>https://tecnoblog.net/noticias/iphones-18-e-18e-podem-chegar-com-ram-de-9-gb/#respond</comments>
+		
+		<dc:creator><![CDATA[Yuri Hildebrand]]></dc:creator>
+		<pubDate>Wed, 02 Dec 2026 22:32:07 +0000</pubDate>
+		<guid isPermaLink="false">https://tecnoblog.net/?post_type=noticias&#038;p=954076</guid>
+
+					<description><![CDATA[<p>Modelos têm lançamento previsto para fevereiro ou março de 2027.</p>
+<p><a href="https://tecnoblog.net/noticias/iphones-18-e-18e-podem-chegar-com-ram-de-9-gb/">iPhones 18 e 18e podem chegar com RAM de 9 GB</a></p>
+]]></description>
+										
+					
+					<wfw:commentRss></wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+		
+		<media:thumbnail url="https://files.tecnoblog.net/wp-content/uploads/2026/09/20260916_175322-340x191.jpg" />
+		<media:content url="https://files.tecnoblog.net/wp-content/uploads/2026/09/20260916_175322.jpg" medium="image">
+			<media:title type="html">iPhone 18: Pro Max e Pro lado a lado (foto: Thássius Veloso/Tecnoblog)</media:title>
+			<media:description type="html">iPhone 18: Pro Max e Pro lado a lado (foto: Thássius Veloso/Tecnoblog)</media:description>
+			<media:thumbnail url="https://files.tecnoblog.net/wp-content/uploads/2026/09/20260916_175322-340x191.jpg" />
+		</media:content>
+		<media:content url="https://files.tecnoblog.net/wp-content/uploads/2026/09/20260916_173239.jpg" medium="image">
+			<media:title type="html">iPhone 18 Pro Max</media:title>
+			<media:description type="html">iPhone 18 Pro Max (foto: Thássius Veloso/Tecnoblog)</media:description>
+			<media:thumbnail url="https://files.tecnoblog.net/wp-content/uploads/2026/09/20260916_173239-340x191.jpg" />
+		</media:content>
+	</item>
+<item>
+		<title>GitHub derruba 7.800 repositórios ligados a GTA 6</title>
+		<link>https://tecnoblog.net/noticias/github-derruba-7-800-repositorios-ligados-a-gta-6/</link>
+					<comments>https://tecnoblog.net/noticias/github-derruba-7-800-repositorios-ligados-a-gta-6/#respond</comments>
+		
+		<dc:creator><![CDATA[Gabriel Sérvio]]></dc:creator>
+		<pubDate>Wed, 02 Dec 2026 22:28:53 +0000</pubDate>
+		<guid isPermaLink="false">https://tecnoblog.net/?post_type=noticias&#038;p=953977</guid>
+
+					<description><![CDATA[<p>A Take-Two enviou 11 notificações por direitos autorais. As remoções atingiram principalmente projetos que tentavam adaptar o jogo para PC.</p>
+<p><a href="https://tecnoblog.net/noticias/github-derruba-7-800-repositorios-ligados-a-gta-6/">GitHub derruba 7.800 repositórios ligados a GTA 6</a></p>
+]]></description>
+										
+					
+					<wfw:commentRss></wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+		
+		<media:thumbnail url="https://files.tecnoblog.net/wp-content/uploads/2026/12/gta-6-github-edited-340x191.png" />
+		<media:content url="https://files.tecnoblog.net/wp-content/uploads/2026/12/gta-6-github-edited.png" medium="image">
+			<media:title type="html">GTA 6 e GitHub</media:title>
+			<media:description type="html">(imagem: reprodução/Tecnoblog)</media:description>
+			<media:thumbnail url="https://files.tecnoblog.net/wp-content/uploads/2026/12/gta-6-github-edited-340x191.png" />
+		</media:content>
+		<media:content url="https://files.tecnoblog.net/wp-content/uploads/2026/12/captura-de-tela-2026-12-02-173305.png" medium="image">
+			<media:title type="html">VIctory-NVIDIA fora do ar no GitHub</media:title>
+			<media:description type="html">O pedido de remoção contra o VIctory-NVIDIA atingiu cerca de 3.400 repositórios (imagem: reprodução/GitHub)</media:description>
+			<media:thumbnail url="https://files.tecnoblog.net/wp-content/uploads/2026/12/captura-de-tela-2026-12-02-173305-340x191.png" />
+		</media:content>
+	</item>
+<item>
+		<title>Mouse sem fio recarregável: 6 modelos pra comprar em 2026</title>
+		<link>https://tecnoblog.net/guias/melhor-mouse-sem-fio-recarregavel/</link>
+					<comments>https://tecnoblog.net/guias/melhor-mouse-sem-fio-recarregavel/#respond</comments>
+		
+		<dc:creator><![CDATA[Victor Toledo]]></dc:creator>
+		<pubDate>Wed, 02 Dec 2026 21:58:59 +0000</pubDate>
+		<guid isPermaLink="false">https://tecnoblog.net/?post_type=guias&#038;p=952961</guid>
+
+					<description><![CDATA[<p>De produtividade silenciosa com recarga USB-C a mouses gamers ultraleves e opções econômicas, veja os 6 mouses sem fio recarregáveis ranqueados por desempenho, construção, design e preço</p>
+<p><a href="https://tecnoblog.net/guias/melhor-mouse-sem-fio-recarregavel/">Mouse sem fio recarregável: 6 modelos pra comprar em 2026</a></p>
+]]></description>
+										
+					
+					<wfw:commentRss></wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+		
+		<media:thumbnail url="https://files.tecnoblog.net/wp-content/uploads/2026/12/mx-master-4-capa-340x191.jpg" />
+		<media:content url="https://files.tecnoblog.net/wp-content/uploads/2026/12/mx-master-4-capa.jpg" medium="image">
+			<media:title type="html">mx-master-4-capa</media:title>
+			<media:thumbnail url="https://files.tecnoblog.net/wp-content/uploads/2026/12/mx-master-4-capa-340x191.jpg" />
+		</media:content>
+		<media:content url="https://tecnoblog.net/files.tecnoblog.net/wp-content/uploads/2026/10/img_20261013_131224850_hdr_original.jpg" medium="image" />
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/amz.png" medium="image">
+			<media:title type="html">Amazon</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/ml.png" medium="image">
+			<media:title type="html">Mercado Livre</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/mglu.png" medium="image">
+			<media:title type="html">Magazine Luiza</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/shopee.png" medium="image">
+			<media:title type="html">Shopee</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/files.tecnoblog.net/wp-content/uploads/2026/11/logitech-g-pro-x-superlight-2.png" medium="image" />
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/amz.png" medium="image">
+			<media:title type="html">Amazon</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/shopee.png" medium="image">
+			<media:title type="html">Shopee</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/files.tecnoblog.net/wp-content/uploads/2026/12/logitech-trackball-mx-ergo-s.png" medium="image" />
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/amz.png" medium="image">
+			<media:title type="html">Amazon</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/ml.png" medium="image">
+			<media:title type="html">Mercado Livre</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/files.tecnoblog.net/wp-content/uploads/2026/11/razer-deathadder-v4-pro.jpg" medium="image" />
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/amz.png" medium="image">
+			<media:title type="html">Amazon</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/files.tecnoblog.net/wp-content/uploads/2026/11/redragon-king-pro-1k.jpg" medium="image" />
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/amz.png" medium="image">
+			<media:title type="html">Amazon</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/ml.png" medium="image">
+			<media:title type="html">Mercado Livre</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/mglu.png" medium="image">
+			<media:title type="html">Magazine Luiza</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/files.tecnoblog.net/wp-content/uploads/2026/11/attack-shark-x11.jpg" medium="image" />
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/amz.png" medium="image">
+			<media:title type="html">Amazon</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/ml.png" medium="image">
+			<media:title type="html">Mercado Livre</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/mglu.png" medium="image">
+			<media:title type="html">Magazine Luiza</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/shopee.png" medium="image">
+			<media:title type="html">Shopee</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/tecnoblog.net/wp-content/themes/tb/blocks/toc-oferta/img/shield.svg" medium="image">
+			<media:title type="html">Links seguros</media:title>
+		</media:content>
+		<media:content url="https://tecnoblog.net/files.tecnoblog.net/wp-content/uploads/2026/10/img_20261013_131224850_hdr_original.jpg" medium="image" />
+		<media:content url="https://tecnoblog.net/files.tecnoblog.net/wp-content/uploads/2026/11/logitech-g-pro-x-superlight-2.png" medium="image" />
+		<media:content url="https://tecnoblog.net/files.tecnoblog.net/wp-content/uploads/2026/12/logitech-trackball-mx-ergo-s.png" medium="image" />
+		<media:content url="https://tecnoblog.net/files.tecnoblog.net/wp-content/uploads/2026/11/razer-deathadder-v4-pro.jpg" medium="image" />
+		<media:content url="https://tecnoblog.net/files.tecnoblog.net/wp-content/uploads/2026/11/redragon-king-pro-1k.jpg" medium="image" />
+		<media:content url="https://tecnoblog.net/files.tecnoblog.net/wp-content/uploads/2026/11/attack-shark-x11.jpg" medium="image" />
+		<dc:creator><![CDATA[Ana Marques]]></dc:creator>
+	</item>
+</channel>
+</rss>
