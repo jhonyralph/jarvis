@@ -1,20 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeListenConfig, listenLanguages, replyLanguage, normalizeGateLevel, voiceGateDecision, DEFAULT_LISTEN_CONFIG, type VoiceGateInput } from "./voice-policy.js";
+import { normalizeListenConfig, listenLanguages, normalizeGateLevel, voiceGateDecision, DEFAULT_LISTEN_CONFIG, type VoiceGateInput } from "./voice-policy.js";
 
-test("escuta: padrão é português fixo, com correção ligada na prática", () => {
+test("escuta: padrão é português fixo", () => {
   assert.deepEqual(normalizeListenConfig(undefined), DEFAULT_LISTEN_CONFIG);
   assert.deepEqual(listenLanguages(DEFAULT_LISTEN_CONFIG), { lang: "pt" });
-  assert.equal(DEFAULT_LISTEN_CONFIG.correct, true);
 });
 
 test("escuta: valores desconhecidos caem no padrão, nunca quebram", () => {
-  const c = normalizeListenConfig({ mode: "xyz", lang: "ro", langs: ["ro", 3], practice: "klingon", correct: "sim" });
+  const c = normalizeListenConfig({ mode: "xyz", lang: "ro", langs: ["ro", 3] });
   assert.equal(c.mode, "fixed");
   assert.equal(c.lang, "pt", "romeno não é idioma oferecido — foi justamente o erro de 2026-08-04");
   assert.deepEqual(c.langs, ["pt", "en"]);
-  assert.equal(c.practice, "en");
-  assert.equal(c.correct, true);
 });
 
 test("escuta: conjunto com um idioma só é completado; duplicados somem", () => {
@@ -23,12 +20,10 @@ test("escuta: conjunto com um idioma só é completado; duplicados somem", () =>
   assert.deepEqual(listenLanguages(normalizeListenConfig({ mode: "set", langs: ["pt", "es", "en"] })), { langs: ["pt", "es", "en"] });
 });
 
-test("prática: escuta o idioma praticado e o português; responde no praticado", () => {
-  const c = normalizeListenConfig({ mode: "practice", practice: "es" });
-  assert.deepEqual(listenLanguages(c), { langs: ["es", "pt"] });
-  assert.equal(replyLanguage(c), "es");
-  assert.equal(replyLanguage(normalizeListenConfig({ mode: "set" })), "pt", "fora da prática a resposta é em português");
-  assert.equal(normalizeListenConfig({ mode: "practice", practice: "pt" }).practice, "en", "praticar português não faz sentido aqui");
+test("modo prática removido (2026-12-03): configuração antiga salva vira português fixo", () => {
+  const c = normalizeListenConfig({ mode: "practice", lang: "en", practice: "es", correct: true });
+  assert.deepEqual(c, { mode: "fixed", lang: "pt", langs: ["pt", "en"] }, "nem o idioma praticado nem campos velhos sobrevivem");
+  assert.deepEqual(listenLanguages(c), { lang: "pt" });
 });
 
 test("nível do portão: migra da chave antiga", () => {

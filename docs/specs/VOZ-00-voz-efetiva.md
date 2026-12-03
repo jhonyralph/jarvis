@@ -245,6 +245,14 @@ O ator é sempre o dono do Jarvis falando com ele, salvo indicação.
 
 ### UC-15 — Praticar um idioma
 
+> **REMOVIDO em 2026-12-03, a pedido do dono:** "Já testei outras ferramentas para inglês. Pode
+> remover tudo dele por favor. Aqui acho que ficará ruim." Saíram o modo Prática (RN-H3), o comando
+> "vamos praticar…"/"volta pro português" (RN-H4), a instrução de prática ao agente e a correção
+> (RN-H7), a voz por idioma (RN-H6) e a prova local de avaliação de pronúncia (E0, commit 8273c82).
+> Ficam: os modos Fixo e Conjunto, e os comandos de controle em inglês/espanhol (RN-H5), que servem
+> ao Conjunto. Configuração salva no modo Prática volta para português fixo. O texto abaixo fica só
+> como registro histórico.
+
 - **Gatilho:** "Jarvis, vamos praticar inglês" ou escolha nos Ajustes.
 - **Fluxo:** a conversa por voz passa a escutar e responder no idioma escolhido, com uma voz que
   fala esse idioma. Depois de cada resposta, se a correção estiver ligada, o Jarvis aponta em uma
@@ -537,7 +545,7 @@ Cada fase entrega valor sozinha e é verificável pela telemetria de F0.
 | **F3** | Durabilidade do áudio no aparelho e no Hub, com política de retenção e taxa de gravação definida | RN-G1..G5, RN-J3 | Médio | Sim |
 | **F4** | Detector de voz por modelo no cliente (DEC-01 B) | RN-A1..A3 | Médio | Não (cliente) |
 | **F5** | Transcrição incremental e fim de turno semântico (DEC-02 B, DEC-01 D); troca de assunto; voz entre máquinas | RN-B3, RN-C4, UC-12, UC-13 | Alto | Sim |
-| **F6** | Modo prática de idioma: modos Conjunto e Prática, comandos em outros idiomas, voz e marcadores por idioma, correção ligada por padrão; idiomas iniciais inglês e espanhol. Depende de F1; fica melhor depois de F2 | UC-15, RN-H3, RN-H5..H7 | Médio | Sim |
+| **F6** | ~~REMOVIDA em 2026-12-03 (ver UC-15); o modo Conjunto continua~~ Modo prática de idioma: modos Conjunto e Prática, comandos em outros idiomas, voz e marcadores por idioma, correção ligada por padrão; idiomas iniciais inglês e espanhol. Depende de F1; fica melhor depois de F2 | UC-15, RN-H3, RN-H5..H7 | Médio | Sim |
 
 **Critério de pronto de cada fase:** testes verdes, telemetria mostrando a etapa dentro da meta em
 uso real por uma semana, e roteiro de dispositivo da seção 8 aprovado pelo usuário.

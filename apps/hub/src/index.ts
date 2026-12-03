@@ -24,7 +24,7 @@ import { RunnerListWaiters } from "./runnerListWaiters.js";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, WebSocket } from "ws";
 import { AgentRegistry, MockAgentAdapter, ClaudeCodeAdapter, CodexAdapter, AiderAdapter, GeminiCliAdapter, CursorAgentAdapter, CopilotCliAdapter, OpenCodeAdapter, ClineCliAdapter, QwenCodeAdapter, ContinueCliAdapter, KiroCliAdapter, AntigravityCliAdapter, ABORTED, resolveClosestModel, createAgentEventBridge, createEventSequencer, ackThenWork, routePersonalIntent, loadSessionDefaults, saveSessionDefaults, resolveSessionDefaults, normalizePermissionMode, type AgentAdapter, type AgentReply, type SendOpts, type AgentEvent, type PermissionMode, type SessionDefaults, type SessionDefaultsDocument } from "@jarvis/core";
-import { synthesize, listVoices, listVoiceCatalog, hasVoice, hasLanguageVoice, warmUp as warmUpTts } from "./tts.js";
+import { synthesize, listVoices, listVoiceCatalog, hasVoice, warmUp as warmUpTts } from "./tts.js";
 import { transcribeDetailed, openTranscriptionStream, warmUp as warmUpStt } from "./stt.js";
 import { VoiceStreams } from "./voiceStream.js";
 import { warmUp as warmUpEmbed } from "./embed.js";
@@ -36,7 +36,7 @@ import { SpeechBridge } from "./speechBridge.js";
 import { VoiceContinuation } from "./voiceContinuation.js";
 import { DEFAULT_ENDPOINT_THRESHOLDS, LONG_SPEECH_PROFILE, type EndpointThresholds } from "@jarvis/core";
 import type { SpeechKind } from "./speechQueue.js";
-import { VoiceTurnTracker, normalizeListenConfig, listenLanguages, normalizeGateLevel, voiceGateDecision, speechChunks, normalizeAudioRetention, replyLanguage, parseLanguageCommand, practiceInstruction, languageSwitchConfirmation, LANGUAGE_NAMES_PT, type ListenLanguage } from "@jarvis/core";
+import { VoiceTurnTracker, normalizeListenConfig, listenLanguages, normalizeGateLevel, voiceGateDecision, speechChunks, normalizeAudioRetention, type ListenLanguage } from "@jarvis/core";
 import { VoiceAudioStore } from "./voiceAudio.js";
 import { ConversationLedger } from "./conversationLedger.js";
 import { conversationHandoff } from "./conversationHandoff.js";
@@ -902,13 +902,6 @@ const voiceStreams = new VoiceStreams<WebSocket>({
   thresholds: () => ENDPOINT_THRESHOLDS,
   log: (event, data) => log.info(event, { ...data, source: String(data.streamId || "").startsWith("wk") ? "wake" : "app" }),
 });
-/** VOZ-00 F6: fala gravada no modo prática leva a instrução do idioma junto do contexto pessoal.
- *  Só fala gravada: o que é DIGITADO segue como sempre. */
-function withVoicePractice(msg: any, prefix?: string): string | undefined {
-  const l = voiceListen();
-  const practice = msg?.t === "voice" && l.mode === "practice" ? practiceInstruction(l.practice, l.correct) : "";
-  return [prefix, practice].filter(Boolean).join("\n\n") || undefined;
-}
 /** Idioma da transcrição: o pedido explícito vence; senão, o modo de escuta configurado. */
 const listenOpts = (lang?: unknown): { lang: string } | { langs: string[] } => typeof lang === "string" && lang ? { lang } : listenLanguages(voiceListen());
 // Resolve o timbre falado agora que o voiceCfg carregou. Preferência: escolha explícita salva (UI) >
@@ -3811,8 +3804,7 @@ interface SpeechFrame { audio: string; text: string; more?: true; rid: string }
  */
 async function speakReplyChunks(voiceKeys: string[], replyText: string, deliver: (frame: SpeechFrame) => void): Promise<boolean> {
   const tPrep = Date.now();
-  const lang = replyLanguage(voiceListen());
-  const spoken = await speechForReply(replyText, lang);
+  const spoken = await speechForReply(replyText);
   if (!spoken) return false;
   const chunks = speechChunks(spoken);
   if (!chunks.length) return false;
@@ -3820,7 +3812,7 @@ async function speakReplyChunks(voiceKeys: string[], replyText: string, deliver:
   for (let i = 0; i < chunks.length; i++) {
     const tSynth = Date.now();
     let audio: string;
-    try { audio = (await synthesize(chunks[i], VOICE, { lang })).toString("base64"); }
+    try { audio = (await synthesize(chunks[i], VOICE)).toString("base64"); }
     catch (error) {
       if (i === 0) throw error;
       deliver({ audio: "", text: "", rid });
@@ -9659,28 +9651,6 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         }
       }
       const spkMs = Date.now() - tSpk;
-      // VOZ-00 RN-H4: "vamos praticar inglês" / "volta pro português" troca o idioma da conversa e é
-      // confirmado numa frase curta já no idioma novo. É configuração do dono — para os demais a frase
-      // segue como uma fala comum.
-      const langCmd = parseLanguageCommand(raw);
-      if (langCmd && (!auth.AUTH_ENABLED || principalOf(ws)?.role === "owner")) {
-        const cur = voiceListen();
-        voiceCfg.listen = langCmd.action === "native" ? { ...cur, mode: "fixed", lang: "pt" } : { ...cur, mode: "practice", practice: langCmd.lang };
-        saveVoiceCfg();
-        const lang: ListenLanguage = langCmd.action === "native" ? "pt" : langCmd.lang;
-        let reply = languageSwitchConfirmation(langCmd);
-        if (!hasLanguageVoice(lang)) reply += ` (Nenhuma voz instalada fala ${LANGUAGE_NAMES_PT[lang]}; vou usar a voz atual.)`;
-        voiceTurns.input(vk, { sttMs, speakerMs: spkMs, sttConf, sttLang, gateReason: "troca_de_idioma" }); confirmVoice(true);
-        send(ws, { t: "voice_cfg", cfg: { ...voiceCfg } });
-        const now = Date.now();
-        send(ws, { t: "message", message: { sessionId: sid, role: "user", text: raw, ts: now, agent: "jarvis", speaker } });
-        send(ws, { t: "message", message: { sessionId: sid, role: "assistant", text: reply, ts: now + 1, agent: "jarvis" } });
-        if (msg.speak) {
-          try { const wav = await synthesize(reply, VOICE, { lang }); enqueueSpeech(activeRunner(ws), sid, { audio: wav.toString("base64"), text: reply }, [ws]); }
-          catch { voiceTurns.end(vk, "error"); }
-        } else voiceTurns.end(vk, "no_audio");
-        return;
-      }
       // VOZ-00 RN-C5: o modelo de correção + relevância custava de 1,4 s a 98,8 s em TODA fala. Agora
       // só é chamado quando o nível pede: no equilibrado, quando a fala é ambígua (escuta aberta sozinha
       // e voz não reconhecida) ou quando a transcrição saiu com pouca confiança — nesse último caso só
@@ -9936,7 +9906,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         const personal = await personalContextForChat(ar, remoteSid, text, turnActor, () => refreshSessionDispatchAuthorization(lease));
         if (!sessionDispatchAuthorized(lease, ws, rc)) throw new Error("a autorização da sessão mudou durante o contexto pessoal");
         const turnId = (typeof msg.msgId === "string" && msg.msgId) ? msg.msgId : randomUUID();
-        if (!sendOwnedRunnerTurn(rc, remoteSid, turnId, actorPrincipalId(turnActor), { t: "send", text, contextPrefix: withVoicePractice(msg, personal?.contextPrefix), agent: decision.agent, opts: { model: decision.model, effort: decision.effort, fastMode: msg.fastMode === true && supportsFastMode(decision.agent), permissionMode: remoteSessionModes.get(rc.id + " " + remoteSid) }, attachments: Array.isArray(msg.attachments) ? msg.attachments : [], speaker, actor: turnActor })) {
+        if (!sendOwnedRunnerTurn(rc, remoteSid, turnId, actorPrincipalId(turnActor), { t: "send", text, contextPrefix: personal?.contextPrefix, agent: decision.agent, opts: { model: decision.model, effort: decision.effort, fastMode: msg.fastMode === true && supportsFastMode(decision.agent), permissionMode: remoteSessionModes.get(rc.id + " " + remoteSid) }, attachments: Array.isArray(msg.attachments) ? msg.attachments : [], speaker, actor: turnActor })) {
           remoteSpeak.delete(ar + "\0" + remoteSid);
           voiceTurns.end(voiceKey(ar, sid), "error");
           send(ws, { t: "error", message: "não foi possível enviar para a máquina" });
@@ -10008,7 +9978,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         if (!sessionDispatchAuthorized(lease, ws)) throw new Error("a autorização da sessão mudou durante o roteamento");
         const personal = await personalContextForChat(LOCAL_ID, sid, text, turnActor, () => refreshSessionDispatchAuthorization(lease));
         if (!sessionDispatchAuthorized(lease, ws)) throw new Error("a autorização da sessão mudou durante o contexto pessoal");
-        await deliverNativeTurn(ws, sid, text, { model: decision.model, effort: decision.effort, fastMode: msg.fastMode === true && supportsFastMode(decision.agent), speak: !!msg.speak, speaker, attachments: Array.isArray(msg.attachments) ? msg.attachments : [], actor: turnActor, contextPrefix: withVoicePractice(msg, personal?.contextPrefix), authorize: () => sessionDispatchAuthorized(lease, ws) });
+        await deliverNativeTurn(ws, sid, text, { model: decision.model, effort: decision.effort, fastMode: msg.fastMode === true && supportsFastMode(decision.agent), speak: !!msg.speak, speaker, attachments: Array.isArray(msg.attachments) ? msg.attachments : [], actor: turnActor, contextPrefix: personal?.contextPrefix, authorize: () => sessionDispatchAuthorized(lease, ws) });
         clearPendingInboundTurn(inboundKey);
         return;
       }
@@ -10038,7 +10008,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       log.debug("local_dispatch", { sid, kind: msg.t, routeMs: _routeMs, expandMs: _expandMs, personalMs: _personalMs });
       if (!sessionDispatchAuthorized(lease, ws) || !store.get(sid)) throw new Error("a autorização da sessão mudou durante o contexto pessoal");
       await runOwnedManagedTurn(sid, {
-        showText, agentText: ((prefix) => prefix ? `${prefix}\n\n${manifestAgentText}` : manifestAgentText)(withVoicePractice(msg, personal?.contextPrefix)), manifestAgentText,
+        showText, agentText: ((prefix) => prefix ? `${prefix}\n\n${manifestAgentText}` : manifestAgentText)(personal?.contextPrefix), manifestAgentText,
         model: decision.model,
         effort: decision.effort,
         fastMode: msg.fastMode === true && supportsFastMode(decision.agent),

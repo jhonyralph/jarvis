@@ -382,18 +382,6 @@ function openAiProfile(voice: string): OpenAiVoiceProfile | undefined {
   return OPENAI_VOICE_PROFILES.find((v) => v.id === voice);
 }
 
-/** Voz local instalada que fala o idioma (prefixo do modelo Piper: "en_", "es_"...). */
-function piperVoiceFor(lang: string): string | undefined {
-  return listVoices().find((v) => v.toLowerCase().startsWith(`${lang.toLowerCase()}_`));
-}
-
-const LANGUAGE_NAMES: Record<string, string> = { pt: "Brazilian Portuguese", en: "English", es: "Spanish", fr: "French", it: "Italian", de: "German" };
-
-/** VOZ-00 RN-H6/RN-I3: existe voz para este idioma? Local instalada, ou a da nuvem (multilíngue). */
-export function hasLanguageVoice(lang: string): boolean {
-  return lang === "pt" || !!piperVoiceFor(lang) || CLOUD_TTS_READY;
-}
-
 function fallbackPiperVoice(): string | undefined {
   const all = listVoices();
   return all.find((v) => v.toLowerCase().startsWith("pt_br"))
@@ -511,25 +499,17 @@ export function warmUp(): void {
   ensureProc().catch((e) => console.warn("[tts] pré-aquecimento falhou (seguirá sob demanda no 1º uso):", String((e as Error)?.message || e)));
 }
 
-export async function synthesize(text: string, voice = "en_GB-alan-medium", opts: { fallback?: boolean; lang?: string } = {}): Promise<Buffer> {
-  // VOZ-00 RN-H6 (prática de idioma): falar em outro idioma pede uma voz que o fale. A da nuvem é
-  // multilíngue (só muda a instrução de pronúncia); a local precisa de um modelo do idioma.
-  const lang = opts.lang && opts.lang !== "pt" ? opts.lang : undefined;
-  if (lang && !isOpenAiVoice(voice)) {
-    const local = piperVoiceFor(lang);
-    if (local) return await synthesizePiper(text, local);
-    const cloud = CLOUD_TTS_READY ? OPENAI_VOICE_PROFILES[0]?.id : undefined;
-    if (cloud) voice = cloud;
-  }
+export async function synthesize(text: string, voice = "en_GB-alan-medium", opts: { fallback?: boolean } = {}): Promise<Buffer> {
+  // (A troca de voz por idioma da prática de idioma — VOZ-00 F6 — saiu em 2026-12-03.)
   if (isOpenAiVoice(voice)) {
     try {
-      return await synthesizeOpenAi(text, voice, lang);
+      return await synthesizeOpenAi(text, voice);
     } catch (error) {
       // Falar uma RESPOSTA prefere dizer ALGO (cai numa voz local). Mas uma PRÉVIA (fallback:false)
       // não pode fingir: o usuário pediu para ouvir ESTA voz — se a OpenAI falha (ex.: sem quota),
       // propaga o erro em vez de tocar a voz local por baixo (o que fazia todas soarem iguais).
       if (opts.fallback === false) throw error;
-      const fallback = (lang && piperVoiceFor(lang)) || fallbackPiperVoice();
+      const fallback = fallbackPiperVoice();
       if (fallback) return await synthesizePiper(text, fallback);
       throw error;
     }
@@ -555,7 +535,7 @@ async function synthesizePiper(text: string, voice = "en_GB-alan-medium"): Promi
   });
 }
 
-async function synthesizeOpenAi(text: string, voice: string, lang?: string): Promise<Buffer> {
+async function synthesizeOpenAi(text: string, voice: string): Promise<Buffer> {
   const profile = openAiProfile(voice);
   if (!profile) throw new Error(`voz OpenAI desconhecida: ${voice}`);
   if (!CLOUD_TTS_READY) throw new Error("OPENAI_API_KEY nao configurada para OpenAI TTS (ou defina JARVIS_TTS_URL)");
@@ -570,9 +550,7 @@ async function synthesizeOpenAi(text: string, voice: string, lang?: string): Pro
       model: OPENAI_TTS_MODEL,
       voice: profile.baseVoice,
       input: text,
-      // As instruções dos perfis mandam falar português. Na prática de idioma, a pronúncia é a do
-      // idioma praticado, um pouco mais devagar para quem está aprendendo acompanhar.
-      instructions: lang ? `Speak ${LANGUAGE_NAMES[lang] || lang} with natural, native pronunciation. Calm and clear, slightly slower than usual so a language learner can follow.` : profile.instructions,
+      instructions: profile.instructions,
       response_format: "wav",
     }),
   });

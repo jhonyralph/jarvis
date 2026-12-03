@@ -14,8 +14,9 @@ export const LISTEN_LANGUAGE_LABELS: Record<ListenLanguage, string> = {
   pt: "Português", en: "Inglês", es: "Espanhol", fr: "Francês", it: "Italiano", de: "Alemão",
 };
 
-/** RN-H3: fixo (um idioma), conjunto (detecção restrita) ou prática (idioma praticado + português). */
-export type ListenMode = "fixed" | "set" | "practice";
+/** RN-H3: fixo (um idioma) ou conjunto (detecção restrita). O terceiro modo, "prática de idioma"
+ *  (F6), foi removido em 2026-12-03 a pedido do dono — ele treina inglês com outras ferramentas. */
+export type ListenMode = "fixed" | "set";
 
 export interface ListenConfig {
   mode: ListenMode;
@@ -23,41 +24,28 @@ export interface ListenConfig {
   lang: ListenLanguage;
   /** Idiomas do modo conjunto. */
   langs: ListenLanguage[];
-  /** Idioma praticado. */
-  practice: ListenLanguage;
-  /** RN-H7: no modo prática, apontar o que poderia ser dito melhor. Padrão ligado (decisão do dono). */
-  correct: boolean;
 }
 
-export const DEFAULT_LISTEN_CONFIG: ListenConfig = { mode: "fixed", lang: "pt", langs: ["pt", "en"], practice: "en", correct: true };
+export const DEFAULT_LISTEN_CONFIG: ListenConfig = { mode: "fixed", lang: "pt", langs: ["pt", "en"] };
 
 const isLang = (v: unknown): v is ListenLanguage => typeof v === "string" && (LISTEN_LANGUAGES as readonly string[]).includes(v);
 
-/** Normaliza o que veio do disco ou do aparelho: valor desconhecido cai no padrão, nunca quebra. */
+/** Normaliza o que veio do disco ou do aparelho: valor desconhecido cai no padrão, nunca quebra.
+ *  Configuração salva no extinto modo "practice" vira o padrão (português fixo), não um erro. */
 export function normalizeListenConfig(raw: unknown): ListenConfig {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const mode: ListenMode = r.mode === "set" || r.mode === "practice" ? r.mode : "fixed";
-  const lang = isLang(r.lang) ? r.lang : DEFAULT_LISTEN_CONFIG.lang;
+  const mode: ListenMode = r.mode === "set" ? "set" : "fixed";
+  const lang = r.mode === "practice" ? DEFAULT_LISTEN_CONFIG.lang : isLang(r.lang) ? r.lang : DEFAULT_LISTEN_CONFIG.lang;
   const langs: ListenLanguage[] = Array.isArray(r.langs) ? [...new Set(r.langs.filter(isLang))] : [];
   // Conjunto com menos de dois idiomas não é conjunto: completa com português e inglês.
   for (const fill of ["pt", "en"] as const) if (langs.length < 2 && !langs.includes(fill)) langs.push(fill);
-  const practice = isLang(r.practice) && r.practice !== "pt" ? r.practice : DEFAULT_LISTEN_CONFIG.practice;
-  return {
-    mode, lang, langs, practice,
-    correct: typeof r.correct === "boolean" ? r.correct : DEFAULT_LISTEN_CONFIG.correct,
-  };
+  return { mode, lang, langs };
 }
 
 /** O que pedir à transcrição: um idioma fixo, ou um conjunto onde ela escolhe o mais provável. */
 export function listenLanguages(cfg: ListenConfig): { lang: ListenLanguage } | { langs: ListenLanguage[] } {
   if (cfg.mode === "fixed") return { lang: cfg.lang };
-  if (cfg.mode === "practice") return { langs: [cfg.practice, "pt"] };
   return { langs: cfg.langs };
-}
-
-/** Idioma em que o Jarvis deve RESPONDER e falar (RN-H6). Fora do modo prática é o português. */
-export function replyLanguage(cfg: ListenConfig): ListenLanguage {
-  return cfg.mode === "practice" ? cfg.practice : "pt";
 }
 
 /** RN-C5: quanto rigor antes de despachar uma fala. */
