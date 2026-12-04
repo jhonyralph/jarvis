@@ -1,14 +1,16 @@
 """
 Machine-side wake word for Jarvis — 100% local, native, zero phone battery.
 
-Listens on the machine mic for "Hey Jarvis" (openWakeWord, pretrained), captures
-the following utterance and journals it until the Hub durably acknowledges it.
-The Hub transcribes and routes it to conversation or a durable task. Its reply is played on the
-machine speakers. Detection is suppressed while speaking (no self-trigger).
+Listens on the machine mic for the bare Portuguese trigger "Jarvis", using local VAD plus Hub STT
+to validate it. After the trigger, the following utterance opens a GPT Realtime turn; the Realtime
+tool bridge routes tasks through the Hub and the returned audio is played on the machine speakers.
+The older Hub voice delivery remains an outage fallback. Detection is suppressed while speaking.
 
 Run:  python wake_listener.py         (Hub must be running on ws://127.0.0.1:4577)
-Env:  JARVIS_HUB_WS, JARVIS_WAKE_SESSION(=voice), JARVIS_WAKE_MODEL(=hey_jarvis),
-      JARVIS_WAKE_THRESHOLD(=0.5), JARVIS_WAKE_LANG(=pt), JARVIS_WAKE_MODEL_FILE,
+Env:  JARVIS_HUB_WS, JARVIS_WAKE_SESSION(=voice), OPENAI_API_KEY/JARVIS_OPENAI_API_KEY,
+      JARVIS_REALTIME(=1), JARVIS_REALTIME_MODEL, JARVIS_REALTIME_VOICE,
+      JARVIS_REALTIME_TIMEOUT, JARVIS_REALTIME_TOOL_TIMEOUT, JARVIS_WAKE_LANG(=pt),
+      JARVIS_WAKE_VAD(=0.5), JARVIS_WAKE_CUSTOM_VERIFY_TIMEOUT(=4),
       JARVIS_WAKE_DEVICE (trecho do nome ou indice do microfone; vazio = padrao do Windows),
       JARVIS_WAKE_SILENT_SECS(=10), JARVIS_WAKE_VAD(=0.5), JARVIS_WAKE_VERIFY(=1|shadow|0),
       JARVIS_WAKE_VERIFY_TIMEOUT(=1.5), JARVIS_WAKE_KEEP_CLIPS_DAYS(=14).
@@ -34,7 +36,7 @@ from collections import deque
 # OpenBLAS (numpy/scipy) reserva um buffer POR NUCLEO ao ser importado: ~750 MB de memoria
 # comprometida por copia numa CPU de 28 threads, sem uso nenhum - o trabalho pesado aqui roda no
 # ONNX/CTranslate2, com threads proprias. Memoria comprometida e o que esgota e derruba a maquina
-# (CAP-01). Medido em 2026-10-28: 1638 -> 158 MB (e o 'Hey Jarvis' de 2,4 para 1,0 ms por quadro). Tem de vir ANTES de importar numpy.
+# (CAP-01). Medido em 2026-10-28: 1638 -> 158 MB (e a validacao local de Jarvis de 2,4 para 1,0 ms por quadro). Tem de vir ANTES de importar numpy.
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import numpy as np
@@ -44,6 +46,53 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from delivery import DeliveryJournal, clean_processing_audio  # noqa: E402
 
 HUB_WS = os.environ.get("JARVIS_HUB_WS", "ws://127.0.0.1:4577")
+
+# O gatilho é deliberadamente único. Não existe um modelo universal confiável
+# para nomes arbitrários; VAD + STT local valida “Jarvis” em português e evita
+# que uma configuração antiga (“Hey Jarvis”, Alexa, José...) altere o contrato.
+_WAKE_MODEL_CATALOG = {"jarvis": "Jarvis"}
+_WAKE_MODEL_ALIASES = {"jarvis": "jarvis", "hey_jarvis": "jarvis"}
+_WAKE_MODE_CATALOG = {"custom_stt"}
+
+
+def _valid_wake_model(value: object, fallback: str = "") -> str:
+    key = str(value or "").strip().lower()
+    return _WAKE_MODEL_ALIASES.get(key, fallback)
+
+
+def _valid_wake_mode(value: object, fallback: str = "custom_stt") -> str:
+    key = str(value or "").strip().lower()
+    if key == "model":  # migration from the previous Hey Jarvis ONNX setting
+        return "custom_stt"
+    return key if key in _WAKE_MODE_CATALOG else fallback if fallback in _WAKE_MODE_CATALOG else "custom_stt"
+
+
+def _normalize_wake_phrase(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", value)).strip()[:80]
+
+
+def _persisted_wake_config() -> dict:
+    path = os.path.join(os.environ.get("JARVIS_HOME") or os.path.expanduser("~"), ".jarvis", "voice-cfg.json")
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def _persisted_wake_model() -> str:
+    return _valid_wake_model(_persisted_wake_config().get("wakeModel"), "")
+
+
+def _persisted_wake_mode() -> str:
+    return _valid_wake_mode(_persisted_wake_config().get("wakeMode"), "")
+
+
+def _persisted_wake_phrase() -> str:
+    return _normalize_wake_phrase(_persisted_wake_config().get("wakePhrase"))
 
 
 def _wake_token() -> str:
@@ -66,8 +115,16 @@ def _wake_token() -> str:
         print(f"[wake] sem token local ({path}): {e} — o Hub vai recusar a injecao de voz", flush=True)
         return ""
 SESSION = os.environ.get("JARVIS_WAKE_SESSION", "voice")
-WAKE_NAME = os.environ.get("JARVIS_WAKE_MODEL", "hey_jarvis")
-WAKE_FILE = os.environ.get("JARVIS_WAKE_MODEL_FILE")  # optional custom .onnx (e.g. bare "Jarvis")
+# JARVIS_WAKE_MODEL é historicamente sobrecarregado: também pode ser o modelo do agente no Hub.
+# Só tratamos o valor como wake word se ele for um nome conhecido; a preferência da UI vive no arquivo
+# persistido e sobrevive ao restart do supervisor.
+_FIXED_WAKE_MODEL = _valid_wake_model(os.environ.get("JARVIS_WAKE_MODEL"), "")
+WAKE_NAME = "jarvis"
+WAKE_FILE = None  # custom ONNX triggers are intentionally disabled; the supported trigger is Jarvis.
+_ENV_WAKE_MODE = _valid_wake_mode(os.environ.get("JARVIS_WAKE_MODE"), "")
+_ENV_WAKE_PHRASE = _normalize_wake_phrase(os.environ.get("JARVIS_WAKE_PHRASE"))
+WAKE_MODE = "custom_stt"
+WAKE_PHRASE = "Jarvis"
 THRESHOLD = float(os.environ.get("JARVIS_WAKE_THRESHOLD", "0.5"))
 LANG = os.environ.get("JARVIS_WAKE_LANG", "pt")
 GATE = os.environ.get("JARVIS_WAKE_GATE", "0") == "1"  # reject utterances from unknown voices
@@ -76,8 +133,9 @@ FRAME = 1280  # 80 ms @ 16 kHz — openWakeWord's expected frame
 
 # Qual microfone ouvir. Vazio = o padrao do Windows (como sempre foi). Em 2026-10-26 o padrao era o
 # headset G933 com o microfone MUDO: abria sem erro, entregava silencio digital, o listener dizia
-# "microfone: ok" e nenhum "Hey Jarvis" foi ouvido em 15 h — enquanto a webcam captava o ambiente.
-DEVICE = os.environ.get("JARVIS_WAKE_DEVICE", "").strip()
+# "microfone: ok" e nenhum "Jarvis" foi ouvido em 15 h — enquanto a webcam captava o ambiente.
+FIXED_DEVICE = os.environ.get("JARVIS_WAKE_DEVICE", "").strip()
+DEVICE = FIXED_DEVICE
 # Silencio DIGITAL: |amostra| <= 2 em int16. Microfone vivo sempre tem ruido de fundo (a webcam
 # mediu pico ~2900 numa sala quieta; o G933 mudo, pico 1). Nao e "sala silenciosa", e microfone morto.
 SILENT_PEAK = 2
@@ -90,7 +148,7 @@ SILENT_SECS = float(os.environ.get("JARVIS_WAKE_SILENT_SECS", "10"))
 # 120 s (nao 20) da tempo de a pessoa ler e responder a pergunta: com prazo curto, cada relance
 # abria uma pergunta NOVA, em ciclo.
 OPEN_TIMEOUT = float(os.environ.get("JARVIS_WAKE_OPEN_TIMEOUT", "120"))
-# Sinal sonoro do "Hey Jarvis" (2026-10-27): antes a deteccao era muda — das 3 de 27/10 so 1 virou
+# Sinal sonoro do "Jarvis" (2026-10-27): antes a deteccao era muda — das 3 de 27/10 so 1 virou
 # conversa, e o dono nao tinha como saber se tinha sido ouvido. Dois tons subindo = "estou ouvindo";
 # descendo = "entendi, processando"; um tom grave = "nao ouvi nada".
 CHIME = os.environ.get("JARVIS_WAKE_CHIME", "1") != "0"
@@ -110,30 +168,30 @@ STREAM_CHUNK_FRAMES = 3
 # O Hub recusa mensagem maior que JARVIS_MAX_PAYLOAD_MB (20 MB por padrao).
 MAX_AUDIO_B64 = 18 * 1024 * 1024
 # Continua ouvindo (2026-10-27): o pedido vai para a IA no fim normal da fala (ate 3,5 s de pausa), mas
-# o microfone NAO volta para o "Hey Jarvis" — segue aberto e o que o dono falar em seguida (depois de um
+# o microfone NAO volta para o "Jarvis" — segue aberto e o que o dono falar em seguida (depois de um
 # gole d'agua, uma tosse, mais um detalhe) vai para a mesma sessao como continuacao, que o Hub junta ao
 # pedido em andamento. Para de ouvir quando ninguem fala (aviso do Hub "sem fala", ~6 s), quando a
 # resposta comeca a tocar (o microfone ouviria a propria voz do Jarvis) ou no limite de continuacoes.
 FOLLOW_UP = os.environ.get("JARVIS_WAKE_FOLLOW_UP", "1") != "0"
 MAX_FOLLOW_UPS = 20
 # Fila de fala do Hub (VOZ-01 F1, passo 5). Este listener toca o que o Hub manda, avisa quando terminou
-# (tts_played) e, quando o Hub abre a JANELA DE RESPOSTA de uma sessao (voice_window), escuta sem
-# "Hey Jarvis" por WINDOW_SECS: o que o dono disser vai para a sessao que acabou de falar. Sem fala,
+# (tts_played) e, quando o Hub abre a JANELA DE RESPOSTA de uma sessao (voice_window), escuta sem um
+# novo "Jarvis" por WINDOW_SECS: o que o dono disser vai para a sessao que acabou de falar. Sem fala,
 # avisa (tts_window_closed) e a fila segue para a proxima sessao. JARVIS_WAKE_WINDOW=0 volta ao jeito
-# antigo (o Hub segura a vez por tempo e so o "Hey Jarvis" responde).
+# antigo (o Hub segura a vez por tempo e so um novo "Jarvis" responde).
 WINDOW = os.environ.get("JARVIS_WAKE_WINDOW", "1") != "0"
 WINDOW_SECS = max(3.0, float(os.environ.get("JARVIS_WAKE_WINDOW_SECS", "8")))
 # Janela que chegou enquanto o microfone estava ocupado (outra captura): vale ate este atraso.
 WINDOW_STALE_SECS = 3.0
-# "Hey Jarvis" no meio da fala do Jarvis interrompe a fala e ouve (RN-O7). O microfone tambem ouve a
+# "Jarvis" no meio da fala do Jarvis interrompe a fala e ouve (RN-O7). O microfone tambem ouve a
 # propria voz do Jarvis pelo alto-falante, entao enquanto ele fala o limiar e mais alto.
 BARGE_IN = os.environ.get("JARVIS_WAKE_BARGE_IN", "1") != "0"
 BARGE_THRESHOLD = float(os.environ.get("JARVIS_WAKE_BARGE_THRESHOLD", str(max(THRESHOLD, 0.7))))
-# Disparos falsos (2026-12-02): em nov/2026, 45 de 61 "Hey Jarvis" vieram sem ninguem falar depois do
+# Disparos falsos (2026-12-02): em nov/2026, 45 de 61 "Jarvis" vieram sem ninguem falar depois do
 # bipe — som ambiente no microfone da webcam, 13 deles entre 5 h e 7 h — e a nota do detector era a mesma
-# nos acertos e nos erros (mediana 0,84 x 0,86), entao subir o limiar nao resolvia. Camadas, como Alexa
+# nos acertos e nos erros (mediana 0,84 x 0,86), entao subir o limiar nao resolvia. Camadas de seguranca
 # e Siri fazem: (1) o detector so aceita o disparo se o detector de voz (Silero, embutido no
-# openWakeWord) tambem ouvir voz humana; (2) antes do bipe, os ~2 s em volta do disparo vao ao Hub, que
+# VAD local tambem ouvir voz humana; (2) antes do bipe, os ~2 s em volta do disparo vao ao Hub, que
 # transcreve SEM glossario, e o bipe so toca se ouvir "Jarvis" — sem resposta a tempo, aceita (nao perder
 # um chamado de verdade porque o Hub demorou); (3) cada disparo fica guardado aqui por alguns dias, com o
 # veredito e se a pessoa falou depois, para calibrar as camadas com dado real.
@@ -141,6 +199,10 @@ VAD_THRESHOLD = float(os.environ.get("JARVIS_WAKE_VAD", "0.5"))
 _verify_env = os.environ.get("JARVIS_WAKE_VERIFY", "1").strip().lower()
 VERIFY = "off" if _verify_env in ("0", "off", "no") else "shadow" if _verify_env == "shadow" else "enforce"
 VERIFY_TIMEOUT = max(0.3, float(os.environ.get("JARVIS_WAKE_VERIFY_TIMEOUT", "1.5")))
+CUSTOM_VERIFY_TIMEOUT = max(1.0, float(os.environ.get("JARVIS_WAKE_CUSTOM_VERIFY_TIMEOUT", "4")))
+CUSTOM_END_SILENCE = max(0.35, float(os.environ.get("JARVIS_WAKE_CUSTOM_END_SILENCE", "0.65")))
+CUSTOM_MAX_SECS = max(1.5, float(os.environ.get("JARVIS_WAKE_CUSTOM_MAX_SECS", "5")))
+CUSTOM_COOLDOWN_SECS = max(0.3, float(os.environ.get("JARVIS_WAKE_CUSTOM_COOLDOWN", "1.0")))
 PREROLL_SECS = 2.0
 PREROLL_FRAMES = int(PREROLL_SECS * SR / FRAME)
 CLIP_DAYS = float(os.environ.get("JARVIS_WAKE_KEEP_CLIPS_DAYS", "14"))
@@ -149,22 +211,45 @@ CLIP_DIR = os.path.join(os.environ.get("JARVIS_HOME") or os.path.expanduser("~")
 # Como o Whisper escreve "Jarvis" em pt-BR: "Jarvis", "Javis", "Jervis", "Djarvis", "Charvis", "Jarbas",
 # "Jar vis". Prefixo restrito de proposito: "Paris", "garis", "jardim" e "Travis" NAO passam.
 _WAKE_WORD_RX = re.compile(r"^(dj|j|g|ch|x|y|h)?[aeiy]h?r?[vbw][iey]+[sz]?$")
-_WAKE_WORD_EXTRA = {"jarbas", "jarvas", "jarves"}
+def wake_phrase(model: str | None = None, mode: str | None = None, phrase: str | None = None) -> str:
+    return "Jarvis"
 
 
-def heard_wake_word(text: str) -> bool:
-    """O texto transcrito do trecho do disparo contem algo que soa como "Jarvis"?"""
+def _speech_tokens(text: str) -> list[str]:
     norm = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode("ascii").lower()
-    tokens = re.findall(r"[a-z]+", norm)
-    candidates = tokens + [a + b for a, b in zip(tokens, tokens[1:])]
-    # Sem "r", a palavra tem de ter "v" E terminar em s/z ("Javis"): "Gabi" e "Jave" ("Jave e o nome de
-    # Deus", medido em 02/12) sao outras palavras, nao o Jarvis mal ouvido.
-    return any(4 <= len(c) <= 8 and (c in _WAKE_WORD_EXTRA or (_WAKE_WORD_RX.match(c) and ("r" in c or ("v" in c and c[-1] in "sz"))))
-               for c in candidates)
+    return re.findall(r"[a-z0-9]+", norm)
+
+
+def heard_custom_phrase(text: str, phrase: str) -> bool:
+    """Aceita a frase no início da transcrição, com pontuação/acentos variáveis."""
+    expected = _speech_tokens(phrase)
+    heard = _speech_tokens(text)
+    if expected == ["jarvis"]:
+        return bool(heard and _is_jarvis_token(heard[0]))
+    return bool(expected and len(heard) >= len(expected) and heard[:len(expected)] == expected)
+
+
+def _is_jarvis_token(token: str) -> bool:
+    """Variações comuns do STT pt-BR para a pronúncia de “Jarvis”."""
+    return token in {"jarvis", "javis", "jervis", "djarvis", "charvis", "jarves"}
+
+
+def custom_phrase_has_command(text: str, phrase: str) -> bool:
+    """Diz se a mesma fala já contém algo depois do gatilho (ex.: 'Maria abra a agenda')."""
+    expected = _speech_tokens(phrase)
+    heard = _speech_tokens(text)
+    if expected == ["jarvis"]:
+        return bool(heard and _is_jarvis_token(heard[0]) and len(heard) > 1)
+    return bool(expected and len(heard) > len(expected) and heard[:len(expected)] == expected)
+
+
+def heard_wake_word(text: str, model: str | None = None, phrase: str | None = None, mode: str | None = None) -> bool:
+    """O texto transcrito do trecho do disparo contém a palavra configurada?"""
+    return heard_custom_phrase(text, "Jarvis")
 
 
 # Entradas que NAO sao microfone: loopback do som do PC (o Jarvis se acordaria com um video dizendo
-# "Hey Jarvis") e os "mapeadores" virtuais do Windows. Nunca viram reserva automatica.
+# "Jarvis") e os "mapeadores" virtuais do Windows. Nunca viram reserva automatica.
 _NOT_A_MIC = ("mapeador", "mapper", "driver de captura", "primary sound capture", "mixagem", "stereo mix",
               "loopback", "what u hear", "o que voce ouve")
 
@@ -179,6 +264,7 @@ _output = {"status": "unknown", "error": None}
 _client_timings = {}
 _devices = []
 _device_change = False
+_wake_model_change = None
 _output_device = None
 # Falas recebidas do Hub ({audio, qid, rid, ...}), tocadas em ordem pela thread `player`.
 _play_q: "queue.Queue[dict]" = queue.Queue()
@@ -188,6 +274,10 @@ _play = {"qid": None, "rid": None, "cut": False}
 _stopped_rids: "list[str]" = []
 # Janela de resposta pedida pelo Hub, aguardando o microfone ({runnerId, sessionId, at}).
 _window = {"pending": None, "lock": threading.Lock()}
+# Respostas de pedidos encaminhados pelo tool `jarvis_request` da sessão Realtime.
+# A thread que mantém o WebSocket do Hub só sinaliza; a captura aguarda fora dela.
+_realtime_replies: dict[str, dict] = {}
+_realtime_replies_lock = threading.Lock()
 
 
 def send_status():
@@ -197,6 +287,7 @@ def send_status():
         return
     try:
         ws.send(json.dumps({"t": "wake_status", "mic": mic["status"], "error": mic["error"], "device": mic["device"],
+                            "wakeModel": WAKE_NAME, "wakeMode": WAKE_MODE, "wakePhrase": wake_phrase(), "wakeRestarting": bool(_wake_model_change),
                             "output": _output, "devices": _devices, "delivery": _delivery.status() if _delivery else {}, "wakeToken": _wake_token()}))
     except Exception:
         pass
@@ -223,7 +314,7 @@ def start_ws():
         send_status()
 
     def on_message(ws, raw):
-        global DEVICE, _device_change, _output_device
+        global DEVICE, _device_change, _output_device, _wake_model_change
         try:
             m = json.loads(raw)
         except Exception:
@@ -243,19 +334,44 @@ def start_ws():
             else:
                 print("[wake] fala confirmada pelo Hub: " + str(m.get("vtid")), flush=True)
             send_status()
+        elif t == "conversation_reply":
+            request_id = str(m.get("requestId") or "")
+            if request_id:
+                with _realtime_replies_lock:
+                    pending = _realtime_replies.get(request_id)
+                    if pending is not None:
+                        pending["message"] = m
+                        pending["event"].set()
         elif t == "wake_retry_delivery" and _delivery:
             _delivery.retry_failed()
             _delivery.flush(lambda item: _hub_send(run, item))
             send_status()
         elif t == "voice_cfg" and _delivery:
-            _delivery.configure((m.get("cfg") or {}).get("audio") or {})
-            devices = (m.get("cfg") or {}).get("devices")
+            cfg = m.get("cfg") or {}
+            _delivery.configure(cfg.get("audio") or {})
+            requested_model = "jarvis"
+            requested_mode = "custom_stt"
+            requested_phrase = "Jarvis"
+            if requested_mode and requested_mode != WAKE_MODE and not _FIXED_WAKE_MODEL and not WAKE_FILE:
+                _wake_model_change = {"mode": requested_mode, "model": requested_model or WAKE_NAME, "phrase": requested_phrase}
+            elif requested_mode == "custom_stt" and requested_phrase != WAKE_PHRASE and not _FIXED_WAKE_MODEL and not WAKE_FILE:
+                _wake_model_change = {"mode": requested_mode, "model": requested_model or WAKE_NAME, "phrase": requested_phrase}
+            elif requested_mode == "model" and requested_model and requested_model != WAKE_NAME and not _FIXED_WAKE_MODEL and not WAKE_FILE:
+                _wake_model_change = {"mode": requested_mode, "model": requested_model, "phrase": requested_phrase}
+            if _wake_model_change:
+                next_phrase = wake_phrase(_wake_model_change.get("model"), _wake_model_change.get("mode"), _wake_model_change.get("phrase"))
+                print(f"[wake] aplicando novo comando: {next_phrase}; reiniciando listener", flush=True)
+                send_status()
+            devices = cfg.get("devices")
             if isinstance(devices, dict):
                 chosen = str(devices.get("input") or "")
-                if chosen != DEVICE:
+                # A seleção enviada pela UI é uma preferência recuperável; somente a variável
+                # de ambiente é uma fixação rígida que impede a reserva automática.
+                if not FIXED_DEVICE and chosen != DEVICE:
                     DEVICE = chosen
                     _device_change = True  # applied between captures, never while writing a clip
-                _output_device = str(devices.get("output") or "") or None
+                raw_output = str(devices.get("output") or "").strip()
+                _output_device = int(raw_output) if raw_output.isdigit() else (raw_output or None)
         elif t == "voice_window":
             if state.get("conversationEnded"):
                 _hub_send(run, {"t": "tts_window_closed", "runnerId": m.get("runnerId"), "sessionId": m.get("sessionId")})
@@ -328,6 +444,34 @@ def _input_devices():
         if d["max_input_channels"] > 0 and d["hostapi"] == default["hostapi"] and not any(x in name.lower() for x in _NOT_A_MIC):
             out.append((i, name))
     return default, out
+
+
+def _device_catalog():
+    """Lista apenas os dispositivos que o listener consegue abrir no host API do microfone.
+
+    PortAudio devolve a mesma placa várias vezes (MME, DirectSound, WASAPI e WDM-KS). O
+    listener abre entradas bloqueantes no host API do microfone padrão; anunciar as outras
+    variantes fazia a configuração mostrar duplicatas que pareciam selecionáveis, mas falhavam
+    ao trocar o stream.
+    """
+    default, input_devices = _input_devices()
+    hostapi = default["hostapi"]
+    input_names = {name for _, name in input_devices}
+    catalog = {}
+    for index, device in enumerate(sd.query_devices()):
+        name = str(device.get("name") or "").strip()
+        if not name or device["hostapi"] != hostapi or any(x in name.lower() for x in _NOT_A_MIC):
+            continue
+        has_input = device["max_input_channels"] > 0 and name in input_names
+        has_output = device["max_output_channels"] > 0
+        if not (has_input or has_output):
+            continue
+        # Keep the concrete PortAudio index. Windows host APIs may truncate
+        # or duplicate display names, making name-based output selection ambiguous.
+        item = catalog.setdefault(name, {"id": str(index), "name": name[:120], "input": False, "output": False})
+        item["input"] = item["input"] or has_input
+        item["output"] = item["output"] or has_output
+    return list(catalog.values())[:100]
 
 
 def pick_device():
@@ -437,8 +581,8 @@ _switch = {"thread": None, "result": None, "lock": threading.Lock()}
 
 def report_silence():
     hint = "mudo, desligado ou haste do microfone levantada?"
-    if DEVICE:
-        hint += f" (fixado em JARVIS_WAKE_DEVICE={DEVICE})"
+    if FIXED_DEVICE:
+        hint += f" (fixado em JARVIS_WAKE_DEVICE={FIXED_DEVICE})"
     else:
         hint += " Procurando outro microfone com sinal..."
     set_mic("silent", error=f"sem som ha {SILENT_SECS:.0f} s: {hint}", device=current["name"])
@@ -447,7 +591,7 @@ def report_silence():
 def start_fallback():
     """Procura e abre outro microfone com sinal, fora do laco principal. Nunca com microfone fixado."""
     th = _switch["thread"]
-    if DEVICE or (th is not None and th.is_alive()):
+    if FIXED_DEVICE or (th is not None and th.is_alive()):
         return
     exclude_idx, exclude_name = current["idx"], current["name"]
 
@@ -564,13 +708,34 @@ def play_wav_b64(b64: str, on_started=None):
             sr = w.getframerate()
             pcm = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
         state["speaking"] = True
-        sd.play(pcm, sr, **({"device": _output_device} if _output_device else {}))
+        sd.play(pcm, sr, **({"device": _output_device} if _output_device is not None else {}))
         if on_started:
             on_started()
         sd.wait()
     finally:
         time.sleep(0.4)  # refractory: let the tail fade before re-arming detection
         state["speaking"] = False
+
+
+def play_realtime_pcm(pcm: np.ndarray, ws=None):
+    """Play the Realtime PCM16/24 kHz response through the configured output device."""
+    if pcm is None or np.asarray(pcm).size == 0:
+        return
+    try:
+        state["speaking"] = True
+        _output.update(status="playing", error=None)
+        send_status()
+        sd.play(np.asarray(pcm, dtype=np.int16), 24_000, **({"device": _output_device} if _output_device is not None else {}))
+        sd.wait()
+    except Exception as error:
+        _output.update(status="error", error=str(error)[:300])
+        raise
+    finally:
+        time.sleep(0.4)
+        state["speaking"] = False
+        if _output.get("status") == "playing":
+            _output.update(status="idle", error=None)
+        send_status()
 
 
 # ----------------------------- utterance capture ---------------------------
@@ -590,7 +755,7 @@ def _tone(freqs, ms=110, sr=24000, vol=0.22):
 CHIME_LISTEN = _tone([660, 880])
 CHIME_GOT = _tone([880, 660])
 CHIME_MISS = _tone([330], ms=180)
-# Janela de resposta aberta (pode responder sem "Hey Jarvis"): um tom curto e baixo.
+# Janela de resposta aberta (pode responder sem repetir "Jarvis"): um tom curto e baixo.
 CHIME_WINDOW = _tone([660], ms=90, vol=0.12)
 
 
@@ -641,7 +806,39 @@ def _hub_send(ws, obj) -> bool:
         return False
 
 
-# Monitoramento do fluxo (2026-10-27): cada "Hey Jarvis" ganha um id (`flow`) e cada etapa vira um
+def _realtime_hub_call(ws, text: str) -> dict:
+    """Route a Realtime tool call through the existing Jarvis conversation coordinator."""
+    request_id = "rt_" + os.urandom(12).hex()
+    pending = {"event": threading.Event(), "message": None}
+    with _realtime_replies_lock:
+        _realtime_replies[request_id] = pending
+    try:
+        sent = _hub_send(
+            ws,
+            {
+                "t": "realtime_tool_call",
+                "requestId": request_id,
+                "callId": "call_" + os.urandom(10).hex(),
+                "text": text,
+                "sessionId": SESSION,
+                "runnerId": "local",
+            },
+        )
+        if not sent:
+            return {"text": "O Hub está desconectado; não consegui encaminhar o pedido.", "error": True}
+        if not pending["event"].wait(max(10.0, float(os.environ.get("JARVIS_REALTIME_TOOL_TIMEOUT", "90")))):
+            return {"text": "O Jarvis demorou demais para concluir o pedido.", "error": True}
+        message = pending.get("message") or {}
+        return {
+            "text": str(message.get("text") or "Não recebi uma resposta do Jarvis.")[:20_000],
+            "error": bool(message.get("error")),
+        }
+    finally:
+        with _realtime_replies_lock:
+            _realtime_replies.pop(request_id, None)
+
+
+# Monitoramento do fluxo (2026-10-27): cada "Jarvis" ganha um id (`flow`) e cada etapa vira um
 # `wake_event` para o Hub, que grava no log estruturado (evento `wake_flow`) — junto dos eventos do
 # proprio Hub sobre a mesma fala (fim de fala, juncao, fila de fala, `voice_turn`). Nunca o texto falado.
 _flow = {"id": None}
@@ -733,6 +930,32 @@ def send_utterance(ws, pcm, hub_ok):
         if GATE and identify_speaker(wav_path) is None:
             wake_log(ws, "rejected", reason="voz_nao_reconhecida")
             return False
+        # Realtime é o caminho primário depois que o detector local já ouviu
+        # "Jarvis". O áudio nunca é aberto para a nuvem antes deste ponto.
+        # Sem chave/configuração ou se o transporte falhar, o contrato legado
+        # de entrega ao Hub continua disponível como fallback operacional.
+        try:
+            from realtime import RealtimeError, complete_turn, configured
+
+            if configured():
+                realtime_started = time.time()
+                result = complete_turn(pcm, tool_handler=lambda text: _realtime_hub_call(ws, text))
+                wake_log(
+                    ws,
+                    "realtime_done",
+                    inputChars=len(result.input_text),
+                    outputChars=len(result.text),
+                    audioMs=round(result.audio.size / 24_000 * 1000),
+                    elapsedMs=round((time.time() - realtime_started) * 1000),
+                )
+                if result.audio.size:
+                    play_realtime_pcm(result.audio, ws)
+                print("[wake] resposta Realtime concluída", flush=True)
+                send_status()
+                return True
+        except Exception as error:  # noqa: BLE001 - local fallback is intentional
+            print(f"[wake] Realtime indisponível; usando entrega local do Hub: {error}", flush=True)
+            wake_log(ws, "realtime_fallback", reason=str(error)[:240])
         # Falha do acompanhamento/VAD nao implica que o endpoint de audio esteja indisponivel.
         # Enviar texto local sem ACK contornava o contrato de entrega e o portao do Hub.
         audio = flac_b64(pcm)
@@ -816,10 +1039,14 @@ def wav_b64(pcm: np.ndarray) -> str:
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
-def verify_wake(stream, ws, clip: np.ndarray):
-    """2a camada: o Hub transcreve o trecho do disparo e o bipe so toca se ouvir "Jarvis".
-    Devolve (veredito, texto, ms). Sem Hub ou sem resposta a tempo -> nao recusa (falha aberta)."""
-    if VERIFY == "off":
+def verify_wake(stream, ws, clip: np.ndarray, force: bool = False):
+    """Confirma o trecho pelo STT local do Hub.
+
+    No modo custom_stt esta chamada e o proprio detector: por isso ignora VERIFY=off e usa um prazo
+    maior para o modelo local. No modo rapido preserva o comportamento configurado anteriormente.
+    """
+    custom = WAKE_MODE == "custom_stt"
+    if VERIFY == "off" and not force and not custom:
         return "desligado", "", 0
     vid = "wv" + os.urandom(6).hex()
     _verify.update(id=vid, result=None)
@@ -828,7 +1055,7 @@ def verify_wake(stream, ws, clip: np.ndarray):
     if not _hub_send(ws, {"t": "wake_verify", "id": vid, "audio": wav_b64(clip)}):
         _verify["id"] = None
         return "sem_hub", "", 0
-    deadline = t0 + VERIFY_TIMEOUT
+    deadline = t0 + (CUSTOM_VERIFY_TIMEOUT if custom or force else VERIFY_TIMEOUT)
     while not _verify["event"].is_set() and time.time() < deadline:
         try:
             stream.read(FRAME)  # o microfone segue fluindo; o que entra antes do bipe nao e o pedido
@@ -842,7 +1069,25 @@ def verify_wake(stream, ws, clip: np.ndarray):
     if result.get("error"):
         return "erro", "", ms
     text = str(result.get("text") or "")
-    return ("aceito" if heard_wake_word(text) else "recusado"), text, ms
+    return ("aceito" if heard_wake_word(text, WAKE_NAME, WAKE_PHRASE, WAKE_MODE) else "recusado"), text, ms
+
+
+def custom_vad_score(vad, frame: np.ndarray) -> float:
+    """Silero VAD para o modo de frase livre; energia e apenas um fallback de driver/modelo."""
+    try:
+        return float(vad.predict(frame, frame_size=640))
+    except Exception:
+        return 1.0 if _peak(frame) > 220 else 0.0
+
+
+def reset_custom_vad(vad) -> None:
+    if vad is None:
+        return
+    try:
+        vad.reset_states()
+        vad.prediction_buffer.clear()
+    except Exception:
+        pass
 
 
 def save_clip(clip: np.ndarray, meta: dict):
@@ -912,6 +1157,8 @@ def prune_clips(now: float | None = None):
 
 # ----------------------------- main loop -----------------------------------
 _cycle_err = {"sig": None, "count": 0, "at": 0.0}
+_MEMORY_ERROR_LIMIT = 3
+_MEMORY_ERROR_WINDOW = 30.0
 
 
 def report_cycle_error(e: BaseException):
@@ -922,6 +1169,25 @@ def report_cycle_error(e: BaseException):
     where = f"{os.path.basename(tb[-1].filename)}:{tb[-1].lineno} em {tb[-1].name}" if tb else "?"
     sig = (type(e).__name__, str(e).strip()[:200] or "(sem mensagem)", where)
     now = time.time()
+    if isinstance(e, MemoryError):
+        # MemoryError dentro do espectrograma deixa o estado interno do openWakeWord
+        # inconsistente. Continuar no mesmo processo preserva a UI como "ouvindo",
+        # mas nenhum quadro volta a ser detectado; o supervisor consegue recuperar
+        # isso com um processo limpo.
+        if _cycle_err["sig"] == sig and now - _cycle_err["at"] <= _MEMORY_ERROR_WINDOW:
+            _cycle_err["count"] += 1
+        else:
+            _cycle_err.update(sig=sig, count=1, at=now)
+        if _cycle_err["count"] == 1:
+            print(f"[wake] erro no detector (seguindo por enquanto): {sig[0]}: {sig[1]} [{sig[2]}]", flush=True)
+        if _cycle_err["count"] >= _MEMORY_ERROR_LIMIT:
+            print(f"[wake] detector sem memória {_cycle_err['count']}x em {int(_MEMORY_ERROR_WINDOW)} s; reiniciando o listener", flush=True)
+            try:
+                set_mic("error", error="detector de wake word sem memória; reiniciando o listener", device=current["name"])
+            except Exception:
+                pass
+            raise SystemExit(5)
+        return
     if sig != _cycle_err["sig"]:
         if _cycle_err["count"]:
             print(f"[wake] (o erro anterior repetiu mais {_cycle_err['count']}x)", flush=True)
@@ -950,7 +1216,7 @@ def follow_ups(stream, ws, hub_ok):
             break
         pcm, hub_ok, spoke = capture_with_hub(stream, ws, follow_up=True)
         if not spoke or pcm.size < SR // 2:
-            # ninguem falou (ou a resposta comecou a tocar): volta a esperar o "Hey Jarvis"
+            # ninguem falou (ou a resposta comecou a tocar): volta a esperar o "Jarvis"
             stop = "resposta_tocou" if _last_capture.get("end") == "resposta_tocou" else "silencio"
             break
         chime(CHIME_GOT, stream)
@@ -965,7 +1231,7 @@ def follow_ups(stream, ws, hub_ok):
 
 
 def listen_and_send(stream, ws):
-    """Depois do "Hey Jarvis": sinal, grava, manda ao Hub e segue ouvindo as continuacoes."""
+    """Depois do "Jarvis": sinal, grava, manda ao Realtime e segue ouvindo continuacoes."""
     state["conversationEnded"] = False
     chime(CHIME_LISTEN, stream)
     pcm, hub_ok, spoke = capture_with_hub(stream, ws)
@@ -981,7 +1247,7 @@ def listen_and_send(stream, ws):
 
 
 def run_window(stream, ws, w):
-    """Janela de resposta: escuta sem "Hey Jarvis"; a fala vai para a sessao que acabou de falar (o Hub
+    """Janela de resposta: escuta sem repetir "Jarvis"; a fala vai para a sessao que acabou de falar (o Hub
     sabe qual e: a que tem a vez). Sem fala, fecha a janela e a fila segue."""
     _flow["id"] = "wf" + os.urandom(6).hex()
     wake_log(ws, "window", reason="aberta")
@@ -1003,26 +1269,39 @@ def run_window(stream, ws, w):
 
 
 def main():
-    global _delivery, _devices, _device_change
+    global _delivery, _devices, _device_change, _wake_model_change
     from openwakeword.model import Model
 
     clean_processing_audio(tempfile.gettempdir())
     _delivery = DeliveryJournal(os.path.join(os.environ.get("JARVIS_HOME") or os.path.expanduser("~"), ".jarvis", "voice-listener-delivery.json"))
     try:
-        _devices = [{"name": str(d["name"])[:120], "input": d["max_input_channels"] > 0, "output": d["max_output_channels"] > 0} for d in sd.query_devices()][:100]
+        _devices = _device_catalog()
     except Exception as error:
         print("[wake] nao consegui listar dispositivos: " + str(error), flush=True)
 
-    kwargs = {"inference_framework": "onnx"}
-    if VAD_THRESHOLD > 0:
-        kwargs["vad_threshold"] = VAD_THRESHOLD  # 1a camada: so dispara com voz humana (Silero)
-    model = Model(wakeword_models=[WAKE_FILE] if WAKE_FILE else [WAKE_NAME], **kwargs)
-    key = next(iter(model.models.keys()))
-    print(f"[wake] listening for '{key}' (threshold {THRESHOLD}, vad {VAD_THRESHOLD or 'off'}, confirmacao {VERIFY}, "
-          f"disparos guardados {CLIP_DAYS:g} dias) — say 'Hey Jarvis'", flush=True)
+    model = None
+    custom_vad = None
+    key = None
+    if WAKE_MODE == "custom_stt":
+        from openwakeword import VAD
+        custom_vad = VAD()
+        print(f"[wake] listening for custom phrase '{wake_phrase()}' (STT local, vad {VAD_THRESHOLD or '0.5'}, "
+              f"confirmacao {CUSTOM_VERIFY_TIMEOUT:g}s) — say '{wake_phrase()}'", flush=True)
+    else:
+        kwargs = {"inference_framework": "onnx"}
+        if VAD_THRESHOLD > 0:
+            kwargs["vad_threshold"] = VAD_THRESHOLD  # 1a camada: so dispara com voz humana (Silero)
+        model = Model(wakeword_models=[WAKE_FILE] if WAKE_FILE else [WAKE_NAME], **kwargs)
+        key = next(iter(model.models.keys()))
+        print(f"[wake] listening for '{key}' ({wake_phrase()} ; threshold {THRESHOLD}, vad {VAD_THRESHOLD or 'off'}, confirmacao {VERIFY}, "
+              f"disparos guardados {CLIP_DAYS:g} dias) — say '{wake_phrase()}'", flush=True)
     prune_clips()
     last_prune = time.time()
     preroll = deque(maxlen=PREROLL_FRAMES)
+    custom_segment = []
+    custom_silence = 0
+    custom_speech_frames = 0
+    custom_cooldown_until = 0.0
 
     ws = start_ws()
     stream = open_mic()
@@ -1031,10 +1310,21 @@ def main():
     dead = 0
     try:
         while True:
+            if _wake_model_change:
+                # O supervisor do listener relê ~/.jarvis/voice-cfg.json ao relançar. Sair aqui evita
+                # manter dois detectores ONNX vivos e deixa a troca de modelo atômica para o usuário.
+                requested = _wake_model_change
+                _wake_model_change = None
+                print(f"[wake] reiniciando para '{wake_phrase(requested.get('model'), requested.get('mode'), requested.get('phrase'))}'", flush=True)
+                raise SystemExit(0)
             if _device_change:
                 _device_change = False
                 stream.close()
                 stream = open_mic()
+                custom_segment.clear()
+                custom_silence = 0
+                custom_speech_frames = 0
+                reset_custom_vad(custom_vad)
             try:
                 block, _ = stream.read(FRAME)
             except Exception as e:  # microfone sumiu (fone desconectado, troca de dispositivo padrao)
@@ -1081,6 +1371,10 @@ def main():
                     set_mic("ok", device=current["name"])
                 dead = 0
             if not state["armed"]:
+                custom_segment.clear()
+                custom_silence = 0
+                custom_speech_frames = 0
+                reset_custom_vad(custom_vad)
                 w = take_window()
                 if w:
                     close_window(ws, w, "desarmado")  # sem microfone: a fila nao pode ficar esperando
@@ -1095,9 +1389,64 @@ def main():
                         else:
                             run_window(stream, ws, w)
                             _flow["id"] = None
-                            model.reset()
+                            if model is not None:
+                                model.reset()
+                            reset_custom_vad(custom_vad)
                         continue
                 elif not BARGE_IN:
+                    continue
+                if WAKE_MODE == "custom_stt":
+                    # Frase livre não tem um ONNX universal. O VAD fecha pequenos trechos de fala;
+                    # somente esses trechos passam pelo STT local para comparar a frase configurada.
+                    if state["speaking"]:
+                        custom_segment.clear()
+                        custom_silence = 0
+                        custom_speech_frames = 0
+                        reset_custom_vad(custom_vad)
+                        continue
+                    vad_score = custom_vad_score(custom_vad, frame)
+                    voiced = vad_score >= (VAD_THRESHOLD if VAD_THRESHOLD > 0 else 0.5)
+                    if custom_segment or voiced:
+                        custom_segment.append(frame.copy())
+                        if voiced:
+                            custom_silence = 0
+                            custom_speech_frames += 1
+                        else:
+                            custom_silence += 1
+                        segment_secs = len(custom_segment) * FRAME / SR
+                        ended = custom_silence >= int(CUSTOM_END_SILENCE * SR / FRAME) or segment_secs >= CUSTOM_MAX_SECS
+                        if ended and custom_speech_frames * FRAME / SR >= 0.25:
+                            clip = np.concatenate(custom_segment)
+                            _flow["id"] = "wf" + os.urandom(6).hex()
+                            verdict, heard, verify_ms = verify_wake(stream, ws, clip, force=True)
+                            clip_base = save_clip(clip, {
+                                "flow": _flow["id"], "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                                "device": current.get("name") or "", "mode": WAKE_MODE,
+                                "phrase": WAKE_PHRASE, "verify": "custom_stt", "verdict": verdict,
+                                "heard": heard, "verifyMs": verify_ms,
+                            })
+                            wake_log(ws, "verify", reason=verdict, sttMs=verify_ms, chars=len(heard), mode=WAKE_MODE)
+                            if verdict == "aceito":
+                                print(f"[wake] custom phrase detected ({verify_ms} ms) -> capturing", flush=True)
+                                chime(CHIME_GOT if custom_phrase_has_command(heard, WAKE_PHRASE) else CHIME_LISTEN, stream)
+                                if custom_phrase_has_command(heard, WAKE_PHRASE):
+                                    spoke_after = send_utterance(ws, clip, False)
+                                    if spoke_after:
+                                        follow_ups(stream, ws, False)
+                                else:
+                                    spoke_after = listen_and_send(stream, ws)
+                                update_clip(clip_base, spokeAfter=bool(spoke_after))
+                            else:
+                                print(f"[wake] custom phrase recusada (score VAD {vad_score:.2f}): {heard or verdict}", flush=True)
+                            custom_cooldown_until = time.time() + CUSTOM_COOLDOWN_SECS
+                            custom_segment.clear()
+                            custom_silence = 0
+                            custom_speech_frames = 0
+                            reset_custom_vad(custom_vad)
+                            _flow["id"] = None
+                        continue
+                    if time.time() < custom_cooldown_until:
+                        continue
                     continue
                 scores = model.predict(frame)
                 score = scores.get(key, 0.0)
@@ -1106,7 +1455,7 @@ def main():
                     continue
                 _flow["id"] = "wf" + os.urandom(6).hex()
                 if barge:
-                    # "Hey Jarvis" no meio da fala: cala ja e avisa o Hub, que segura a vez da sessao
+                    # "Jarvis" no meio da fala: cala ja e avisa o Hub, que segura a vez da sessao
                     # que falava; o que o dono disser vai para ela (RN-O7).
                     print(f"[wake] barge-in (score {score:.2f}) -> parando a fala", flush=True)
                     stop_playback()
@@ -1132,24 +1481,32 @@ def main():
                         # Disparo sem "Jarvis" no trecho: cancela calado, sem bipe (como a Alexa).
                         print(f"[wake] disparo descartado (score {score:.2f}): nao ouvi 'Jarvis'", flush=True)
                         preroll.clear()
-                        model.reset()
+                        if model is not None:
+                            model.reset()
+                        reset_custom_vad(custom_vad)
                         _flow["id"] = None
                         continue
                     print(f"[wake] detected (score {score:.2f}, confirmacao {verdict}) -> capturing", flush=True)
                 wake_log(ws, "capturing", score=round(float(score), 3), device=(current.get("name") or "")[:60])
-                model.reset()
+                if model is not None:
+                    model.reset()
+                reset_custom_vad(custom_vad)
                 spoke_after = listen_and_send(stream, ws)
                 update_clip(clip_base, spokeAfter=bool(spoke_after))
                 preroll.clear()
                 _flow["id"] = None
-                model.reset()
+                if model is not None:
+                    model.reset()
+                reset_custom_vad(custom_vad)
             except Exception as e:
                 report_cycle_error(e)
                 # Um MemoryError no meio de model.predict (visto no wake.log, em
                 # _streaming_melspectrogram) deixa o buffer de espectrograma sem os quadros que
                 # falharam: o detector passa a ver audio "emendado". Limpa o estado e recomeca do zero.
                 try:
-                    model.reset()
+                    if model is not None:
+                        model.reset()
+                    reset_custom_vad(custom_vad)
                 except Exception:
                     pass
     except KeyboardInterrupt:

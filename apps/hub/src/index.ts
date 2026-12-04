@@ -73,6 +73,7 @@ import { BrowserManager, BrowserAgentService, serveBrowserBridgeHttp, type Brows
 import type { BrowserAgentActionInfo, BrowserAgentGrantInfo } from "@jarvis/protocol";
 import { BrowserProfilePages, BrowserRelay, browserAccess, browserToolsForTurn, parseBrowserClientMessage, runnerHasBrowser, runnerHasBrowserAgent, runnerHasBrowserGrab } from "./browserRelay.js";
 import { BackgroundJobStore, planJobContinuation, parseBackgroundRunDirectives, canContinueOriginSession, DEFAULT_MAX_AUTO_CONTINUE_DEPTH, isTerminalJobStatus, type BackgroundJob, jobPaths, spawnDetachedJob, readJobPid, readJobCompletion, readJobLogTail } from "@jarvis/core";
+import { createRealtimeClientSecret, REALTIME_MODEL, REALTIME_VOICE } from "./realtime.js";
 import { PersonalAssistantService } from "./personalAssistant.js";
 import { createBuiltInPersonalSources, createPersonalSourceFactory } from "./personalSources.js";
 import { createPersonalProactiveScheduler } from "./personalProactiveIntegration.js";
@@ -860,11 +861,41 @@ function saveSummaryCfg(): void { try { writeJsonAtomic(SUMMARY_FILE, summaryCfg
 // Voz ambiente (staging): política de escalada de modelo + modelos rápido/upgrade. Persistido.
 // escalate: "ask" (avisa e pede autorização por voz) | "auto" (sobe sozinho) | "<modelId>" (sobe pra esse).
 const VOICE_CFG_FILE = join(JARVIS_DIR, "voice-cfg.json");
-const voiceCfg: { agent: string; model?: string; effort?: string; fastMode?: boolean; escalate: string; fastModel: string; fastEffort: string; upgradeModel: string; upgradeEffort: string; relevance: string; gate?: boolean; threshold?: number; voice?: string; wake?: boolean; listen?: unknown; gateLevel?: string; correctBelow?: number; devices?: { input: string; output: string }; audio?: unknown } = (() => {
+// There is one supported wake trigger. Older persisted values are accepted only
+// as migration aliases and are immediately normalized to the Portuguese-safe
+// bare trigger below; they never remain selectable in the UI or listener.
+const WAKE_MODEL_CATALOG = { jarvis: { phrase: "Jarvis", android: true } } as const;
+const WAKE_MODEL_ALIASES: Record<string, string> = { hey_jarvis: "jarvis", jarvis: "jarvis" };
+const WAKE_MODE_CATALOG = { custom_stt: true } as const;
+function normalizeWakeModel(value: unknown, fallback = "jarvis"): string {
+  const key = typeof value === "string" ? value.trim().toLowerCase() : "";
+  const migrated = WAKE_MODEL_ALIASES[key];
+  return migrated && Object.prototype.hasOwnProperty.call(WAKE_MODEL_CATALOG, migrated) ? migrated : fallback;
+}
+function normalizeWakeMode(_value: unknown, fallback = "custom_stt"): string {
+  return Object.prototype.hasOwnProperty.call(WAKE_MODE_CATALOG, fallback) ? fallback : "custom_stt";
+}
+function normalizeWakePhrase(value: unknown): string {
+  return typeof value === "string" ? value.normalize("NFKC").replace(/\s+/g, " ").trim().slice(0, 80) : "";
+}
+function wakeModelPhrase(value: unknown): string {
+  const key = normalizeWakeModel(value) as keyof typeof WAKE_MODEL_CATALOG;
+  return WAKE_MODEL_CATALOG[key].phrase;
+}
+function wakePhraseFor(_mode: unknown, _model: unknown, _phrase: unknown): string { return "Jarvis"; }
+const voiceCfg: { agent: string; model?: string; effort?: string; fastMode?: boolean; escalate: string; fastModel: string; fastEffort: string; upgradeModel: string; upgradeEffort: string; relevance: string; gate?: boolean; threshold?: number; voice?: string; wake?: boolean; wakeModel?: string; wakeMode?: string; wakePhrase?: string; listen?: unknown; gateLevel?: string; correctBelow?: number; devices?: { input: string; output: string }; audio?: unknown } = (() => {
   // relevance: "on" (padrão — filtra falas que não são comando/relacionadas antes de despachar) | "off".
-  const d = { agent: process.env.JARVIS_WAKE_AGENT || DEFAULT_AGENT, model: process.env.JARVIS_WAKE_MODEL || undefined, effort: process.env.JARVIS_WAKE_EFFORT || undefined, fastMode: process.env.JARVIS_VOICE_FAST_MODE === "1", escalate: "ask", fastModel: process.env.JARVIS_VOICE_FAST_MODEL || "haiku", fastEffort: "low", upgradeModel: process.env.JARVIS_VOICE_UPGRADE_MODEL || "opus", upgradeEffort: "high", relevance: (process.env.JARVIS_VOICE_RELEVANCE || "on") };
-  try { mkdirSync(JARVIS_DIR, { recursive: true }); return { ...d, ...JSON.parse(readFileSync(VOICE_CFG_FILE, "utf8")) }; } catch { return d; }
+  const d = { agent: process.env.JARVIS_WAKE_AGENT || DEFAULT_AGENT, model: process.env.JARVIS_WAKE_MODEL || undefined, effort: process.env.JARVIS_WAKE_EFFORT || undefined, fastMode: process.env.JARVIS_VOICE_FAST_MODE === "1", escalate: "ask", fastModel: process.env.JARVIS_VOICE_FAST_MODEL || "haiku", fastEffort: "low", upgradeModel: process.env.JARVIS_VOICE_UPGRADE_MODEL || "opus", upgradeEffort: "high", relevance: (process.env.JARVIS_VOICE_RELEVANCE || "on"), wakeModel: "jarvis", wakeMode: "custom_stt", wakePhrase: "Jarvis" };
+  try {
+    mkdirSync(JARVIS_DIR, { recursive: true });
+    const saved = JSON.parse(readFileSync(VOICE_CFG_FILE, "utf8"));
+    const merged = { ...d, ...saved };
+    return { ...merged, wakeModel: "jarvis", wakeMode: "custom_stt", wakePhrase: "Jarvis" };
+  } catch { return d; }
 })();
+voiceCfg.wakeModel = "jarvis";
+voiceCfg.wakeMode = "custom_stt";
+voiceCfg.wakePhrase = "Jarvis";
 function saveVoiceCfg(): void { try { writeJsonAtomic(VOICE_CFG_FILE, voiceCfg, { pretty: true }); } catch { /* ignore */ } }
 // VOZ-00 F1: idioma de escuta (RN-H3) e rigor do portão (RN-C5). Sempre normalizados na LEITURA — o
 // arquivo pode vir de uma versão antiga (só `relevance`) ou editado à mão.
@@ -1065,7 +1096,7 @@ function csp(nonce?: string, host?: string): string {
   // em vez de so `'self'` porque navegador antigo (Safari < 15.4) nao casava ws:// com 'self'.
   const sockets = host && /^[A-Za-z0-9._:[\]-]+$/.test(host) ? ` ws://${host} wss://${host}` : "";
   return `default-src 'self'; ${script}; style-src 'self' 'unsafe-inline'; ` +
-    `connect-src 'self'${sockets}; img-src 'self' data:; media-src 'self' blob: data:; ` +
+    `connect-src 'self' https://api.openai.com${sockets}; img-src 'self' data:; media-src 'self' blob: data:; ` +
     "font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 }
 function secHeaders(nonce?: string, host?: string): Record<string, string> {
@@ -1270,8 +1301,11 @@ const wakeClients = new Set<WebSocket>();
 let wakeEnabled = typeof voiceCfg.wake === "boolean" ? voiceCfg.wake : process.env.JARVIS_WAKE !== "0";
 // O que o listener reporta de si (wake_status): sem isto não havia como saber, pela UI, se ele estava
 // conectado, com microfone aberto ou caído — de 25/09 a 28/09 ele reiniciou ~900 vezes sem microfone.
-const wakeListener: { mic: "ok" | "error" | "silent" | "unknown"; micError?: string; device?: string; lastDetectAt?: number; output?: { status: string; error?: string }; devices?: Array<{ name: string; input: boolean; output: boolean }>; delivery?: { pending: number; failed: number; error?: string } } = { mic: "unknown" };
-function wakeStateMsg() { return { t: "wake_state", enabled: wakeEnabled, listener: { connected: wakeClients.size, ...wakeListener } }; }
+const wakeListener: { mic: "ok" | "error" | "silent" | "unknown"; micError?: string; device?: string; lastDetectAt?: number; wakeModel?: string; wakeMode?: string; wakePhrase?: string; wakeRestarting?: boolean; output?: { status: string; error?: string }; devices?: Array<{ id?: string; name: string; input: boolean; output: boolean }>; delivery?: { pending: number; failed: number; error?: string } } = { mic: "unknown" };
+function wakeStateMsg() { return { t: "wake_state", enabled: wakeEnabled, listener: { connected: wakeClients.size, wakeModel: wakeListener.wakeModel || voiceCfg.wakeModel, wakeMode: wakeListener.wakeMode || voiceCfg.wakeMode, wakePhrase: wakeListener.wakePhrase || wakePhraseFor(voiceCfg.wakeMode, voiceCfg.wakeModel, voiceCfg.wakePhrase), ...wakeListener } }; }
+function listenerVoiceCfg(): Record<string, unknown> {
+  return { audio: voiceAudioPolicy(), devices: voiceCfg.devices, wakeModel: voiceCfg.wakeModel, wakeMode: voiceCfg.wakeMode, wakePhrase: voiceCfg.wakePhrase };
+}
 // Só para quem já passou pela autenticação + os próprios listeners locais. NÃO usar broadcastAll: ele
 // alcança sockets ainda não autenticados (o teste wake-auth pegou o estado — com nome do microfone —
 // chegando a uma conexão sem login). Cada socket recebe uma vez (antes o listener recebia em dobro).
@@ -1557,6 +1591,7 @@ function isLocalWakeMsg(ip: string, msg: any): boolean {
   // Fila de fala (VOZ-01 F1, passo 5): o listener avisa "terminei", fecha a janela de resposta sem fala
   // e interrompe a fala quando ouve "Hey Jarvis" no meio dela.
   if (msg.t === "speech_caps" || msg.t === "tts_played" || msg.t === "tts_started" || msg.t === "voice_client" || msg.t === "tts_window_closed" || msg.t === "wake_barge_in") return true;
+  if (msg.t === "realtime_tool_call") return msg.sessionId === WAKE_SESSION && typeof msg.text === "string" && typeof msg.callId === "string";
   if (msg.t === "voice") return msg.sessionId === WAKE_SESSION && msg.speak === true && typeof msg.audio === "string";
   return msg.t === "send" && msg.sessionId === WAKE_SESSION && msg.speak === true && typeof msg.text === "string";
 }
@@ -6961,8 +6996,25 @@ async function handleVoiceStageMsg(ws: WebSocket, msg: any): Promise<boolean> {
     }
     if (typeof msg.correctBelow === "number" && msg.correctBelow >= 0 && msg.correctBelow <= 1) voiceCfg.correctBelow = msg.correctBelow;
     if (msg.audio && typeof msg.audio === "object") { voiceCfg.audio = normalizeAudioRetention(msg.audio); sweepVoiceAudio(); }
+    if (msg.wakeModel !== undefined || msg.wakeMode !== undefined || msg.wakePhrase !== undefined) {
+      const requestedModel = typeof msg.wakeModel === "string" ? msg.wakeModel.trim().toLowerCase() : "";
+      const requestedPhrase = normalizeWakePhrase(msg.wakePhrase);
+      const phraseIsJarvis = !requestedPhrase || requestedPhrase.toLocaleLowerCase().replace(/^hey\s+/, "") === "jarvis";
+      if (requestedModel && !Object.prototype.hasOwnProperty.call(WAKE_MODEL_ALIASES, requestedModel)) {
+        send(ws, { t: "error", message: "O único gatilho disponível é Jarvis." }); return true;
+      }
+      if (!phraseIsJarvis) {
+        send(ws, { t: "error", message: "O único gatilho disponível é Jarvis." }); return true;
+      }
+      // Canonical migration: old clients/configurations that sent Hey Jarvis,
+      // model or another custom phrase are never allowed to reintroduce a second
+      // trigger. The listener always receives the Portuguese bare phrase.
+      voiceCfg.wakeModel = "jarvis";
+      voiceCfg.wakeMode = "custom_stt";
+      voiceCfg.wakePhrase = "Jarvis";
+    }
     saveVoiceCfg(); send(ws, { t: "voice_cfg", cfg: { ...voiceCfg } });
-    for (const listener of wakeClients) send(listener, { t: "voice_cfg", cfg: { audio: voiceAudioPolicy(), devices: voiceCfg.devices } });
+    for (const listener of wakeClients) send(listener, { t: "voice_cfg", cfg: listenerVoiceCfg() });
     return true; }
   // --- catálogo de vozes / timbre falado (Gap 6): listar, trocar e ouvir prévia. Trocar é do dono
   //     (é a voz GLOBAL do Hub); listar e a prévia são inofensivos e ficam liberados. ---
@@ -6990,19 +7042,47 @@ async function handleVoiceStageMsg(ws: WebSocket, msg: any): Promise<boolean> {
 /** Wake-word control + speaker-identification / voice-gate messages, lifted from the router VERBATIM.
  *  Returns true if it handled `msg`. Behavior-preserving (same relative order at the call site). */
 async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
+  if (msg.t === "realtime_token") {
+    if (!requireOwner(ws)) return true;
+    try {
+      const token = await createRealtimeClientSecret({
+        model: REALTIME_MODEL,
+        voice: REALTIME_VOICE,
+        instructions: "Você é o Jarvis. Converse em português do Brasil, seja direto e útil. Para qualquer pedido, pergunta, consulta ou ação do usuário, use a ferramenta jarvis_request e aguarde o resultado. Não invente que uma tarefa foi executada; o resultado da ferramenta é a fonte de verdade.",
+      });
+      send(ws, { t: "realtime_token", ...token });
+    } catch (error) {
+      send(ws, { t: "realtime_token_error", message: String((error as Error)?.message || error).slice(0, 300) });
+    }
+    return true;
+  }
+  if (msg.t === "realtime_tool_call") {
+    if (!wakeClients.has(ws) && !requireOwner(ws)) return true;
+    const text = typeof msg.text === "string" ? msg.text.trim().slice(0, 20_000) : "";
+    const callId = typeof msg.callId === "string" ? msg.callId.slice(0, 120) : "";
+    const requestId = typeof msg.requestId === "string" && /^[A-Za-z0-9_-]{6,64}$/.test(msg.requestId) ? msg.requestId : `rt_${randomUUID().replace(/-/g, "").slice(0, 28)}`;
+    if (!text || !callId) { send(ws, { t: "conversation_reply", requestId, text: "Não recebi o pedido de voz.", error: true, realtimeCallId: callId }); return true; }
+    await conversationRequest(ws, { ...msg, t: "conversation_request", vtid: requestId, msgId: requestId, speak: false }, text);
+    return true;
+  }
   if (msg.t === "wake_retry_delivery") {
     if (!requireOwner(ws)) return true;
     for (const listener of wakeClients) send(listener, { t: "wake_retry_delivery" });
     return true;
   }
   if (msg.t === "set_wake_devices") {
-    if (!requireOwner(ws)) return true;
+    const requestId = typeof msg.requestId === "string" && msg.requestId ? msg.requestId.slice(0, 80) : undefined;
+    const result = (frame: Record<string, unknown>): void => send(ws, { t: "wake_devices_result", ...(requestId ? { requestId } : {}), ...frame });
+    if (!requireOwner(ws)) { result({ ok: false, error: "Sem permissão para alterar os dispositivos do listener" }); return true; }
     const input = String(msg.input || ""), output = String(msg.output || "");
-    if ((input && !wakeListener.devices?.some((d) => d.input && d.name === input)) || (output && !wakeListener.devices?.some((d) => d.output && d.name === output))) throw new Error("Dispositivo do listener indisponível");
+    const available = (value: string, kind: "input" | "output"): boolean => !value || !!wakeListener.devices?.some((d) => d[kind] && (d.id === value || d.name === value));
+    if (!available(input, "input") || !available(output, "output")) { result({ ok: false, error: "Dispositivo do listener indisponível" }); return true; }
     const next = { ...voiceCfg, devices: { input, output } };
-    writeJsonAtomic(VOICE_CFG_FILE, next, { pretty: true }); voiceCfg.devices = next.devices;
-    for (const listener of wakeClients) send(listener, { t: "voice_cfg", cfg: { audio: voiceAudioPolicy(), devices: voiceCfg.devices } });
-    send(ws, { t: "voice_cfg", cfg: { ...voiceCfg } }); return true;
+    try { writeJsonAtomic(VOICE_CFG_FILE, next, { pretty: true }); voiceCfg.devices = next.devices; }
+    catch { result({ ok: false, error: "Não consegui salvar os dispositivos do listener" }); return true; }
+    for (const listener of wakeClients) send(listener, { t: "voice_cfg", cfg: listenerVoiceCfg() });
+    send(ws, { t: "voice_cfg", cfg: { ...voiceCfg } });
+    result({ ok: true, devices: voiceCfg.devices }); return true;
   }
   // VOZ-01: avisos do aparelho que toca a fila de fala ("terminei", "a janela fechou sem fala").
   if (msg.t === "speech_caps") { if (msg.queue === 1) speech.markCapable(ws); return true; }
@@ -7015,7 +7095,7 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
   }
   // "Hey Jarvis" no meio de uma fala tocada pelo listener: para a fila já, antes de a fala do dono chegar.
   if (msg.t === "wake_barge_in") { if (wakeClients.has(ws)) speech.bargeIn(ws, "wake"); return true; }
-  if (msg.t === "wake_hello") { clearUnauthTimer(ws); wakeClients.add(ws); broadcastWakeState(); send(ws, { t: "voice_cfg", cfg: { audio: voiceAudioPolicy(), devices: voiceCfg.devices } }); return true; }
+  if (msg.t === "wake_hello") { clearUnauthTimer(ws); wakeClients.add(ws); broadcastWakeState(); send(ws, { t: "voice_cfg", cfg: listenerVoiceCfg() }); return true; }
   if (msg.t === "wake") {
     if (!requireOwner(ws)) return true;
     const next = !!msg.enabled;
@@ -7029,7 +7109,11 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
     wakeListener.mic = msg.mic === "ok" ? "ok" : msg.mic === "error" ? "error" : msg.mic === "silent" ? "silent" : "unknown";
     wakeListener.micError = typeof msg.error === "string" ? msg.error.slice(0, 300) : undefined;
     wakeListener.device = typeof msg.device === "string" ? msg.device.slice(0, 120) : undefined;
-    wakeListener.devices = Array.isArray(msg.devices) ? msg.devices.slice(0, 100).filter((d: any) => typeof d.name === "string").map((d: any) => ({ name: d.name.slice(0, 120), input: d.input === true, output: d.output === true })) : [];
+    wakeListener.wakeModel = typeof msg.wakeModel === "string" ? normalizeWakeModel(msg.wakeModel, voiceCfg.wakeModel) : wakeListener.wakeModel;
+    wakeListener.wakeMode = typeof msg.wakeMode === "string" ? normalizeWakeMode(msg.wakeMode, voiceCfg.wakeMode) : wakeListener.wakeMode;
+    wakeListener.wakePhrase = typeof msg.wakePhrase === "string" ? msg.wakePhrase.slice(0, 80) : wakeListener.wakePhrase;
+    wakeListener.wakeRestarting = msg.wakeRestarting === true;
+    wakeListener.devices = Array.isArray(msg.devices) ? msg.devices.slice(0, 100).filter((d: any) => typeof d.name === "string").map((d: any) => ({ id: typeof d.id === "string" ? d.id.slice(0, 40) : undefined, name: d.name.slice(0, 120), input: d.input === true, output: d.output === true })) : [];
     wakeListener.output = { status: typeof msg.output?.status === "string" ? msg.output.status.slice(0, 24) : "unknown", error: typeof msg.output?.error === "string" ? msg.output.error.slice(0, 200) : undefined };
     wakeListener.delivery = { pending: Math.max(0, Number(msg.delivery?.pending) || 0), failed: Math.max(0, Number(msg.delivery?.failed) || 0), error: typeof msg.delivery?.error === "string" ? msg.delivery.error.slice(0, 300) : undefined };
     log.info("wake_status", { mic: wakeListener.mic, error: wakeListener.micError, device: wakeListener.device });

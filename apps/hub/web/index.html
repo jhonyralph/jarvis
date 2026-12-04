@@ -41,6 +41,10 @@
     .ltab.active { color:var(--text); border-color:#2563eb66; background:#2563eb1a; }
     .ltab .tcnt { font-size:10.5px; opacity:.7; font-variant-numeric:tabular-nums; }
     #side .sec { color:var(--mut); font-size:11px; text-transform:uppercase; letter-spacing:.5px; margin:12px 4px 4px; }
+    .rail-context-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .context-toggle { flex:none; display:inline-flex; align-items:center; justify-content:center; width:28px; min-width:28px; height:26px; padding:0; border:1px solid #2a4458; border-radius:8px; color:#9ab4c8; background:#101f2e; font-size:14px; line-height:1; cursor:pointer; }
+    .context-toggle:hover { color:#effcff; border-color:#5a90a3; background:#183044; }
+    #side.context-collapsed #listTabs, #side.context-collapsed #recPane, #side.context-collapsed #filesPane { display:none; }
     #recents .item, #files .item { padding:8px 10px; border-radius:9px; cursor:pointer; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     #recents .item:hover { background:#ffffff0d; } #recents .item.active { background:#ffffff14; }
     #files .item { color:var(--mut); font-size:12.5px; cursor:default; }
@@ -1300,7 +1304,7 @@
        reuses the file panel's right-side shell, but keeps its own navigation and live-region. */
     #workBtn { position:relative; font:inherit; text-align:left; background:none; color:var(--mut); border:0; font-weight:400; }
     #workBtn:hover { color:var(--text); }
-    #workBtn .wbadge { position:absolute; top:-4px; right:-3px; min-width:17px; height:17px; display:inline-flex; align-items:center; justify-content:center; padding:0 4px; border:2px solid var(--side); border-radius:999px; background:#2563eb; color:white; font-size:9px; font-weight:800; font-variant-numeric:tabular-nums; }
+    #workBtn .wbadge { position:absolute; top:50%; right:10px; transform:translateY(-50%); min-width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; padding:0 5px; border:2px solid var(--side); border-radius:999px; background:#2563eb; color:white; font-size:10px; line-height:1; font-weight:800; font-variant-numeric:tabular-nums; z-index:1; }
     #workBtn .wbadge.need { background:#d97706; }
     #workBtn .wbadge.hidden { display:none; }
     #workPanel { flex:0 0 clamp(420px,48%,780px); min-width:0; display:flex; flex-direction:column; border-left:1px solid var(--line); background:var(--panel); }
@@ -1629,7 +1633,7 @@
     .cockpit-prod-head-copy p { margin:2px 0 0; color:var(--mut); font-size:11px; overflow-wrap:anywhere; }
     .cockpit-prod-actions { display:flex; flex-wrap:wrap; gap:7px; justify-content:flex-end; }
     .cockpit-prod-actions .ghost { min-height:34px; white-space:nowrap; }
-    .cockpit-prefs { position:absolute; top:68px; right:105px; width:min(360px,calc(100vw - 28px)); padding:13px; border:1px solid #436789; border-radius:13px; background:#0d1a29f7; box-shadow:0 18px 45px #000c; }
+    .cockpit-prefs { position:absolute; top:calc(100% + 8px); right:0; z-index:8; width:min(360px,calc(100vw - 28px)); padding:13px; border:1px solid #436789; border-radius:13px; background:#0d1a29f7; box-shadow:0 18px 45px #000c; }
     .cockpit-prefs > b { display:block; margin-bottom:9px; font-size:12px; }
     .cockpit-pref-row { display:flex; align-items:center; gap:5px; padding:7px 0; border-top:1px solid #20354a; }
     .cockpit-pref-row > span { flex:1; color:#a9bdd1; font-size:11px; }
@@ -1659,12 +1663,9 @@
     .cockpit-presence-actions button { min-height:36px; border-radius:9px; padding:8px 12px; font-size:11px; cursor:pointer; }
     .cockpit-presence-actions .primary { border:1px solid #4c98dc; color:#fff; background:linear-gradient(135deg,#287bdc,#1854a4); }
     .cockpit-presence-actions .ghost { border:1px solid #2d4965; color:var(--text); background:#101f30; }
-    .cockpit-focus-card { align-self:center; padding:15px; border:1px solid #4d5d77; border-radius:15px; background:#151e2dc7; box-shadow:0 14px 30px #0004; }
-    .cockpit-focus-card strong { display:block; margin-top:7px; font-size:16px; overflow-wrap:anywhere; }
-    .cockpit-focus-card p { margin:7px 0 12px; color:#a9bed3; font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
     .text-link { border:0; padding:0; color:#6fb4ff; background:transparent; font-size:11px; cursor:pointer; }
     .text-link:hover { color:#c2e0ff; text-decoration:underline; }
-    .cockpit-satellites { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-top:14px; }
+    .cockpit-satellites { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:14px; }
     .cockpit-satellite { display:grid; grid-template-columns:34px minmax(0,1fr) 15px; gap:9px; align-items:center; min-width:0; border:1px solid #20384f; border-radius:13px; padding:12px; color:var(--text); background:#0d1724d9; text-align:left; cursor:pointer; }
     .cockpit-satellite:hover { border-color:#5482a6; background:#142438; }
     .cockpit-satellite .sat-icon { width:32px; height:32px; display:grid; place-items:center; border-radius:9px; color:#a7d1ff; background:#2563eb25; font-size:14px; }
@@ -1705,8 +1706,7 @@
     @keyframes cockpit-orbit { to { transform:rotate(360deg); } }
     @keyframes cockpit-orbit-reverse { to { transform:rotate(-360deg); } }
     @keyframes cockpit-wave { from { transform:scaleY(.55); opacity:.55; } to { transform:scaleY(1.25); opacity:1; } }
-    @media (max-width:980px) { .cockpit-prod-presence { grid-template-columns:minmax(190px,.72fr) minmax(0,1.28fr); } .cockpit-focus-card { grid-column:1 / -1; } .cockpit-satellites { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-    @media (max-width:700px) { #cockpitPanel { z-index:90; } .cockpit-prod-shell { padding:0 12px 24px; } .cockpit-prod-head { align-items:flex-start; flex-wrap:wrap; gap:11px; } .cockpit-prod-brand { min-width:auto; } .cockpit-prod-head-copy { flex:1 1 calc(100% - 170px); } .cockpit-prod-head-copy h1 { font-size:19px; } .cockpit-prod-actions { width:100%; justify-content:flex-start; } .cockpit-prod-actions .ghost { flex:1; min-width:0; padding-inline:8px; } .cockpit-prefs { top:111px; right:12px; } .cockpit-prod-content { padding-top:16px; } .cockpit-prod-presence { display:block; min-height:0; padding:13px; } .cockpit-presence-visual { min-height:196px; margin-bottom:14px; } .cockpit-presence-ring.ring-a { width:150px; height:150px; } .cockpit-presence-ring.ring-b { width:108px; height:108px; } .cockpit-presence-copy h2 { font-size:32px; } .cockpit-focus-card { margin-top:13px; } .cockpit-satellites, .cockpit-prod-columns { grid-template-columns:1fr; } .cockpit-prod-footer { display:block; } .cockpit-footer-actions { margin-top:12px; justify-content:flex-start; } }
+    @media (max-width:980px) { .cockpit-prod-presence { grid-template-columns:minmax(190px,.72fr) minmax(0,1.28fr); } .cockpit-satellites { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
     /* v4.1 · refinamento visual transversal: a barra orienta, o chat vazio explica e a IDE mantém
        a mesma linguagem de superfície do cockpit. Os destinos e eventos continuam os existentes. */
@@ -1741,11 +1741,6 @@
     .ltab-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     #recToolbar { padding:2px 2px 5px; }
     #recOptsBtn { min-height:30px; border-color:#ffffff18; background:#ffffff05; }
-    .rail-focus { flex:none; min-width:0; margin-top:9px; padding:11px 12px; border:1px solid #2f536e; border-radius:13px; background:radial-gradient(circle at 100% 0,#1f6a6b2e,transparent 65%),#0e1a26; }
-    .rail-focus-kicker { display:block; color:#61d6cf; font:9px ui-monospace,monospace; letter-spacing:.1em; text-transform:uppercase; }
-    .rail-focus strong, .rail-focus small { display:block; min-width:0; overflow-wrap:anywhere; }
-    .rail-focus strong { margin-top:4px; color:#eaf6ff; font-size:12px; }
-    .rail-focus small { margin-top:3px; color:#8ca5b9; font-size:10.5px; line-height:1.35; }
     #settingsBtn { display:flex; align-items:center; justify-content:flex-start; gap:9px; min-height:42px; padding:9px 12px; border-color:#ffffff1a; background:#ffffff06; text-align:left; }
     #settingsBtn .rail-icon { width:22px; min-width:22px; display:grid; place-items:center; color:#9eb8d0; }
     #settingsBtn .rail-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -1782,7 +1777,7 @@
     #cockpitPanel[data-scale="large"] .cockpit-briefing-card small { font-size:12px; }
     #app.cockpit-rail-compact #side #settingsBtn { display:flex; }
     #app.cockpit-rail-compact #side .rail-brand { justify-content:center; }
-    #app.cockpit-rail-compact #side .rail-brand-copy, #app.cockpit-rail-compact #side .rail-section-label, #app.cockpit-rail-compact #side .qtx, #app.cockpit-rail-compact #side .ltab-label, #app.cockpit-rail-compact #side #railFocus, #app.cockpit-rail-compact #side #recToolbar, #app.cockpit-rail-compact #side #settingsBtn .rail-text { display:none!important; }
+    #app.cockpit-rail-compact #side .rail-brand-copy, #app.cockpit-rail-compact #side .rail-section-label, #app.cockpit-rail-compact #side .qtx, #app.cockpit-rail-compact #side .ltab-label, #app.cockpit-rail-compact #side #recToolbar, #app.cockpit-rail-compact #side #settingsBtn .rail-text { display:none!important; }
     #app.cockpit-rail-compact #side #railToggleBtn { display:inline-flex; }
     #app.cockpit-rail-compact #side #quickRow .link { justify-content:center; padding-inline:4px; }
     #app.cockpit-rail-compact #side #settingsBtn { justify-content:center; padding-inline:4px; }
@@ -1868,7 +1863,6 @@
     #recents .item, #files .item { min-height:38px; padding:9px 11px; border:1px solid transparent; border-radius:10px; color:#a9bdcd; }
     #recents .item:hover, #files .item.readable:hover { border-color:#27455c; background:#122333; color:#eef8ff; }
     #recents .item.active { border-color:#3b72a4; background:#17314a; color:#f3fbff; box-shadow:inset 3px 0 0 var(--accent-2); }
-    .rail-focus { margin-top:12px; padding:13px 14px; border-color:#31627b; border-radius:15px; background:radial-gradient(circle at 100% 0,#218e8633,transparent 65%),linear-gradient(145deg,#10283a,#0d1c2b); box-shadow:0 12px 30px #0003; }
     #settingsBtn { min-height:44px; border-color:#27445a; border-radius:12px; background:#101d2a; color:#cde0ed; }
     #settingsBtn:hover { background:#173049; border-color:#4b819d; }
 
@@ -2075,6 +2069,205 @@
       #quickRow .link#cockpitBtn { grid-column:1 / -1; }
       #quickRow .link#cockpitBtn .qtx { font-size:12px; }
     }
+
+    /* v5.1 · correção de hierarquia nas telas compactas
+       A lista de sessões é uma superfície de trabalho, não um detalhe entre atalhos e rodapé.
+       O spacer antigo dividia o espaço restante com o histórico e deixava só duas linhas visíveis
+       mesmo quando havia várias sessões. O contexto e as configurações continuam abaixo da lista;
+       quem rola é a própria lista, sem empurrar o menu inteiro para fora da tela. */
+    #side > .spacer { display:none; flex:0 0 0; }
+    #recPane, #filesPane { min-height:140px; }
+
+    /* A largura da rail comporta duas colunas de comandos curtos. Isso reduz a área fixa de
+       navegação sem esconder destinos e entrega ao histórico a altura que ele realmente precisa. */
+    #quickRow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+    #quickRow .link { min-width:0; overflow:hidden; }
+    #quickRow .link .qtx { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #quickRow .link#cockpitBtn { grid-column:auto; }
+
+    /* Rail compacta: os destinos continuam fáceis de reconhecer e o botão de nova sessão não
+       pode quebrar o rótulo em uma coluna de 76px. O histórico já está oculto nesse modo, então
+       o espaço flexível volta a empurrar Configurações para o rodapé. */
+    #app.cockpit-rail-compact #side > .spacer { display:block; flex:1 1 auto; min-height:12px; }
+    #app.cockpit-rail-compact #side #newSess {
+      min-height:44px;
+      height:44px;
+      padding:0;
+      font-size:0;
+      line-height:1;
+      display:grid;
+      place-items:center;
+    }
+    #app.cockpit-rail-compact #side #newSess::before { content:'＋'; font-size:25px; line-height:1; }
+    #app.cockpit-rail-compact #side #quickRow {
+      display:flex;
+      flex-direction:column;
+      align-items:stretch;
+      gap:5px;
+    }
+    #app.cockpit-rail-compact #side #quickRow .link {
+      width:100%;
+      min-width:0;
+      min-height:42px;
+      height:42px;
+      flex:none;
+      justify-content:center;
+      padding:0;
+      text-align:center;
+    }
+    #app.cockpit-rail-compact #side #quickRow .link .qic { margin:0; }
+
+    /* O shell nativo já informa a área segura, mas o app ainda ocupava o viewport inteiro e a
+       barra Android cobria o compositor. O conteúdo precisa terminar antes da navegação do SO;
+       os overlays que já usam top/bottom safe continuam alinhados com essa mesma caixa. */
+    html.native-shell #app { height:var(--safe-height); }
+
+    /* No celular o Cockpit mantém o destaque visual, mas não precisa ocupar uma linha inteira:
+       liberar essa célula devolve uma linha útil para o histórico sem remover nenhum destino. */
+    @media (max-width:760px) {
+      #quickRow .link#cockpitBtn { grid-column:auto; }
+      #side { overscroll-behavior:contain; }
+      #recents, #files { scrollbar-width:thin; }
+
+      /* O composer é o rodapé da conversa. Ele não pode crescer por quebra de controles nem
+         ultrapassar a largura útil quando recebe margem lateral. */
+      #composer { width:auto; max-width:none; margin-inline:9px; }
+      #composer .controls { flex-wrap:nowrap; max-height:42px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; }
+      #composer .controls::-webkit-scrollbar { display:none; }
+      #composer .controls > * { flex:0 0 auto; }
+      #composer .controls .spacer { display:none; }
+      #composer .controls #attach,
+      #composer .controls #aiBtn,
+      #composer .controls #cwdBtn,
+      #composer .controls #designBtn,
+      #composer .controls #solutionBtn,
+      #composer .controls #wfStepBtn,
+      #composer .controls #speak,
+      #composer .controls #usageBtn,
+      #composer .controls #stopBtn { flex:0 0 40px; width:40px; min-width:40px; min-height:40px; height:40px; padding:0; justify-content:center; }
+
+      /* A barra de voz informa o estado; navegação secundária cabe em dois comandos curtos.
+         O chat de tarefas continua disponível, mas não compete com o compositor como uma faixa
+         de ações primárias. */
+      .conversation-bar { display:grid!important; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto auto!important; gap:5px!important; align-items:center!important; padding:0!important; min-width:0; }
+      .conversation-bar select { width:100%; min-width:0!important; min-height:34px; padding:5px 8px; font-size:11px; }
+      .conversation-bar small { min-width:0!important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10.5px; line-height:1.25; }
+      .conversation-bar button { min-width:0!important; min-height:34px; width:auto!important; padding:5px 7px; font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    }
+
+    .msg.bot.summary-result { width:min(92%,760px); max-width:min(92%,760px); padding:13px 15px; border-color:#4d75a8; background:linear-gradient(145deg,#142943,#0f1d2c); }
+    .summary-result-head { display:flex; align-items:center; justify-content:space-between; gap:10px; min-width:0; padding-bottom:8px; border-bottom:1px solid #ffffff12; }
+    .summary-result-head strong { min-width:0; color:#e8f3ff; font-size:12px; letter-spacing:.01em; }
+    .summary-result-head span { flex:none; color:#8fb1d0; font:9px ui-monospace,monospace; text-transform:uppercase; letter-spacing:.08em; }
+    .summary-result-body { margin-top:10px; color:#eef7ff; white-space:pre-wrap; line-height:1.5; overflow-wrap:anywhere; }
+    .summary-result-note { margin-top:10px; color:#9eb7cb; font-size:10.5px; line-height:1.35; }
+    .summary-result-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:11px; }
+    .summary-result-actions button { min-height:30px; padding:6px 9px; border:1px solid #315676; border-radius:8px; color:#bcd9f2; background:#102338; font-size:10.5px; cursor:pointer; }
+    .summary-result-actions button:hover { border-color:#64c5c0; color:#edfffd; background:#17333d; }
+
+    /* v5.1 · cockpit orienta; conversa continua sendo a superfície de trabalho. */
+    #log:empty::before { content:'Escolha uma sessão para continuar.\A \A Abra o histórico ao lado para recuperar a conversa completa ou crie uma nova sessão.'; width:min(620px,calc(100% - 32px)); height:auto; min-height:0; padding:28px 30px; border-radius:20px; background:linear-gradient(145deg,#102a3bde,#0a1725e6); box-shadow:0 18px 52px #0005,inset 0 1px 0 #ffffff12; font-size:15px; line-height:1.45; }
+    #log:empty::after { content:'HISTÓRICO  ·  NOVA SESSÃO  ·  COCKPIT'; margin:-2px auto 14px; color:#73dbd4; font-size:9px; letter-spacing:.14em; }
+    #cockpitPanel .cockpit-prod-presence { grid-template-columns:minmax(180px,.58fr) minmax(0,1.42fr); }
+    #cockpitPanel .cockpit-prod-presence .cockpit-presence-copy h2 { max-width:700px; }
+    #cockpitPanel .cockpit-presence-meta > span:first-child { color:#7f9bb1; }
+    @media (max-width:700px) {
+      #log:empty::before { width:calc(100% - 10px); padding:22px 18px; border-radius:17px; font-size:14px; }
+      #log:empty::after { margin:-1px auto 10px; font-size:8px; }
+      .msg.bot.summary-result { width:100%; max-width:100%; padding:11px 12px; }
+      .summary-result-body { font-size:14px; line-height:1.42; }
+      .summary-result-note { font-size:10px; }
+      .summary-result-actions button { min-height:32px; flex:1 1 auto; }
+      #cockpitPanel .cockpit-prod-shell { padding:0 10px 18px; }
+      #cockpitPanel .cockpit-prod-head { min-height:58px; gap:8px; padding:9px 0; }
+      #cockpitPanel .cockpit-prod-brand { min-width:36px; }
+      #cockpitPanel .cockpit-prod-brand > div { display:none; }
+      #cockpitPanel .cockpit-prod-orb { width:34px; height:34px; }
+      #cockpitPanel .cockpit-prod-head-copy h1 { font-size:19px; }
+      #cockpitPanel .cockpit-prod-head-copy p { display:none; }
+      #cockpitPanel .cockpit-prod-actions { width:auto; flex:0 0 auto; gap:5px; }
+      #cockpitPanel .cockpit-prod-actions .ghost { flex:none; min-height:32px; padding:6px 8px; font-size:10px; }
+      #cockpitPanel .cockpit-prefs { top:calc(100% + 6px); right:0; width:min(330px,calc(100vw - 20px)); }
+      #cockpitPanel .cockpit-prod-content { padding-top:10px; }
+      #cockpitPanel .cockpit-prod-presence { display:grid; grid-template-columns:82px minmax(0,1fr); gap:10px; min-height:0; padding:10px; border-radius:16px; }
+      #cockpitPanel .cockpit-presence-visual { min-height:88px; border-radius:12px; }
+      #cockpitPanel .cockpit-presence-ring.ring-a { width:76px; height:76px; }
+      #cockpitPanel .cockpit-presence-ring.ring-b { width:55px; height:55px; }
+      #cockpitPanel .cockpit-presence-core { width:43px; height:43px; font-size:15px; box-shadow:0 0 0 5px #0c263eaa,0 0 18px var(--cp-glow,#4de1d044),inset 0 0 12px #d7fffb66; }
+      #cockpitPanel .cockpit-presence-wave { right:10%; bottom:13%; height:20px; }
+      #cockpitPanel .cockpit-presence-copy h2 { margin:4px 0 4px; font-size:20px; line-height:1.08; }
+      #cockpitPanel .cockpit-presence-copy > p { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:11px; line-height:1.3; }
+      #cockpitPanel .cockpit-presence-meta { justify-content:flex-start; gap:5px; margin-top:7px; font-size:8.5px; }
+      #cockpitPanel .cockpit-presence-actions { gap:5px; margin-top:8px; }
+      #cockpitPanel .cockpit-presence-actions button { min-height:31px; padding:6px 8px; font-size:10px; }
+      #cockpitPanel .cockpit-briefing { margin-top:10px; padding:10px; border-radius:14px; }
+      #cockpitPanel .cockpit-briefing-head { margin-bottom:8px; }
+      #cockpitPanel .cockpit-briefing-head h3 { font-size:13px; }
+      #cockpitPanel .cockpit-briefing-head > span { font-size:9px; }
+      #cockpitPanel .cockpit-briefing-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+      #cockpitPanel .cockpit-briefing-card { grid-template-columns:24px minmax(0,1fr) 8px; gap:5px; padding:8px; border-radius:10px; }
+      #cockpitPanel .brief-icon { width:23px; height:23px; border-radius:7px; font-size:11px; }
+      #cockpitPanel .cockpit-briefing-card b { font-size:10px; }
+      #cockpitPanel .cockpit-briefing-card small { margin-top:2px; font-size:9.5px; line-height:1.25; }
+      #cockpitPanel .cockpit-briefing-card em { display:none; }
+      #cockpitPanel .cockpit-satellites { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:10px; }
+      #cockpitPanel .cockpit-satellite { grid-template-columns:25px minmax(0,1fr) 8px; gap:6px; padding:8px; border-radius:10px; }
+      #cockpitPanel .cockpit-satellite .sat-icon { width:24px; height:24px; border-radius:7px; font-size:11px; }
+      #cockpitPanel .cockpit-satellite b { font-size:10px; }
+      #cockpitPanel .cockpit-satellite small { margin-top:2px; font-size:9.5px; }
+      #cockpitPanel .cockpit-satellite em { display:none; }
+      #cockpitPanel .cockpit-prod-columns { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-top:10px; }
+      #cockpitPanel .cockpit-prod-card { padding:10px; border-radius:13px; }
+      #cockpitPanel .cockpit-card-head { gap:5px; margin-bottom:8px; }
+      #cockpitPanel .cockpit-card-head h3 { margin-top:4px; font-size:12px; }
+      #cockpitPanel .cockpit-card-head .text-link { font-size:9px; }
+      #cockpitPanel .cockpit-collection { gap:5px; }
+      #cockpitPanel .cockpit-collection button { grid-template-columns:7px minmax(0,1fr); gap:6px; padding:8px; border-radius:9px; }
+      #cockpitPanel .cockpit-collection button > i { width:6px; height:6px; margin-top:4px; }
+      #cockpitPanel .cockpit-collection button strong { font-size:9.5px; line-height:1.25; }
+      #cockpitPanel .cockpit-collection button small { margin-top:2px; font-size:8.5px; line-height:1.25; }
+      #cockpitPanel .cockpit-collection button em { display:none; }
+      #cockpitPanel .cockpit-prod-footer { display:block; margin-top:10px; padding:10px; border-radius:13px; }
+      #cockpitPanel .cockpit-prod-footer > div:first-child { display:none; }
+      #cockpitPanel .cockpit-footer-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; margin-top:0; }
+      #cockpitPanel .cockpit-footer-actions button { width:100%; min-height:31px; padding:6px 5px; font-size:9.5px; }
+    }
+
+    /* v4.2 · a navegação lateral prioriza o histórico; os comandos ficam em uma aba própria.
+       Este bloco vem por último para neutralizar os estilos antigos de rail compacto/grid. */
+    #side { width:314px; min-width:314px; }
+    #sideNavTabs { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr); gap:4px; margin-top:2px; padding:3px; border:1px solid #ffffff14; border-radius:12px; background:#080e15; }
+    .side-nav-tab { min-width:0; min-height:36px; padding:7px 8px; border:1px solid transparent; border-radius:9px; color:#8297aa; background:transparent; font-size:11px; font-weight:700; text-align:center; cursor:pointer; }
+    .side-nav-tab:hover { color:#e6f0f8; background:#ffffff08; }
+    .side-nav-tab.active, .side-nav-tab[aria-selected="true"] { border-color:#4f83ff55; color:#eff6ff; background:#2563eb24; box-shadow:inset 0 -2px #5b8cff; }
+    #sideHistoryPane, #sideCommandsPane { min-height:0; }
+    #sideHistoryPane { display:flex; flex:1 1 auto; flex-direction:column; }
+    #sideCommandsPane { flex:0 0 auto; }
+    #sideHistoryPane[hidden], #sideCommandsPane[hidden] { display:none!important; }
+    #sideHistoryPane #recPane, #sideHistoryPane #filesPane { min-height:0; flex:1 1 auto; }
+    #quickRow { display:flex!important; flex-direction:column!important; gap:3px!important; margin-top:0; }
+    #quickRow .link, #quickRow #termMenuBtn { width:100%!important; min-width:0!important; min-height:39px; flex:0 0 auto!important; justify-content:flex-start!important; padding:8px 10px!important; }
+    #quickRow .qtx { display:block!important; }
+    #app.cockpit-rail-compact #side { width:314px; min-width:314px; padding-inline:12px; }
+    #app.cockpit-rail-compact #side .rail-brand { justify-content:flex-start; }
+    #app.cockpit-rail-compact #side .rail-brand-copy,
+    #app.cockpit-rail-compact #side .rail-section-label,
+    #app.cockpit-rail-compact #side .qtx,
+    #app.cockpit-rail-compact #side .ltab-label,
+    #app.cockpit-rail-compact #side #recToolbar,
+    #app.cockpit-rail-compact #side #settingsBtn .rail-text { display:flex!important; }
+    #app.cockpit-rail-compact #side .rail-section-label { display:block!important; }
+    #app.cockpit-rail-compact #side #listTabs { display:flex!important; }
+    #app.cockpit-rail-compact #side #recPane { display:flex!important; }
+    #app.cockpit-rail-compact #side #filesPane.hidden { display:none!important; }
+    #app.cockpit-rail-compact #side #settingsBtn { display:flex!important; justify-content:flex-start; padding-inline:12px; }
+    #app.cockpit-rail-compact #side #quickRow .link { justify-content:flex-start!important; padding-inline:10px!important; }
+    #app.cockpit-rail-compact #side #newSess { min-height:42px; height:auto; padding:10px 12px; font-size:13px; display:flex; }
+    #app.cockpit-rail-compact #side #newSess::before { content:none; }
+    @media (max-width:760px) {
+      #side, #app.cockpit-rail-compact #side { width:86vw; min-width:0; max-width:360px; padding:14px; }
+      #quickRow { display:flex!important; flex-direction:column!important; }
+    }
   </style>
 </head>
 <body>
@@ -2089,36 +2282,39 @@
         <button id="sideClose" class="ghost" type="button" title="Fechar menu" aria-label="Fechar menu">✕</button>
       </div>
       <div id="machineBar" style="display:none"></div>
-      <button id="newSess" data-i18n="newSession">＋ Nova sessão</button>
-      <div class="rail-section-label">Comando</div>
-      <div id="quickRow">
-        <button type="button" class="link" id="searchBtn" title="Buscar texto e contexto entre sessões"><span class="qic">🔎</span><span class="qtx" data-i18n="searchSessions">buscar entre sessões</span></button>
-        <button type="button" class="link" id="digestBtn" title="Gerar panorama falado do que está acontecendo nas sessões"><span class="qic">🎧</span><span class="qtx" data-i18n="whatsUp">o que está rolando</span></button>
-        <button type="button" class="link" id="workBtn" title="Acompanhar trabalhos, subagentes, filas e processos em background"><span class="qic">🧩</span><span class="qtx" data-i18n="works">Trabalhos</span><span id="workBadge" class="wbadge hidden" aria-hidden="true"></span></button>
-        <button type="button" class="link" id="cockpitBtn" title="Abrir cockpit de acompanhamento"><span class="qic">◈</span><span class="qtx">Cockpit</span></button>
-        <button type="button" class="link" id="termMenuBtn" title="Abrir terminal nesta máquina e pasta"><span class="qic">⌘</span><span class="qtx">Terminal</span></button>
-        <button type="button" class="link hidden" id="newsBtn" title="Notícias dos seus temas, com as fontes de cada frase"><span class="qic">📰</span><span class="qtx">Notícias</span></button>
-        <button type="button" class="link" id="personalBtn" title="Consultar contexto pessoal consentido"><span class="qic">⌖</span><span class="qtx" data-i18n="personalAssistant">Assistente pessoal</span></button>
+      <button id="newSess" data-i18n="newSession" data-i18n-aria="newSession" data-i18n-title="newSession">＋ Nova sessão</button>
+      <div id="sideNavTabs" role="tablist" aria-label="Navegação lateral">
+        <button type="button" class="side-nav-tab active" id="sideTabHistory" role="tab" aria-selected="true" aria-controls="sideHistoryPane">Histórico &amp; contexto</button>
+        <button type="button" class="side-nav-tab" id="sideTabCommands" role="tab" aria-selected="false" aria-controls="sideCommandsPane">Comando</button>
       </div>
-      <div class="rail-section-label rail-section-label-spaced">Histórico &amp; contexto</div>
-      <div id="listTabs">
-        <button type="button" class="ltab active" id="tabRec"><span class="ltab-icon" aria-hidden="true">🕘</span><span class="ltab-label">Histórico</span><span class="tcnt" id="recCnt"></span></button>
-        <button type="button" class="ltab" id="tabFiles"><span class="ltab-icon" aria-hidden="true">📄</span><span class="ltab-label">Arquivos</span><span class="tcnt" id="filesCnt"></span></button>
-      </div>
-      <div class="pane" id="recPane">
-        <div id="recToolbar"><button type="button" id="recOptsBtn" title="Agrupar, ordenar e filtrar as conversas">⚙ <span id="recOptsLabel">Projeto</span></button></div>
-        <div id="recents"></div>
-        <button id="moreBtn" class="ghost hidden" data-i18n="showMore">Mostrar mais</button>
-      </div>
-      <div class="pane hidden" id="filesPane">
-        <div id="files"></div>
-        <button id="filesMore" class="ghost hidden" data-i18n="showMore">Mostrar mais</button>
-      </div>
-      <div id="railFocus" class="rail-focus">
-        <span class="rail-focus-kicker">Foco recuperável</span>
-        <strong id="railFocusTitle">Comece uma conversa</strong>
-        <small id="railFocusMeta">O histórico e o trabalho continuam aqui.</small>
-      </div>
+      <section id="sideHistoryPane" role="tabpanel" aria-labelledby="sideTabHistory">
+        <div class="rail-section-label rail-section-label-spaced">Histórico &amp; contexto</div>
+        <div id="listTabs">
+          <button type="button" class="ltab active" id="tabRec"><span class="ltab-icon" aria-hidden="true">🕘</span><span class="ltab-label">Histórico</span><span class="tcnt" id="recCnt"></span></button>
+          <button type="button" class="ltab" id="tabFiles"><span class="ltab-icon" aria-hidden="true">📄</span><span class="ltab-label">Arquivos</span><span class="tcnt" id="filesCnt"></span></button>
+        </div>
+        <div class="pane" id="recPane">
+          <div id="recToolbar"><button type="button" id="recOptsBtn" title="Agrupar, ordenar e filtrar as conversas">⚙ <span id="recOptsLabel">Projeto</span></button></div>
+          <div id="recents"></div>
+          <button id="moreBtn" class="ghost hidden" data-i18n="showMore">Mostrar mais</button>
+        </div>
+        <div class="pane hidden" id="filesPane">
+          <div id="files"></div>
+          <button id="filesMore" class="ghost hidden" data-i18n="showMore">Mostrar mais</button>
+        </div>
+      </section>
+      <section id="sideCommandsPane" role="tabpanel" aria-labelledby="sideTabCommands" hidden>
+        <div class="rail-section-label rail-section-label-spaced">Comando</div>
+        <div id="quickRow">
+          <button type="button" class="link" id="searchBtn" title="Buscar texto e contexto entre sessões"><span class="qic">🔎</span><span class="qtx" data-i18n="searchSessions">buscar entre sessões</span></button>
+          <button type="button" class="link" id="digestBtn" title="Gerar panorama falado do que está acontecendo nas sessões"><span class="qic">🎧</span><span class="qtx" data-i18n="whatsUp">o que está rolando</span></button>
+          <button type="button" class="link" id="workBtn" title="Acompanhar trabalhos, subagentes, filas e processos em background"><span class="qic">🧩</span><span class="qtx" data-i18n="works">Trabalhos</span><span id="workBadge" class="wbadge hidden" aria-hidden="true"></span></button>
+          <button type="button" class="link" id="cockpitBtn" title="Abrir cockpit de acompanhamento"><span class="qic">◈</span><span class="qtx">Cockpit</span></button>
+          <button type="button" class="link" id="termMenuBtn" title="Abrir terminal nesta máquina e pasta"><span class="qic">⌘</span><span class="qtx">Terminal</span></button>
+          <button type="button" class="link hidden" id="newsBtn" title="Notícias dos seus temas, com as fontes de cada frase"><span class="qic">📰</span><span class="qtx">Notícias</span></button>
+          <button type="button" class="link" id="personalBtn" title="Consultar contexto pessoal consentido"><span class="qic">⌖</span><span class="qtx" data-i18n="personalAssistant">Assistente pessoal</span></button>
+        </div>
+      </section>
       <div class="spacer"></div>
       <button id="settingsBtn" class="ghost" title="Abrir configurações"><span class="rail-icon" aria-hidden="true">⚙</span><span class="rail-text" data-i18n="settings">Configurações</span></button>
     </aside>
@@ -2159,7 +2355,7 @@
         <div class="inputrow">
           <textarea id="input" rows="1" placeholder="Fale ou digite…" autocomplete="off"></textarea>
           <button type="button" id="micCancel" class="ghost micbtn hidden danger" title="Descartar áudio (não envia)">✕</button>
-          <button type="button" id="mic" class="ghost micbtn" title="Falar" aria-label="Falar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"></path><path d="M19 11a7 7 0 0 1-14 0"></path><path d="M12 18v3"></path><path d="M8 21h8"></path></svg></button>
+          <button type="button" id="mic" class="ghost micbtn" title="Pressione para falar" aria-label="Falar agora"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="currentColor" opacity=".12" stroke="none"></circle><rect x="9" y="4.5" width="6" height="10" rx="3"></rect><path d="M19 11a7 7 0 0 1-14 0"></path><path d="M12 18v3"></path><path d="M8.5 21h7"></path><path d="M5.5 5.5 7 7"></path><path d="m19 5.5-1.5 1.5"></path></svg></button>
           <button type="submit" id="sendBtn" title="Enviar" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"></path><path d="M22 2 11 13"></path></svg></button>
         </div>
         <div class="controls">
@@ -2345,29 +2541,28 @@
     <aside id="cockpitPanel" class="hidden" role="dialog" aria-modal="true" aria-label="Cockpit do Jarvis" aria-hidden="true">
       <div class="cockpit-prod-shell">
         <header class="cockpit-prod-head">
-          <div class="cockpit-prod-brand"><span class="cockpit-prod-orb">J</span><div><strong>JARVIS COCKPIT</strong><small>presença · contexto · execução</small></div></div>
-          <div class="cockpit-prod-head-copy"><span id="cockpitEyebrow">Panorama · visão de atenção</span><h1 id="cockpitTitle">Olá, Jonathan</h1><p id="cockpitMeta">A conversa continua ativa por trás do cockpit.</p></div>
-          <div class="cockpit-prod-actions"><button id="cockpitPrefsBtn" class="ghost" type="button">⚙ Aparência</button><button id="cockpitFullBtn" class="ghost" type="button">⛶ Tela inteira</button><button id="cockpitClose" class="ghost" type="button">Voltar ao chat</button></div>
-          <div id="cockpitPrefs" class="cockpit-prefs hidden" role="dialog" aria-label="Preferências visuais do cockpit"><b>Preferências do cockpit</b><div class="cockpit-pref-row"><span>Escala</span><button type="button" data-cockpit-pref="scale" data-value="normal">Normal</button><button type="button" data-cockpit-pref="scale" data-value="large">Grande</button></div><div class="cockpit-pref-row"><span>Densidade</span><button type="button" data-cockpit-pref="density" data-value="comfortable">Confortável</button><button type="button" data-cockpit-pref="density" data-value="compact">Compacta</button></div><div class="cockpit-pref-row"><span>Movimento</span><button type="button" data-cockpit-pref="motion" data-value="full">Completo</button><button type="button" data-cockpit-pref="motion" data-value="reduced">Reduzido</button></div><div class="cockpit-pref-row"><span>Barra</span><button type="button" data-cockpit-pref="rail" data-value="expanded">Aberta</button><button type="button" data-cockpit-pref="rail" data-value="compact">Compacta</button></div></div>
+          <div class="cockpit-prod-brand"><span class="cockpit-prod-orb">J</span><div><strong>JARVIS COCKPIT</strong><small>visão · atenção · execução</small></div></div>
+          <div class="cockpit-prod-head-copy"><span id="cockpitEyebrow">Agora · visão operacional</span><h1 id="cockpitTitle">O que está rolando?</h1><p id="cockpitMeta">Sessões, trabalhos e decisões em uma única leitura.</p></div>
+          <div class="cockpit-prod-actions"><button id="cockpitPrefsBtn" class="ghost" type="button" aria-controls="cockpitPrefs" aria-expanded="false">⚙ Aparência</button><button id="cockpitClose" class="ghost" type="button">Voltar ao chat</button></div>
+          <div id="cockpitPrefs" class="cockpit-prefs hidden" role="dialog" aria-label="Preferências visuais do cockpit" aria-hidden="true"><b>Preferências do cockpit</b><div class="cockpit-pref-row"><span>Escala</span><button type="button" data-cockpit-pref="scale" data-value="normal">Normal</button><button type="button" data-cockpit-pref="scale" data-value="large">Grande</button></div><div class="cockpit-pref-row"><span>Densidade</span><button type="button" data-cockpit-pref="density" data-value="comfortable">Confortável</button><button type="button" data-cockpit-pref="density" data-value="compact">Compacta</button></div><div class="cockpit-pref-row"><span>Movimento</span><button type="button" data-cockpit-pref="motion" data-value="full">Completo</button><button type="button" data-cockpit-pref="motion" data-value="reduced">Reduzido</button></div><div class="cockpit-pref-row"><span>Barra</span><button type="button" data-cockpit-pref="rail" data-value="expanded">Aberta</button><button type="button" data-cockpit-pref="rail" data-value="compact">Compacta</button></div></div>
         </header>
         <div class="cockpit-prod-content">
           <section id="cockpitPresence" class="cockpit-prod-presence" data-voice-state="idle" aria-live="polite">
             <div class="cockpit-presence-visual"><span class="cockpit-presence-ring ring-a"></span><span class="cockpit-presence-ring ring-b"></span><span class="cockpit-presence-core" id="cockpitPresenceGlyph">J</span><span class="cockpit-presence-wave"><i></i><i></i><i></i><i></i><i></i></span></div>
-            <div class="cockpit-presence-copy"><span class="cockpit-kicker">Presença do Jarvis · <b id="cockpitVoiceState">pronto para você</b></span><h2 id="cockpitPresenceTitle">Estou aqui. Diga por onde começamos.</h2><p id="cockpitPresenceCopy">A conversa, as sessões e o trabalho em andamento continuam no mesmo contexto. Quando o Jarvis falar, este palco assume o foco.</p><div class="cockpit-presence-meta"><span id="cockpitSessionLabel">Nenhuma sessão selecionada</span><span id="cockpitStatusCode">idle</span></div><div class="cockpit-presence-actions"><button id="cockpitListen" class="primary" type="button">◉ Ouvir agora</button><button id="cockpitNext" class="ghost" type="button">Próximo contexto →</button></div></div>
-            <aside class="cockpit-focus-card"><span class="cockpit-kicker">Foco recuperável</span><strong id="cockpitFocusTitle">Conversa atual</strong><p id="cockpitFocusCopy">Abra uma sessão, acompanhe uma execução ou volte para o chat sem perder o ponto atual.</p><button type="button" class="text-link" data-cockpit-action="chat">Abrir conversa ↗</button></aside>
+            <div class="cockpit-presence-copy"><span class="cockpit-kicker">Presença do Jarvis · <b id="cockpitVoiceState">pronto para você</b></span><h2 id="cockpitPresenceTitle">Visão geral pronta.</h2><p id="cockpitPresenceCopy">Sessões, trabalhos e decisões ficam visíveis aqui; o histórico completo continua na conversa correspondente.</p><div class="cockpit-presence-meta"><span>histórico preservado · visão geral</span><span id="cockpitStatusCode">idle</span></div><div class="cockpit-presence-actions"><button id="cockpitListen" class="primary" type="button">◉ Ouvir agora</button><button id="cockpitNext" class="ghost" data-cockpit-action="activity" type="button">Acompanhar agora →</button></div></div>
           </section>
-          <section class="cockpit-briefing" aria-label="Briefing de atenção">
-            <div class="cockpit-briefing-head"><div><span class="cockpit-kicker">Briefing de atenção</span><h3>O que merece sua atenção</h3></div><span id="cockpitBriefingMeta">Escolha um contexto sem sair da conversa.</span></div>
+          <section class="cockpit-briefing" aria-label="Visão rápida">
+            <div class="cockpit-briefing-head"><div><span class="cockpit-kicker">Visão rápida</span><h3>O que merece seu foco</h3></div><span id="cockpitBriefingMeta">Escolha um detalhe sem sair da conversa.</span></div>
             <div id="cockpitBriefingGrid" class="cockpit-briefing-grid">
-              <button type="button" class="cockpit-briefing-card" data-cockpit-action="digest"><span class="brief-icon">◷</span><span><b>Agora</b><small data-briefing-copy="now">Resumo das sessões e trabalhos</small><em>o que está rolando</em></span><i>→</i></button>
+              <button type="button" class="cockpit-briefing-card" data-cockpit-action="activity"><span class="brief-icon">◷</span><span><b>Agora</b><small data-briefing-copy="now">Abrir acompanhamento de trabalhos</small><em>o que está rolando</em></span><i>→</i></button>
               <button type="button" class="cockpit-briefing-card" data-cockpit-action="agenda"><span class="brief-icon">◫</span><span><b>Agenda</b><small data-briefing-copy="agenda">Consultar fonte autorizada</small><em>próxima janela do dia</em></span><i>→</i></button>
               <button type="button" class="cockpit-briefing-card" data-cockpit-action="news"><span class="brief-icon">✦</span><span><b>Radar</b><small data-briefing-copy="news">Notícias com evidência e frescor</small><em>abrir review assistido</em></span><i>→</i></button>
-              <button type="button" class="cockpit-briefing-card" data-cockpit-action="notifications"><span class="brief-icon">!</span><span><b>Decisões</b><small data-briefing-copy="attention">Sem pendências visíveis</small><em>o que precisa de você</em></span><i>→</i></button>
+              <button type="button" class="cockpit-briefing-card" data-cockpit-action="conversation"><span class="brief-icon">!</span><span><b>Decisões</b><small data-briefing-copy="attention">Nenhuma decisão pendente</small><em>responder o que precisa de você</em></span><i>→</i></button>
             </div>
           </section>
-          <section class="cockpit-satellites"><button type="button" class="cockpit-satellite" data-cockpit-action="sessions"><span class="sat-icon">☷</span><span><b>Sessões</b><small id="cockpitSessionCount">—</small><em>histórico e filtros</em></span><i>→</i></button><button type="button" class="cockpit-satellite" data-cockpit-action="activity"><span class="sat-icon">◒</span><span><b>Atividade</b><small id="cockpitActivityCount">—</small><em>o que está rolando agora</em></span><i>→</i></button><button type="button" class="cockpit-satellite" data-cockpit-action="ide"><span class="sat-icon">&lt;/&gt;</span><span><b>Workspace / IDE</b><small id="cockpitIdeState">usar capacidades atuais</small><em>editor · terminal · preview</em></span><i>→</i></button><button type="button" class="cockpit-satellite" data-cockpit-action="notifications"><span class="sat-icon">◌</span><span><b>Caixa de atenção</b><small id="cockpitAttentionState">decisões e alertas</small><em>abrir no contexto atual</em></span><i>→</i></button></section>
-          <div class="cockpit-prod-columns"><section class="cockpit-prod-card"><div class="cockpit-card-head"><div><span class="cockpit-kicker">Histórico atual</span><h3>Sessões recentes</h3></div><button type="button" class="text-link" data-cockpit-action="sessions">Ver todas →</button></div><div id="cockpitSessions" class="cockpit-collection"><div class="cockpit-empty">Carregando sessões do Hub…</div></div></section><section class="cockpit-prod-card"><div class="cockpit-card-head"><div><span class="cockpit-kicker">Estado do trabalho</span><h3>Atividade ao vivo</h3></div><button type="button" class="text-link" data-cockpit-action="activity">Abrir trabalhos →</button></div><div id="cockpitActivity" class="cockpit-collection"><div class="cockpit-empty">Carregando atividade do Hub…</div></div></section></div>
-          <section class="cockpit-prod-footer"><div><span class="cockpit-kicker">Rotas rápidas</span><p>O cockpit organiza o foco; a conversa, os filtros e as ferramentas continuam sendo as superfícies de trabalho.</p></div><div class="cockpit-footer-actions"><button type="button" data-cockpit-action="chat">💬 Chat</button><button type="button" data-cockpit-action="search">⌕ Buscar</button><button type="button" data-cockpit-action="new">＋ Nova sessão</button><button type="button" data-cockpit-action="settings">⚙ Configurações</button></div></section>
+           <section class="cockpit-satellites"><button type="button" class="cockpit-satellite" data-cockpit-action="sessions"><span class="sat-icon">☷</span><span><b>Sessões</b><small id="cockpitSessionCount">—</small><em>histórico e filtros</em></span><i>→</i></button><button type="button" class="cockpit-satellite" data-cockpit-action="activity"><span class="sat-icon">◒</span><span><b>Atividade</b><small id="cockpitActivityCount">—</small><em>o que está rolando agora</em></span><i>→</i></button><button type="button" class="cockpit-satellite" data-cockpit-action="ide"><span class="sat-icon">&lt;/&gt;</span><span><b>Arquivos e IDE</b><small id="cockpitIdeState">usar capacidades atuais</small><em>árvore · editor · terminal</em></span><i>→</i></button></section>
+          <div class="cockpit-prod-columns"><section class="cockpit-prod-card"><div class="cockpit-card-head"><div><span class="cockpit-kicker">Histórico recente</span><h3>Sessões recentes</h3></div><button type="button" class="text-link" data-cockpit-action="sessions">Ver todas →</button></div><div id="cockpitSessions" class="cockpit-collection"><div class="cockpit-empty">Carregando sessões do Hub…</div></div></section><section class="cockpit-prod-card"><div class="cockpit-card-head"><div><span class="cockpit-kicker">Estado do trabalho</span><h3>Atividade ao vivo</h3></div><button type="button" class="text-link" data-cockpit-action="activity">Abrir trabalhos →</button></div><div id="cockpitActivity" class="cockpit-collection"><div class="cockpit-empty">Carregando atividade do Hub…</div></div></section></div>
+           <section class="cockpit-prod-footer"><div><span class="cockpit-kicker">Rotas rápidas</span><p>O cockpit organiza o foco; a conversa, os filtros e as ferramentas continuam sendo as superfícies de trabalho.</p></div><div class="cockpit-footer-actions"><button type="button" data-cockpit-action="chat">💬 Chat</button><button type="button" data-cockpit-action="conversation">◫ Tarefas</button><button type="button" data-cockpit-action="digest">🎧 Ouvir panorama</button><button type="button" data-cockpit-action="search">⌕ Buscar</button><button type="button" data-cockpit-action="new">＋ Nova sessão</button><button type="button" data-cockpit-action="settings">⚙ Configurações</button></div></section>
         </div>
       </div>
     </aside>
@@ -2786,10 +2981,20 @@
             <label><span data-i18n="lblAudioHubMb">Máx. no Hub (MB)</span> <input type="number" id="setAudioHubMb" min="10" max="10000" step="10" style="width:6em"></label>
             <label><span data-i18n="lblAudioDeviceMb">Máx. neste aparelho (MB)</span> <input type="number" id="setAudioDeviceMb" min="5" max="2000" step="5" style="width:6em"></label>
           </div>
-          <div class="sec"><span data-i18n="secAdvListen">Escuta avançada</span> <span class="soon">em desenvolvimento</span></div>
-          <label class="row"><input type="checkbox" id="setWake"> <span data-i18n="lblWake">Wake word "Hey Jarvis" (máquina/APK)</span> <span class="soon">requer listener</span></label>
+          <div class="sec"><span data-i18n="secAdvListen">Escuta avançada</span></div>
+          <label class="row"><input type="checkbox" id="setWake"> <span data-i18n="lblWake">Escuta contínua pelo gatilho Jarvis (PC/APK)</span> <span class="soon">requer listener</span></label>
+          <label id="wakeTriggerRow"><span data-i18n="lblWakePhrase">Gatilho de escuta</span> <input id="wakeTriggerValue" value="Jarvis" readonly aria-describedby="wakePhraseHint"></label>
+          <select id="setWakeMode" hidden aria-hidden="true"><option value="custom_stt">Escuta em português (Jarvis)</option></select>
+          <select id="setWakeModel" hidden aria-hidden="true"><option value="jarvis">Jarvis</option></select>
+          <input id="setWakePhrase" type="hidden" value="Jarvis">
+          <div id="wakePhraseHint" class="mut" style="font-size:12px;margin:-3px 0 6px 26px">O gatilho é fixo como “Jarvis”, sem “Hey”, e é validado em português brasileiro antes de abrir a escuta do pedido.</div>
           <div id="wakeStatus" class="mut" style="font-size:12px;margin:-2px 0 6px 26px"></div>
-          <div class="mut nativeonly" style="font-size:12px;margin:-4px 0 6px">No APK Android, usa o serviço nativo JarvisWake com openWakeWord; requer permissão de microfone e mantém uma notificação de serviço ativo.</div>
+          <label class="nativeonly"><span>Escuta do APK Android</span> <select id="mobileWakeMode" aria-describedby="mobileWakeHint">
+            <option value="disabled">Desativada</option>
+            <option value="foreground">Com o app aberto</option>
+            <option value="background">Em segundo plano / tela bloqueada</option>
+          </select></label>
+          <div id="mobileWakeHint" class="mut nativeonly" style="font-size:12px;margin:-4px 0 6px">No Android, o modo em segundo plano usa um serviço de microfone visível e pode ser limitado pelo fabricante ou pelo sistema.</div>
           <label class="row"><input type="checkbox" id="setNoise"> <span data-i18n="lblNoise">Filtro anti-ruído / detecção de fala (VAD)</span></label>
           <div class="sec">Identificação de voz (multiusuário)</div>
           <label class="row"><input type="checkbox" id="setGate"> Exigir voz cadastrada (bloquear vozes desconhecidas)</label>
@@ -3077,6 +3282,7 @@
   <script src="/vendor/xterm/addon-fit.js"></script>
   <script src="/conversation.js"></script>
   <script src="/news.js"></script>
+  <script src="/realtime.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
