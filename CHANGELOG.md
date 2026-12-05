@@ -1,3 +1,10 @@
+## [0.60.4](https://github.com/jhonyralph/jarvis/compare/v0.60.3...v0.60.4) (2026-12-05)
+
+
+### Bug Fixes
+
+* **mobile:** stop wake listener after detection ([417b359](https://github.com/jhonyralph/jarvis/commit/417b359c3015cf03d7cb28726b4b951c00582716))
+
 ## [0.60.3](https://github.com/jhonyralph/jarvis/compare/v0.60.2...v0.60.3) (2026-12-05)
 
 
