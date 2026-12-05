@@ -74,7 +74,7 @@ import { BrowserManager, BrowserAgentService, serveBrowserBridgeHttp, type Brows
 import type { BrowserAgentActionInfo, BrowserAgentGrantInfo } from "@jarvis/protocol";
 import { BrowserProfilePages, BrowserRelay, browserAccess, browserToolsForTurn, parseBrowserClientMessage, runnerHasBrowser, runnerHasBrowserAgent, runnerHasBrowserGrab } from "./browserRelay.js";
 import { BackgroundJobStore, planJobContinuation, parseBackgroundRunDirectives, canContinueOriginSession, DEFAULT_MAX_AUTO_CONTINUE_DEPTH, isTerminalJobStatus, type BackgroundJob, jobPaths, spawnDetachedJob, readJobPid, readJobCompletion, readJobLogTail } from "@jarvis/core";
-import { createRealtimeClientSecret, REALTIME_MODEL, REALTIME_VOICE } from "./realtime.js";
+import { createRealtimeCall, createRealtimeClientSecret, REALTIME_INSTRUCTIONS, REALTIME_MODEL, REALTIME_VOICE } from "./realtime.js";
 import { PersonalAssistantService } from "./personalAssistant.js";
 import { createBuiltInPersonalSources, createPersonalSourceFactory } from "./personalSources.js";
 import { createPersonalProactiveScheduler } from "./personalProactiveIntegration.js";
@@ -7109,6 +7109,22 @@ async function handleVoiceStageMsg(ws: WebSocket, msg: any): Promise<boolean> {
 /** Wake-word control + speaker-identification / voice-gate messages, lifted from the router VERBATIM.
  *  Returns true if it handled `msg`. Behavior-preserving (same relative order at the call site). */
 async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
+  if (msg.t === "realtime_offer") {
+    if (!requireOwner(ws)) return true;
+    const requestId = typeof msg.requestId === "string" && msg.requestId ? msg.requestId.slice(0, 120) : randomUUID();
+    const sdp = typeof msg.sdp === "string" ? msg.sdp : "";
+    if (!sdp || sdp.length > 128 * 1024) {
+      send(ws, { t: "realtime_answer_error", requestId, message: "A oferta SDP do Realtime é inválida ou grande demais" });
+      return true;
+    }
+    try {
+      const answer = await createRealtimeCall(sdp, { model: REALTIME_MODEL, voice: REALTIME_VOICE, instructions: REALTIME_INSTRUCTIONS });
+      send(ws, { t: "realtime_answer", requestId, sdp: answer, voice: REALTIME_VOICE });
+    } catch (error) {
+      send(ws, { t: "realtime_answer_error", requestId, message: String((error as Error)?.message || error).slice(0, 300) });
+    }
+    return true;
+  }
   if (msg.t === "realtime_token") {
     if (!requireOwner(ws)) return true;
     try {

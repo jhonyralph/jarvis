@@ -33,6 +33,12 @@
       try{api.onError&&api.onError(message,error);}catch(e){}
       throw error instanceof Error?error:new Error(message);
     };
+    const directAnswer=async(offerSdp,ephemeral)=>{
+      const answer=await fetch('https://api.openai.com/v1/realtime/calls',{method:'POST',body:offerSdp,headers:{authorization:'Bearer '+ephemeral,'content-type':'application/sdp'}});
+      const sdp=await answer.text();if(!answer.ok)throw new Error('OpenAI Realtime recusou a sessão (HTTP '+answer.status+')'+(sdp?': '+sdp.slice(0,240):''));
+      return sdp;
+    };
+    const legacyFallbackAllowed=(error)=>/Tempo esgotado ao negociar o áudio Realtime com o Hub|Hub desconectado/i.test(String(error&&error.message||error||''));
     const send=(event)=>{if(!dc||dc.readyState!=='open')return false;dc.send(JSON.stringify(event));return true;};
     const sendSession=()=>send({type:'session.update',session:{type:'realtime',instructions:INSTRUCTIONS,output_modalities:['audio'],audio:{input:{turn_detection:{type:'server_vad',threshold:0.5,prefix_padding_ms:300,silence_duration_ms:650,create_response:true,interrupt_response:true}},output:{voice:(token&&token.voice)||'marin'}},tools:[TOOL],tool_choice:'auto'}});
     const requestTool=(event)=>{
@@ -67,11 +73,9 @@
       starting=(async()=>{
         emit('connecting');
         try{
-          if(!api.requestToken)throw new Error('Hub não oferece o token do Realtime');
+          if(!api.requestAnswer&&!api.requestToken)throw new Error('Hub não oferece uma forma de iniciar o Realtime');
           if(!root.RTCPeerConnection||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Este aparelho não suporta WebRTC/microfone neste contexto');
           try{await api.onStart&&api.onStart();}catch(e){throw e;}
-          token=await api.requestToken();
-          if(!token||typeof token.value!=='string'||!token.value)throw new Error('O Hub não conseguiu emitir o token efêmero do Realtime');
           mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
           pc=new root.RTCPeerConnection();
           audio=document.createElement('audio');audio.autoplay=true;audio.setAttribute('aria-hidden','true');audio.style.display='none';document.body.appendChild(audio);
@@ -79,8 +83,22 @@
           mic.getTracks().forEach(track=>pc.addTrack(track,mic));
           dc=pc.createDataChannel('oai-events');dc.onopen=()=>{sendSession();emit('active');};dc.onmessage=(event)=>{try{onEvent(JSON.parse(event.data));}catch(e){}};dc.onerror=(event)=>{try{api.onError&&api.onError('Canal Realtime falhou',event);}catch(e){}};
           const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-          const answer=await fetch('https://api.openai.com/v1/realtime/calls',{method:'POST',body:offer.sdp,headers:{authorization:'Bearer '+token.value,'content-type':'application/sdp'}});
-          const sdp=await answer.text();if(!answer.ok)throw new Error('OpenAI Realtime recusou a sessão (HTTP '+answer.status+')'+(sdp?': '+sdp.slice(0,240):''));
+          let sdp;
+          if(api.requestAnswer){
+            try{ sdp=await api.requestAnswer(offer.sdp); }
+            catch(proxyError){
+              if(!api.requestToken||!legacyFallbackAllowed(proxyError))throw proxyError;
+              token=await api.requestToken();
+              if(!token||typeof token.value!=='string'||!token.value)throw new Error('O Hub não conseguiu emitir o token efêmero do Realtime');
+              sdp=await directAnswer(offer.sdp,token.value);
+            }
+            if(sdp&&typeof sdp==='object'){ const result=sdp; sdp=result.sdp; if(typeof result.voice==='string'&&result.voice)token={voice:result.voice}; }
+          }else{
+            token=await api.requestToken();
+            if(!token||typeof token.value!=='string'||!token.value)throw new Error('O Hub não conseguiu emitir o token efêmero do Realtime');
+            sdp=await directAnswer(offer.sdp,token.value);
+          }
+          if(typeof sdp!=='string'||!sdp.trim())throw new Error('O Hub não devolveu o SDP do Realtime');
           await pc.setRemoteDescription({type:'answer',sdp});
           emit('active');return true;
         }catch(error){return fail(error);}

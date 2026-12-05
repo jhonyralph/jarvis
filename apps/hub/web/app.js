@@ -6076,11 +6076,21 @@
     // como o composer ja tinha sido limpo e o rascunho apagado, o texto evaporava sem nenhum aviso.
     function tx(o){ if(!ws||ws.readyState!==1) return false; ws.send(JSON.stringify(o)); return true; }
     const realtimeTokenWaiters=[];
+    const realtimeAnswerWaiters=new Map();
     function requestRealtimeToken(){
       return new Promise((resolve,reject)=>{
         const item={resolve,reject}; const timer=setTimeout(()=>{ const i=realtimeTokenWaiters.indexOf(item); if(i>=0)realtimeTokenWaiters.splice(i,1); reject(new Error('Tempo esgotado ao solicitar a sessão Realtime ao Hub.')); },12000);
         item.resolve=(value)=>{clearTimeout(timer);resolve(value);}; item.reject=(error)=>{clearTimeout(timer);reject(error);}; realtimeTokenWaiters.push(item);
         if(!tx({t:'realtime_token'})){ clearTimeout(timer); const i=realtimeTokenWaiters.indexOf(item); if(i>=0)realtimeTokenWaiters.splice(i,1); reject(new Error('Hub desconectado.')); }
+      });
+    }
+    function requestRealtimeAnswer(sdp){
+      let requestId='rt_offer_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
+      try{ requestId='rt_offer_'+crypto.randomUUID().replace(/-/g,''); }catch(e){}
+      return new Promise((resolve,reject)=>{
+        const item={resolve,reject}; const timer=setTimeout(()=>{ if(realtimeAnswerWaiters.get(requestId)!==item)return; realtimeAnswerWaiters.delete(requestId); reject(new Error('Tempo esgotado ao negociar o áudio Realtime com o Hub.')); },15000);
+        item.resolve=(value)=>{clearTimeout(timer);realtimeAnswerWaiters.delete(requestId);resolve(value);}; item.reject=(error)=>{clearTimeout(timer);realtimeAnswerWaiters.delete(requestId);reject(error);}; realtimeAnswerWaiters.set(requestId,item);
+        if(!tx({t:'realtime_offer',requestId,sdp})){ clearTimeout(timer); realtimeAnswerWaiters.delete(requestId); reject(new Error('Hub desconectado.')); }
       });
     }
     function frameRunner(m){ return (m&&m.runnerId)||selectedRunner(); }
@@ -6175,7 +6185,7 @@
       ws.binaryType='arraybuffer'; // frames do browser remoto (BRW-IDE-00) chegam binários
       ws.onopen=()=>{ E.dot.classList.add('on'); workConnected=true; renderWorkConnection(); enteredConn=false; if(authToken) tx({t:'auth',token:authToken}); else tx({t:'authinfo'}); }; // autentica antes de tudo
       ws.onclose=()=>{ E.dot.classList.remove('on'); workConnected=false; renderWorkConnection(); scheduleReconnect(); };
-      ws.onmessage=(e)=>{ if(typeof e.data!=='string'){ brwOnBinary(e.data); return; } const m=JSON.parse(e.data); voiceDiagnostics?.handle(m); if(m.t==='realtime_token'){ const waiter=realtimeTokenWaiters.shift(); if(waiter)waiter.resolve(m); return; } if(m.t==='realtime_token_error'){ const waiter=realtimeTokenWaiters.shift(); if(waiter)waiter.reject(new Error(m.message||'Realtime indisponível')); return; } if(realtimeClient&&realtimeClient.handleHubMessage&&realtimeClient.handleHubMessage(m)) return; if(conversationUI.handle(m)||brwHandleFrame(m)) return;
+      ws.onmessage=(e)=>{ if(typeof e.data!=='string'){ brwOnBinary(e.data); return; } const m=JSON.parse(e.data); voiceDiagnostics?.handle(m); if(m.t==='realtime_token'){ const waiter=realtimeTokenWaiters.shift(); if(waiter)waiter.resolve(m); return; } if(m.t==='realtime_token_error'){ const waiter=realtimeTokenWaiters.shift(); if(waiter)waiter.reject(new Error(m.message||'Realtime indisponível')); return; } if(m.t==='realtime_answer'||m.t==='realtime_answer_error'){ const waiter=realtimeAnswerWaiters.get(m.requestId); if(waiter){ if(m.t==='realtime_answer'&&typeof m.sdp==='string'&&m.sdp)waiter.resolve({sdp:m.sdp,voice:typeof m.voice==='string'&&m.voice?m.voice:undefined}); else waiter.reject(new Error(m.message||'O Hub não conseguiu negociar o SDP do Realtime')); } return; } if(realtimeClient&&realtimeClient.handleHubMessage&&realtimeClient.handleHubMessage(m)) return; if(conversationUI.handle(m)||brwHandleFrame(m)) return;
         // Auto-recarregar quando a UI muda no servidor: guarda a 1ª versão recebida (a do HTML que
         // esta pagina carregou); se depois chegar outra, o arquivo mudou -> esta pagina esta velha.
         // Espera o turno atual terminar pra nao recarregar no meio de uma resposta.
@@ -8366,7 +8376,7 @@
     const voiceDiagnostics=installJarvisVoiceDiagnostics({cfg,save:saveCfg,tx,pause:pauseWakeForRecording,resume:resumeWakeAfterRecording,preview:()=>tx({t:'preview_voice',voice:voiceCur})});
     if(window.createJarvisRealtime){
       realtimeClient=window.createJarvisRealtime({
-        requestToken:requestRealtimeToken,tx,session:()=>currentSession||'voice',runner:sessionRunner,
+        requestToken:requestRealtimeToken,requestAnswer:requestRealtimeAnswer,tx,session:()=>currentSession||'voice',runner:sessionRunner,
         onStart:pauseWakeForRealtime,onStop:resumeWakeAfterRealtime,
         onState:(state)=>{ const active=['connecting','active','listening','thinking'].includes(state); if(!recording)setMicVisual(active); conversationUI&&conversationUI.setRealtimeState&&conversationUI.setRealtimeState(state); if(state==='listening')status('listening','🎙️ Realtime escutando…'); else if(state==='thinking')status('thinking','🧠 Realtime processando…'); else if(state==='active')status('listening','🎙️ Realtime ativo — fale naturalmente'); else if(state==='off'&&!recording)status(''); },
         onError:(message)=>{ if(message)console.warn('[realtime]',message); },
