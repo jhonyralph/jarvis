@@ -6,6 +6,16 @@ let audit: FixtureAudit;
 test.beforeEach(async ({ page }) => { audit = await installPersonalAssistantFixture(page, { conversation: true }); await page.clock.install(); await page.goto("/"); });
 test.afterEach(() => { expect(audit.pageErrors).toEqual([]); expect(audit.externalRequests).toEqual([]); });
 
+async function openVoiceSettings(page: import("@playwright/test").Page) {
+  if (await page.locator("#menuBtn").isVisible()) await page.locator("#menuBtn").click();
+  await page.locator("#settingsBtn").click();
+  await expect(page.locator("#settings")).toBeVisible();
+  const compactSection = page.locator("#setSection");
+  if (await compactSection.isVisible()) await compactSection.selectOption("voz");
+  else await page.locator('.snav[data-goto="voz"]').click();
+  await expect(page.locator('.spanel[data-panel="voz"]')).toBeVisible();
+}
+
 test("conversation restores history, selects a task and separates stop/cancel/end", async ({ page }, testInfo) => {
   await page.getByRole("button", { name: "Conversa e resultados", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Conversar com Jarvis e acompanhar tarefas" });
@@ -25,6 +35,38 @@ test("conversation restores history, selects a task and separates stop/cancel/en
   expect(sent).toEqual(['status','Pare de falar','Cancele esta tarefa','Encerre a conversa']);
 });
 
+test("summary stays in the conversation flow instead of becoming a long overlay", async ({ page }) => {
+  await page.evaluate(() => (window as any).__jarvisTest.emit({
+    t: 'history',
+    sessionId: 'summary-session',
+    runnerId: 'local',
+    session: { title: 'Resumo do projeto', cwd: 'C:\\workspace', agent: 'codex' },
+    messages: [
+      { role: 'user', text: 'Como está o andamento?' },
+      { role: 'assistant', text: 'Há duas frentes em andamento.' },
+    ],
+  }));
+  await expect(page.locator('#log .msg.me')).toContainText('Como está o andamento?');
+  await page.evaluate(() => (window as any).__jarvisTest.emit({
+    t: 'summary',
+    sessionId: 'summary-session',
+    runnerId: 'local',
+    text: 'Duas frentes seguem em andamento; a próxima decisão é revisar o prazo.',
+  }));
+  await expect(page.locator('#log .summary-result')).toContainText('Resumo da conversa');
+  await expect(page.locator('#log .summary-result')).toContainText('Duas frentes seguem em andamento');
+  await expect(page.locator('body > .toast')).toHaveCount(0);
+  await expect(page.locator('#log .msg.me')).toContainText('Como está o andamento?');
+  await page.evaluate(() => (window as any).__jarvisTest.emit({
+    t: 'summary',
+    sessionId: '__digest__',
+    text: 'Há uma atividade em andamento e nenhuma decisão pendente.',
+  }));
+  await expect(page.locator('#log .summary-result')).toHaveCount(2);
+  await expect(page.locator('#log .summary-result').last()).toContainText('Panorama entre sessões');
+  await expect(page.locator('#log .summary-result').last()).toContainText('Ver sessões');
+});
+
 test("decision has an explicit source and diagnostics exposes devices ahead of advanced settings", async ({ page }) => {
   await page.getByRole("button", { name: "Conversa e resultados", exact: true }).click();
   await page.getByRole("button", { name: "Guardar decisão / responsabilidade", exact: true }).first().click();
@@ -36,10 +78,89 @@ test("decision has an explicit source and diagnostics exposes devices ahead of a
   const saved=await page.evaluate(()=>(window as any).__jarvisTest.sent.find((f:any)=>f.t==='conversation_memory'));
   expect(saved).toMatchObject({taskId:'task-live',kind:'responsibility',value:'Jonathan revisa a API.'});
   await page.getByRole('button',{name:'Fechar',exact:true}).click();
-  await page.getByRole('button',{name:'Diagnóstico de voz',exact:true}).click();
+  await openVoiceSettings(page);
   await expect(page.getByRole('heading',{name:'Teste sua voz',exact:true})).toBeVisible();
   await expect(page.getByLabel('Microfone deste aparelho',{exact:true})).toBeVisible();
   await expect(page.getByText('Avançado · modelos, fim de fala e armazenamento',{exact:true})).toBeVisible();
+});
+
+test("PC listener device picker selects the headset and sends one canonical choice", async ({ page }) => {
+  await openVoiceSettings(page);
+  await page.evaluate(()=>(window as any).__jarvisTest.emit({t:'voice_cfg',cfg:{agent:'codex',devices:{input:'',output:''}}}));
+  await page.evaluate(()=>(window as any).__jarvisTest.emit({t:'wake_state',listener:{connected:1,devices:[
+    {id:'11',name:'Microfone (4- Logitech G933 Gaming Headset)',input:true,output:false},
+    {id:'12',name:'Microfone (4- Logitech G933 Gaming Headset)',input:true,output:false},
+    {id:'23',name:'Alto-falantes (4- Logitech G933 Gaming Headset)',input:false,output:true},
+    {id:'24',name:'Alto-falantes (THX Spatial)',input:false,output:true},
+  ],delivery:{pending:0,failed:0}}}));
+  const listener=page.locator('details.voice-listener');
+  await listener.locator('summary').click();
+  const input=listener.getByLabel('Microfone do listener',{exact:true});
+  const output=listener.getByLabel('Saída do listener',{exact:true});
+  await expect(input).toBeEnabled();
+  await expect(output).toBeEnabled();
+  await expect(input.locator('option')).toHaveCount(2);
+  await expect(output.locator('option')).toHaveCount(3);
+  await output.selectOption({label:'Alto-falantes (4- Logitech G933 Gaming Headset)'});
+  await listener.getByRole('button',{name:'Aplicar seleção',exact:true}).click();
+  await expect.poll(async()=>(await page.evaluate(()=>(window as any).__jarvisTest.sent.find((f:any)=>f.t==='set_wake_devices')))).toMatchObject({
+    input:'',
+    output:'23',
+  });
+  const request=await page.evaluate(()=>(window as any).__jarvisTest.sent.find((f:any)=>f.t==='set_wake_devices'));
+  await page.evaluate(()=>(window as any).__jarvisTest.emit({t:'voice_cfg',cfg:{agent:'codex',devices:{input:'',output:''}}}));
+  await expect(output).toHaveValue('23');
+  await page.evaluate((requestId)=>(window as any).__jarvisTest.emit({t:'wake_devices_result',requestId,ok:true,devices:{input:'',output:'23'}}),request.requestId);
+  await expect(listener.getByText('Seleção salva no listener.',{exact:true})).toBeVisible();
+  await page.evaluate(()=>(window as any).__jarvisTest.emit({t:'voice_cfg',cfg:{agent:'codex',devices:{input:'',output:''}}}));
+  await expect(output).toHaveValue('23');
+});
+
+test("wake settings expose only the Portuguese Jarvis trigger without changing the continuous toggle", async ({ page }) => {
+  if (await page.locator("#menuBtn").isVisible()) await page.locator("#menuBtn").click();
+  await page.locator("#settingsBtn").click();
+  await expect(page.locator("#settings")).toBeVisible();
+  const compactSection = page.locator("#setSection");
+  if (await compactSection.isVisible()) await compactSection.selectOption("voz");
+  else await page.locator('.snav[data-goto="voz"]').click();
+  const continuous = page.locator("#setWake");
+  const continuousBefore = await continuous.isChecked();
+  const trigger = page.locator("#wakeTriggerValue");
+  await expect(trigger).toBeVisible();
+  await expect(trigger).toHaveValue("Jarvis");
+  await expect(trigger).toHaveAttribute("readonly", "");
+  await expect(page.locator("#wakePhraseHint")).toContainText("Jarvis");
+  const wakeModel = page.locator("#setWakeModel");
+  await expect(wakeModel).toBeHidden();
+  await expect(page.locator("#setWakeMode")).toBeHidden();
+  await expect(page.locator("#setWakePhrase")).toBeHidden();
+  await page.evaluate(() => (window as any).__jarvisTest.emit({ t: "voice_cfg", cfg: { agent: "codex", wakeModel: "hey_mycroft", wakeMode: "model", wakePhrase: "José" } }));
+  await expect(trigger).toHaveValue("Jarvis");
+  await expect(wakeModel).toHaveValue("jarvis");
+  await expect(page.locator("#setWakeMode")).toHaveValue("custom_stt");
+  await expect(page.locator("#setWakePhrase")).toHaveValue("Jarvis");
+  await page.locator("#settingsSave").click();
+  await expect(continuous).toBeChecked({ checked: continuousBefore });
+  expect(await page.evaluate(() => (window as any).__jarvisTest.sent.some((f: any) => f.t === "wake" && f.enabled === false))).toBe(false);
+});
+
+test("wake settings reject arbitrary phrase edits and keep Jarvis canonical", async ({ page }) => {
+  if (await page.locator("#menuBtn").isVisible()) await page.locator("#menuBtn").click();
+  await page.locator("#settingsBtn").click();
+  const compactSection = page.locator("#setSection");
+  if (await compactSection.isVisible()) await compactSection.selectOption("voz");
+  else await page.locator('.snav[data-goto="voz"]').click();
+  const mode = page.locator("#setWakeMode");
+  const phrase = page.locator("#setWakePhrase");
+  await expect(mode).toBeHidden();
+  await expect(phrase).toBeHidden();
+  await expect(mode).toHaveValue("custom_stt");
+  await expect(phrase).toHaveValue("Jarvis");
+  await page.locator("#settingsSave").click();
+  await page.evaluate(() => (window as any).__jarvisTest.emit({ t: "voice_cfg", cfg: { agent: "codex", wakeMode: "model", wakeModel: "hey_jarvis", wakePhrase: "" } }));
+  await expect(mode).toHaveValue("custom_stt");
+  await expect(phrase).toHaveValue("Jarvis");
+  await expect(page.locator("#wakeTriggerValue")).toHaveValue("Jarvis");
 });
 
 test("invalid playback reports error, never successful completion", async ({ page }) => {
@@ -49,13 +170,27 @@ test("invalid playback reports error, never successful completion", async ({ pag
   expect(await page.evaluate(()=>(window as any).__jarvisTest.sent.some((f:any)=>f.t==='tts_started'&&f.qid==='invalid-audio'))).toBe(false);
 });
 
+test("main chat microphone requests Realtime in the default session mode", async ({ page }) => {
+  await expect(page.locator('#mic')).toHaveAttribute('aria-label','Falar agora');
+  await page.locator('#mic').click();
+  await expect.poll(async()=>page.evaluate(()=>(window as any).__jarvisTest.sent.some((f:any)=>f.t==='realtime_token'))).toBe(true);
+  expect(await page.evaluate(()=>(window as any).__jarvisTest.sent.some((f:any)=>f.t==='voice'))).toBe(false);
+  await expect(page.locator('#mic')).toHaveAttribute('aria-label','Falar agora');
+});
+
 test("lost audio ACK retries the same captured request and stops after durable acknowledgement", async ({ page }) => {
   await expect(page.getByRole('button',{name:'Conversa e resultados',exact:true})).toBeVisible();
+  // Ditado explícito continua usando o gravador local para preencher o rascunho;
+  // conversa e gatilho Jarvis usam o Realtime por padrão.
   await page.getByLabel('Uso do microfone').selectOption('dictation');
+  await expect(page.locator('#mic')).toHaveAttribute('aria-label','Falar agora');
   await page.locator('#mic').click();
   await expect(page.locator('#mic')).toHaveClass(/on/);
+  await expect(page.locator('#mic')).toHaveAttribute('aria-label','Parar de ouvir');
+  await expect(page.locator('#mic svg rect')).toHaveCount(1);
   await page.waitForTimeout(250); // fake browser microphone; no real ambient audio is recorded
   await page.locator('#mic').click();
+  await expect(page.locator('#mic')).toHaveAttribute('aria-label','Falar agora');
   const sent = () => page.evaluate(()=>(window as any).__jarvisTest.sent.filter((f:any)=>f.t==='voice'));
   await expect.poll(async()=>(await sent()).length).toBe(1);
   const original=(await sent())[0];expect(original.dictation).toBe(true);expect(original.audio.length).toBeGreaterThan(0);
@@ -156,4 +291,47 @@ test("legacy inboxes cannot build thousands of hidden cards or unbounded summary
   expect(await page.locator('.conversation-task p').first().textContent()).toHaveLength(1200);
   await page.getByRole('button',{name:'Próxima página',exact:true}).click();
   await expect(page.getByText('51–100 de 5000 tarefas',{exact:true})).toBeVisible();
+});
+
+test("voice status row keeps task and diagnostics actions compact", async ({ page }) => {
+  const bar = page.locator(".conversation-bar");
+  await expect(bar).toBeVisible();
+  await expect(page.getByRole("button", { name: "Conversa e resultados", exact: true })).toHaveText("Tarefas");
+  await expect(page.getByRole("button", { name: "Iniciar conversa em tempo real", exact: true })).toHaveText("");
+  await expect(page.getByRole("button", { name: "Iniciar conversa em tempo real", exact: true })).toHaveClass(/conversation-voice-button/);
+  const metrics = await bar.evaluate((element) => {
+    const buttons = [...element.querySelectorAll("button")].map((button) => button.getBoundingClientRect().width);
+    const rect = element.getBoundingClientRect();
+    return { height: rect.height, maxButtonWidth: Math.max(...buttons), width: rect.width };
+  });
+  expect(metrics.height).toBeLessThanOrEqual(48);
+  expect(metrics.maxButtonWidth).toBeLessThan(140);
+  expect(metrics.width).toBeGreaterThan(0);
+});
+
+test("sidebar keeps history primary and puts commands in a separate vertical tab", async ({ page }) => {
+  if (await page.locator("#menuBtn").isVisible()) await page.locator("#menuBtn").click();
+  await expect(page.locator("#sideTabHistory")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#listTabs")).toBeVisible();
+  await expect(page.locator("#sideHistoryPane")).toBeVisible();
+  await expect(page.locator("#sideCommandsPane")).toBeHidden();
+  await page.locator("#sideTabCommands").click();
+  await expect(page.locator("#sideTabCommands")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#sideCommandsPane")).toBeVisible();
+  await expect(page.locator("#sideHistoryPane")).toBeHidden();
+  const commandRows = await page.locator("#quickRow .link").evaluateAll((buttons) => {
+    const visible = buttons.filter((button) => getComputedStyle(button).display !== "none");
+    const rects = visible.map((button) => button.getBoundingClientRect());
+    return {
+      count: visible.length,
+      aligned: rects.length > 0 && rects.every((rect) => Math.abs(rect.x - rects[0].x) < 0.5 && Math.abs(rect.width - rects[0].width) < 0.5),
+      labels: visible.every((button) => getComputedStyle(button.querySelector(".qtx") as HTMLElement).display !== "none"),
+    };
+  });
+  expect(commandRows.count).toBeGreaterThan(0);
+  expect(commandRows.aligned).toBe(true);
+  expect(commandRows.labels).toBe(true);
+  await page.locator("#sideTabHistory").click();
+  await expect(page.locator("#sideHistoryPane")).toBeVisible();
+  await expect(page.locator("#listTabs")).toBeVisible();
 });

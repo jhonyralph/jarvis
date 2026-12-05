@@ -1,6 +1,9 @@
-# voice service (local STT/TTS)
+# voice service (local wake + GPT Realtime)
 
-Runs fully offline on the machine. No third parties.
+The wake decision stays on the machine: the listener only opens a GPT Realtime turn after it has
+heard and locally confirmed the bare Portuguese trigger **Jarvis**. The Realtime session is then
+authenticated with the OpenAI key loaded by the Hub launcher. If the cloud session is unavailable,
+the existing Hub voice delivery remains an explicit operational fallback.
 
 ## Instalação
 
@@ -73,26 +76,37 @@ PyAV — sem ffmpeg de sistema). O `whisper_stt.py` é o caminho legado de uma
 chamada por utterance, com o modelo `small` (~460 MB). Os dois rodam em CPU; só
 Windows/Linux com NVIDIA têm o caminho de GPU (ver **Hardware e arquitetura**).
 
-## Wake word — "Hey Jarvis" (working, machine-side)
+## Wake trigger + GPT Realtime (working, machine-side)
 
-`wake_listener.py` runs on the machine (native, no phone battery). It listens
-on the mic for **"Hey Jarvis"** (openWakeWord pretrained, onnx), captures the
-following utterance, transcribes it with the warm faster-whisper, and injects it
-into the Hub's dedicated `voice` session over WebSocket — exactly as a client
-`{t:"send", speak:true}`. The Hub's spoken reply is played on the machine
-speakers. Self-triggering is suppressed while speaking.
+`wake_listener.py` runs on the machine (native, no phone battery). It uses local VAD plus the Hub's
+Portuguese STT to recognize only the bare **Jarvis** trigger, captures the following utterance, and
+opens a GPT Realtime WebSocket turn. Realtime audio is PCM16 mono at 24 kHz; a `jarvis_request` tool
+call is routed back through the Hub, so tasks, history and approvals keep the existing behavior. The
+returned PCM audio is played on the configured output device. Self-triggering is suppressed while
+speaking.
 
 ```bash
-npm run install:voice                     # openwakeword + sounddevice + websocket-client
+npm run install:voice                     # local VAD/STT + sounddevice + Hub/Realtime WebSockets
 python wake_listener.py                   # Hub must be running (ws://127.0.0.1:4577)
 ```
 
-Then just say **"Hey Jarvis, ..."**. Toggle it from the web UI (Configurações →
-Wake word) — the switch arms/disarms the listener live over the Hub.
+Say **"Jarvis"** (without “Hey”) followed by the request. The trigger is intentionally not editable:
+`José`, `Maria`, `Leo`, `Hey Jarvis`, and arbitrary custom phrases are rejected. Portuguese STT
+variants that commonly represent the same pronunciation — `Javis`, `Jervis`, `Djarvis`, `Charvis`
+and `Jarves` — are accepted only as recognition variants of Jarvis. The chat microphone is a separate
+foreground action: clicking it starts/stops the same GPT Realtime session in the browser or APK.
 
-Env: `JARVIS_HUB_WS`, `JARVIS_WAKE_SESSION` (=voice), `JARVIS_WAKE_MODEL`
-(=hey_jarvis), `JARVIS_WAKE_MODEL_FILE` (custom .onnx for bare "Jarvis"),
-`JARVIS_WAKE_THRESHOLD` (=0.5), `JARVIS_WAKE_LANG` (=pt).
+The listener launcher reads `~/.jarvis/hub.env`, so configure `OPENAI_API_KEY` there and restart the
+Hub/listener. The main settings expose the actual Realtime status and the native Android wake modes;
+the desktop listener reports the selected microphone/output and any Realtime fallback in its status.
+
+Relevant environment: `JARVIS_HUB_WS`, `JARVIS_WAKE_SESSION` (=voice), `OPENAI_API_KEY` or
+`JARVIS_OPENAI_API_KEY`, `JARVIS_REALTIME` (=1), `JARVIS_REALTIME_MODEL` (=gpt-realtime-2.1),
+`JARVIS_REALTIME_VOICE` (=marin), `JARVIS_REALTIME_TIMEOUT` (=75),
+`JARVIS_REALTIME_TOOL_TIMEOUT` (=90), `JARVIS_WAKE_CUSTOM_VERIFY_TIMEOUT` (=4),
+`JARVIS_WAKE_CUSTOM_END_SILENCE` (=0.65), `JARVIS_WAKE_VAD` (=0.5), and
+`JARVIS_WAKE_LANG` (=pt). Legacy wake-model/phrase settings are migrated to Jarvis and are not
+selectable.
 
 **Microphone.** By default it opens the Windows default input. `JARVIS_WAKE_DEVICE` (part of the
 device name, e.g. `webcam`, or its index) pins one — set it in `~/.jarvis/hub.env`, which the launcher
@@ -103,8 +117,9 @@ loopback/"stereo mix" input. Opening the mic has a `JARVIS_WAKE_OPEN_TIMEOUT` (=
 the app may use the microphone (Kaspersky does this — tick *remember my choice* and allow) or a hung
 audio driver blocks the open; past the deadline the listener reports it and exits so the launcher restarts it.
 
-> The pretrained phrase is "Hey Jarvis". A bare "Jarvis" needs a custom-trained
-> `.onnx` (openWakeWord's training notebook) pointed at via `JARVIS_WAKE_MODEL_FILE`.
+> Realtime still needs a valid OpenAI API key and network access after the local trigger. No audio is
+> sent to OpenAI before “Jarvis” is locally accepted; when Realtime is unavailable, the listener
+> records the fallback event and uses the existing Hub voice path.
 
 ## Voice identification — Resemblyzer (working, multi-user)
 
@@ -143,7 +158,8 @@ listener honours `JARVIS_WAKE_GATE=1` to ignore unrecognized voices.
 
 - [x] TTS (Piper)
 - [x] STT (faster-whisper)
-- [x] wake word (openWakeWord, "Hey Jarvis")
+- [x] local Portuguese wake trigger (bare "Jarvis")
+- [x] GPT Realtime audio turn + Hub tool bridge
 - [x] voice identification (Resemblyzer, multi-user, optional gate)
 - [x] serviço persistente que carrega os modelos uma vez (`whisper_service.py`,
       `piper_service.py`, `embed_service.py` — stdio JSON, não WS)

@@ -1,9 +1,9 @@
-# jarvis-wake (custom Capacitor plugin) - background wake word
+# jarvis-wake (custom Capacitor plugin) - Portuguese Jarvis trigger
 
-Always-on **"Hey Jarvis"** detection while the app is backgrounded / the screen is locked. A browser
-PWA cannot do this; this plugin falls back to a web no-op there. Android is implemented in the app
-shell with openWakeWord, ONNX Runtime, bundled wake-word assets, and a foreground microphone service;
-iOS is still pending.
+Detects the bare **"Jarvis"** trigger in Portuguese. A browser PWA cannot keep a microphone listener
+alive in the background, so its implementation is a no-op. Android uses the system
+`SpeechRecognizer` in `pt-BR`; `foreground` is owned by the open app and `background` uses a
+foreground microphone service. iOS is still pending.
 
 The Android implementation lives under `mobile/android/app/src/main/java/chat/jarvis/app/` because it
 is registered directly in the Capacitor shell.
@@ -16,23 +16,24 @@ is registered directly in the Capacitor shell.
    npm --prefix mobile run android:debug
    ```
 
-2. In the APK, enable wake word in Configuracoes -> Voz -> Wake word.
+2. In the APK, abra Configurações → Voz → Escuta do APK Android e escolha:
+   - **Desativada** — nenhum listener nativo;
+   - **App aberto** — escuta somente enquanto o app está ativo;
+   - **Segundo plano** — usa um foreground service, inclusive com o app minimizado/tela bloqueada
+     quando o Android e as políticas de bateria permitirem.
 
-`mobile/apply-android-native.mjs` downloads the three required ONNX assets into
-`mobile/android/app/src/main/assets/` when they are missing:
-
-- `melspectrogram.onnx`
-- `embedding_model.onnx`
-- `hey_jarvis.onnx`
-
-No Picovoice key or paid wake-word provider is required. The packaged phrase is "Hey Jarvis" with a
-threshold of `0.45`.
+The native engine asks the Android speech service for `pt-BR` recognition and accepts only a first
+token equivalent to `Jarvis` (`Jarvis`, `Javis`, `Jervis`, etc.). “Hey Jarvis” is intentionally not
+the configured phrase. No paid wake-word provider or ONNX asset is required.
 
 ## Native implementation spec
 
 **Android:** implemented with a foreground service (`FOREGROUND_SERVICE` +
 `FOREGROUND_SERVICE_MICROPHONE`) and `RECORD_AUDIO`. On detection the service brings `MainActivity`
-forward and emits the retained `wake` event to the JS bridge.
+forward and emits the retained `wake` event to the JS bridge. The web client then opens the same
+Realtime/WebRTC conversation used in the browser. Android may stop or throttle background speech
+services unless the user allows microphone and battery access; the notification is intentionally
+permanent while the background mode is selected.
 
 **iOS:**
 - Background audio is heavily restricted. Use the **Audio** background mode (`UIBackgroundModes`) with
@@ -41,9 +42,10 @@ forward and emits the retained `wake` event to the JS bridge.
 - `NSMicrophoneUsageDescription` in Info.plist.
 
 **Bridge to the voice pipeline:** on detection the plugin only fires the `wake` JS event. The existing
-Jarvis client then runs its normal capture -> STT -> turn flow (Hub `wake_event` + `stage_*`). No new
-server protocol is needed; the on-device wake simply replaces the Python `wake_listener` as the trigger
-on mobile.
+Jarvis client starts the Realtime/WebRTC session and routes `jarvis_request` tool calls through the
+Hub, preserving tasks, history and approvals. If the WebView cannot open WebRTC, the explicit local
+recording fallback remains available from the microphone button.
 
-**Test on device:** lock the screen -> say "Hey Jarvis" -> confirm the `wake` event fires and a turn
-starts; verify battery drain and that the foreground-service notification behaves.
+**Test on device:** verify each mode separately; in background mode, lock the screen, say “Jarvis”,
+unlock if the Android version requires it, and confirm the Realtime session starts. Also verify the
+foreground-service notification, battery policy, and the Android speech recognizer language.

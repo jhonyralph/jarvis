@@ -1,4 +1,6 @@
-# Local voice service — everything runs offline on this machine.
+# Local voice service — wake detection remains local; GPT Realtime is a cloud turn opened only after
+# the local "Jarvis" trigger. The Hub launcher provides the OpenAI key to the listener; if Realtime
+# is unavailable, the listener can use the existing local Hub voice path as an operational fallback.
 #
 # NÚCLEO (TTS + STT + wake word). Identificação de voz e memória semântica moram em
 # requirements-voiceid.txt porque dependem de torch, que tem teto por arquitetura (ver lá).
@@ -20,9 +22,9 @@
 # resolve, mas trava o onnxruntime na 1.19.2 (verificado com --platform macosx_12_0_x86_64).
 piper-tts>=1.4.0        # TTS (working)
 faster-whisper>=1.2.0   # STT (working; bundles PyAV, no system ffmpeg needed; runs on CPU)
-openwakeword>=0.6.0     # wake word "Hey Jarvis" (wake_listener.py; pretrained onnx)
+openwakeword>=0.6.0     # local Silero VAD used to delimit the Portuguese "Jarvis" trigger
 sounddevice>=0.4.6      # machine mic + speaker for the wake listener
-websocket-client>=1.7.0 # wake listener's WS client to the Hub
+websocket-client>=1.7.0 # wake listener's WS clients (Hub + GPT Realtime)
 setuptools<81           # mantido por precaução, não por causa do webrtcvad (que saiu daqui para
                         # o requirements-voiceid.txt). Não foi feita varredura de pkg_resources na
                         # árvore transitiva do núcleo, então o pin fica até alguém provar que sai.

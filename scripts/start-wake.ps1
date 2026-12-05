@@ -1,7 +1,7 @@
 # Jarvis Wake launcher — tarefa agendada "JarvisWake".
 #
-# Mantém o listener local de "Hey Jarvis" de pé. O wake_listener.py usa o microfone
-# desta máquina, transcreve localmente e injeta a fala no Hub via WebSocket.
+# Mantém o listener local de "Jarvis" de pé. O wake_listener.py usa o microfone
+# desta máquina, valida o gatilho em português localmente e abre a conversa Realtime após o wake.
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 $voice = Join-Path $root 'services\voice'

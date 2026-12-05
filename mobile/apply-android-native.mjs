@@ -9,20 +9,10 @@ const main = join(app, "src", "main");
 const assetsDir = join(main, "assets");
 const javaDir = join(main, "java", "chat", "jarvis", "app");
 
-const wakeAssets = [
-  {
-    name: "melspectrogram.onnx",
-    url: "https://huggingface.co/Soulcreek2/speechkit-wakeword-models/resolve/main/melspectrogram.onnx",
-  },
-  {
-    name: "embedding_model.onnx",
-    url: "https://huggingface.co/Soulcreek2/speechkit-wakeword-models/resolve/main/embedding_model.onnx",
-  },
-  {
-    name: "hey_jarvis.onnx",
-    url: "https://huggingface.co/Soulcreek2/speechkit-wakeword-models/resolve/main/hey_jarvis.onnx",
-  },
-];
+// The Android trigger is deliberately not backed by the old `hey_jarvis.onnx` asset. The native
+// service uses Android's Portuguese SpeechRecognizer and accepts only the bare word Jarvis, so a
+// stale Hey Jarvis model cannot silently remain active in a newly generated APK.
+const wakeAssets = [];
 
 function write(path, text) {
   mkdirSync(dirname(path), { recursive: true });
@@ -96,6 +86,7 @@ final class JarvisWakeEvents {
     static final String EXTRA_AT = "at";
     static final String EXTRA_RUNNING = "running";
     static final String EXTRA_ERROR = "error";
+    static final String EXTRA_MODE = "mode";
 
     private JarvisWakeEvents() {}
 }
@@ -112,33 +103,35 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import androidx.core.app.NotificationCompat
-import com.rementia.openwakeword.lib.WakeWordEngine
-import com.rementia.openwakeword.lib.model.DetectionMode
-import com.rementia.openwakeword.lib.model.WakeWordModel
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
+import java.text.Normalizer
+import java.util.Locale
 
 class JarvisWakeService : Service() {
     companion object {
         const val ACTION_START = "chat.jarvis.app.JARVIS_WAKE_START"
         const val EXTRA_KEYWORD = "keyword"
+        const val EXTRA_MODE = "mode"
 
         private const val NOTIFICATION_ID = 4217
         private const val CHANNEL_ID = "jarvis_wake"
-        private const val DEFAULT_MODEL = "hey_jarvis.onnx"
-        private const val DEFAULT_KEYWORD = "Hey Jarvis"
-        private const val DEFAULT_THRESHOLD = 0.45f
+        private const val DEFAULT_KEYWORD = "Jarvis"
+        private const val DEFAULT_MODE = "foreground"
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var wakeWordEngine: WakeWordEngine? = null
-    private var detectionJob: Job? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var recognizer: SpeechRecognizer? = null
+    private var restart: Runnable? = null
+    private var running = false
+    private var mode = DEFAULT_MODE
+    private var triggered = false
     private var lastError = ""
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -149,7 +142,8 @@ class JarvisWakeService : Service() {
             return START_NOT_STICKY
         }
 
-        startForeground(NOTIFICATION_ID, notification("Escutando Hey Jarvis"))
+        mode = normalizeMode(intent?.getStringExtra(EXTRA_MODE))
+        startForeground(NOTIFICATION_ID, notification("Escutando Jarvis · $mode"))
         return try {
             startWake(intent)
             START_STICKY
@@ -166,36 +160,100 @@ class JarvisWakeService : Service() {
 
     override fun onDestroy() {
         stopWake(lastError)
-        scope.cancel()
         super.onDestroy()
     }
 
     private fun startWake(intent: Intent?) {
-        if (wakeWordEngine != null) {
+        if (recognizer != null) {
             broadcastStatus(true, "")
             return
         }
 
         val requestedKeyword = intent?.getStringExtra(EXTRA_KEYWORD)?.trim().orEmpty()
-        val keyword = if (requestedKeyword.equals("jarvis", ignoreCase = true)) DEFAULT_KEYWORD else DEFAULT_KEYWORD
-        val model = WakeWordModel(keyword, DEFAULT_MODEL, DEFAULT_THRESHOLD)
-        val engine = WakeWordEngine(
-            context = applicationContext,
-            models = listOf(model),
-            detectionMode = DetectionMode.SINGLE_BEST,
-            detectionCooldownMs = 2000L,
-            scope = scope
-        )
+        if (requestedKeyword.isNotEmpty() && !requestedKeyword.equals("jarvis", ignoreCase = true) && !requestedKeyword.equals("hey_jarvis", ignoreCase = true)) {
+            throw IllegalArgumentException("O único gatilho do APK é Jarvis")
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(applicationContext)) {
+            throw IllegalStateException("O Android não disponibilizou reconhecimento de fala em português neste aparelho")
+        }
+        recognizer = SpeechRecognizer.createSpeechRecognizer(applicationContext)
+        recognizer?.setRecognitionListener(listener)
+        running = true
+        lastError = ""
+        startListening()
+        broadcastStatus(true, "")
+    }
 
-        detectionJob = scope.launch {
-            engine.detections.collect {
+    private val listener = object : RecognitionListener {
+        override fun onReadyForSpeech(params: Bundle?) {}
+        override fun onBeginningOfSpeech() {}
+        override fun onRmsChanged(rmsdB: Float) {}
+        override fun onBufferReceived(buffer: ByteArray?) {}
+        override fun onEndOfSpeech() { scheduleRestart(220L) }
+        override fun onError(error: Int) { scheduleRestart(650L) }
+        override fun onEvent(eventType: Int, params: Bundle?) {}
+
+        override fun onPartialResults(results: Bundle?) {
+            val heard = recognitionText(results)
+            if (!triggered && isJarvis(heard)) {
+                triggered = true
+                recognizer?.cancel()
                 onWakeDetected()
+                scheduleRestart(1_200L)
             }
         }
-        wakeWordEngine = engine
-        engine.start()
-        lastError = ""
-        broadcastStatus(true, "")
+
+        override fun onResults(results: Bundle?) {
+            val heard = recognitionText(results)
+            if (!triggered && isJarvis(heard)) {
+                triggered = true
+                onWakeDetected()
+            }
+            scheduleRestart(if (triggered) 1_200L else 220L)
+        }
+    }
+
+    private fun startListening() {
+        if (!running) return
+        triggered = false
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pt-BR")
+            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 250L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 650L)
+        }
+        try {
+            recognizer?.startListening(intent)
+        } catch (ex: Exception) {
+            lastError = ex.message ?: ex.toString()
+            broadcastStatus(false, lastError)
+            scheduleRestart(1_500L)
+        }
+    }
+
+    private fun scheduleRestart(delayMs: Long) {
+        restart?.let { handler.removeCallbacks(it) }
+        val next = Runnable { startListening() }
+        restart = next
+        handler.postDelayed(next, delayMs)
+    }
+
+    private fun recognitionText(results: Bundle?): String {
+        val values = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: return ""
+        return values.joinToString(" ")
+    }
+
+    private fun isJarvis(value: String): Boolean {
+        val normalized = Normalizer.normalize(value, Normalizer.Form.NFD)
+            .replace("\\\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
+            .lowercase(Locale.ROOT)
+        val first = normalized.trim().split(Regex("[^a-z0-9]+"))
+            .firstOrNull { it.isNotBlank() } ?: return false
+        return first in setOf("jarvis", "javis", "jervis", "djarvis", "charvis", "jarves")
     }
 
     private fun onWakeDetected() {
@@ -214,10 +272,13 @@ class JarvisWakeService : Service() {
     }
 
     private fun stopWake(error: String) {
-        detectionJob?.cancel()
-        detectionJob = null
-        wakeWordEngine?.release()
-        wakeWordEngine = null
+        running = false
+        restart?.let { handler.removeCallbacks(it) }
+        restart = null
+        recognizer?.cancel()
+        recognizer?.destroy()
+        recognizer = null
+        triggered = false
         broadcastStatus(false, error)
     }
 
@@ -225,7 +286,16 @@ class JarvisWakeService : Service() {
         val status = Intent(JarvisWakeEvents.ACTION_STATUS).setPackage(packageName)
         status.putExtra(JarvisWakeEvents.EXTRA_RUNNING, running)
         status.putExtra(JarvisWakeEvents.EXTRA_ERROR, error ?: "")
+        status.putExtra(JarvisWakeEvents.EXTRA_MODE, mode)
         sendBroadcast(status)
+    }
+
+    private fun normalizeMode(value: String?): String {
+        return when (value?.lowercase(Locale.ROOT)) {
+            "background" -> "background"
+            "disabled" -> "disabled"
+            else -> DEFAULT_MODE
+        }
     }
 
     private fun notification(text: String): Notification {
@@ -286,6 +356,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.speech.SpeechRecognizer;
 import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSObject;
@@ -307,6 +378,7 @@ public class JarvisWakePlugin extends Plugin {
     private BroadcastReceiver receiver;
     private boolean running = false;
     private String lastError = "";
+    private String mode = "foreground";
 
     @Override
     public void load() {
@@ -324,6 +396,10 @@ public class JarvisWakePlugin extends Plugin {
                     lastError = intent.getStringExtra(JarvisWakeEvents.EXTRA_ERROR);
                     if (lastError == null) {
                         lastError = "";
+                    }
+                    String nextMode = intent.getStringExtra(JarvisWakeEvents.EXTRA_MODE);
+                    if (nextMode != null && !nextMode.isEmpty()) {
+                        mode = nextMode;
                     }
                 }
             }
@@ -388,9 +464,26 @@ public class JarvisWakePlugin extends Plugin {
     }
 
     private void startService(PluginCall call) {
+        String keyword = call.getString("keyword", "jarvis");
+        if (keyword != null && !keyword.trim().isEmpty()
+                && !"jarvis".equalsIgnoreCase(keyword.trim())
+                && !"hey_jarvis".equalsIgnoreCase(keyword.trim())) {
+            call.reject("O único gatilho do APK é Jarvis.");
+            return;
+        }
+        String requestedMode = call.getString("mode", "foreground");
+        if (!"foreground".equals(requestedMode) && !"background".equals(requestedMode)) {
+            call.reject("Modo Android inválido. Use app aberto ou segundo plano.");
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
+            call.reject("Este aparelho não disponibilizou reconhecimento de fala em português.");
+            return;
+        }
         Intent intent = new Intent(getContext(), JarvisWakeService.class).setAction(JarvisWakeService.ACTION_START);
-        String keyword = call.getString("keyword", "hey_jarvis");
         intent.putExtra(JarvisWakeService.EXTRA_KEYWORD, keyword);
+        intent.putExtra(JarvisWakeService.EXTRA_MODE, requestedMode);
+        mode = requestedMode;
         ContextCompat.startForegroundService(getContext(), intent);
         running = true;
         lastError = "";
@@ -399,11 +492,12 @@ public class JarvisWakePlugin extends Plugin {
 
     private JSObject baseStatus() {
         JSObject result = new JSObject();
-        result.put("supported", true);
+        result.put("supported", SpeechRecognizer.isRecognitionAvailable(getContext()));
         result.put("running", running);
-        result.put("keyword", "hey_jarvis");
-        result.put("phrase", "Hey Jarvis");
-        result.put("engine", "openwakeword");
+        result.put("keyword", "jarvis");
+        result.put("phrase", "Jarvis");
+        result.put("mode", mode);
+        result.put("engine", "android-speech-recognizer-pt-BR");
         if (lastError != null && !lastError.isEmpty()) {
             result.put("error", lastError);
         }
@@ -510,7 +604,7 @@ patch(join(android, "variables.gradle"), (text) => {
   return insertAfter(
     text,
     "ext {",
-    "    kotlin_version = '1.9.23'\n    kotlinxCoroutinesVersion = '1.9.0'"
+    "    kotlin_version = '1.9.23'"
   );
 });
 
@@ -520,6 +614,8 @@ patch(join(app, "build.gradle"), (text) => {
   out = removeLineContaining(out, "JARVIS_PICOVOICE_ACCESS_KEY");
   out = removeLineContaining(out, "picovoiceAccessKey");
   out = removeLineContaining(out, "ai.picovoice:porcupine-android");
+  out = removeLineContaining(out, "xyz.rementia:openwakeword");
+  out = removeLineContaining(out, "kotlinx-coroutines-android");
   if (!out.includes("kotlinOptions")) {
     out = out.replace(
       /(\n\s*buildFeatures\s*\{[\s\S]*?\n\s*\}\n)(\s*\}\n)/,
@@ -528,13 +624,7 @@ patch(join(app, "build.gradle"), (text) => {
   } else {
     out = out.replace(/jvmTarget\s*=\s*["'][^"']+["']/, 'jvmTarget = "21"');
   }
-  if (!out.includes("xyz.rementia:openwakeword")) {
-    out = out.replace(
-      /implementation\s+"androidx\.core:core-splashscreen:\$coreSplashScreenVersion"/,
-      `$&\n    implementation "xyz.rementia:openwakeword:0.1.5"\n    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"`
-    );
-  }
   return out;
 });
 
-console.log("[android-native] applied JarvisWake Android native plugin with openWakeWord");
+console.log("[android-native] applied JarvisWake Android native plugin with Portuguese Jarvis trigger");

@@ -5,9 +5,8 @@
 // and never assumes presence, so the same apps/hub/web keeps working unchanged in a plain browser
 // and in the Capacitor shell.
 //
-// Phase 0 exposes ONLY shell identity + capability flags. The Design Mode surface
-// (window.jarvis.browser: openPreview/setGrabMode/awaitGrabSelection/captureSelectionScreenshot)
-// is added in Phase 1 — see docs/specs/DSK-01-12-desktop-design-mode.md §4.2.
+// The bridge exposes shell identity, capability flags, the audited design-mode surface, and the
+// persistent isolated Jarvis browser/file-picker helpers used by the workspace UI.
 
 const { contextBridge, ipcRenderer } = require("electron")
 
@@ -26,6 +25,7 @@ const bridge = {
     designMode: true,
     autoUpdate: true,
     hubConfig: true,
+    jarvisBrowser: true,
   },
   // Endereço do Hub editável DENTRO do app (setup.html). Sem isto, uma máquina onde ninguém rodou o
   // instalador com -HubUrl não tinha como ser corrigida pela janela — só saindo do app e indo ao
@@ -40,6 +40,7 @@ const bridge = {
   // Design Mode (Phase 1). The web UI creates the <webview> and passes its webContentsId; main does
   // the privileged work (inject picker, capturePage). See src/browser/register-browser-ipc.js.
   browser: {
+    openJarvisBrowser: (url) => ipcRenderer.invoke("jarvis:browser:openJarvisBrowser", url),
     setGrabMode: (webContentsId, on) => ipcRenderer.invoke("jarvis:browser:setGrabMode", webContentsId, on),
     awaitGrabSelection: (webContentsId) => ipcRenderer.invoke("jarvis:browser:awaitGrabSelection", webContentsId),
     captureSelectionScreenshot: (webContentsId, rect) =>
@@ -47,6 +48,9 @@ const bridge = {
     cancelGrab: (webContentsId) => ipcRenderer.invoke("jarvis:browser:cancelGrab", webContentsId),
     startCoverage: (webContentsId) => ipcRenderer.invoke("jarvis:browser:startCoverage", webContentsId),
     stopCoverage: (webContentsId) => ipcRenderer.invoke("jarvis:browser:stopCoverage", webContentsId),
+  },
+  files: {
+    chooseDirectory: () => ipcRenderer.invoke("jarvis:files:chooseDirectory"),
   },
   // Auto-update surfaced IN the web UI: check on demand, listen to progress, install when the user
   // says so. Every method resolves to {state:"unsupported"} in a dev run / plain browser, so the UI

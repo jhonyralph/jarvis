@@ -28,6 +28,8 @@ export default defineConfig({
     baseURL,
     colorScheme: "dark",
     locale: "pt-BR",
+    permissions: ["microphone"],
+    launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
     serviceWorkers: "block",
     timezoneId: "America/Sao_Paulo",
     trace: "retain-on-failure",

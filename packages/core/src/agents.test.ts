@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, appendFileSync, truncateSync } from "node:fs";
+import { mkdtempSync, writeFileSync, appendFileSync, truncateSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AgentRegistry, AiderAdapter, CodexAdapter, MockAgentAdapter, agentPermissionMode, normalizePermissionMode, effectivePermissionMode, permissionArgs, managedAdapterSecurityArgs, buildAiderInvocationArgs, codexUsage, codexTelemetryFromLines, codexPlanUsage, codexCommandActivity, codexItemToEvents, codexPatchEventsFromLines, codexConfigModel, normalizeToolName, validateModelSelection, resolveClosestModel, parseGeminiCliEvent, parseCursorCliEvent, parseClineCliEvent, parseQwenCliEvent, parseCopilotCliEvent, parseOpenCodeCliEvent, parseCopilotHelpModels, parseGenericJsonlEvent, isClaudeAsyncAgentLaunch, parseClaudeTaskNotification, finalOnlyText, safeProviderValue, withManagedHistory, createAgentEventBridge, cliLifecycleEvent, buildGeminiArgs, buildCursorArgs, buildCopilotArgs, buildOpenCodeArgs, buildClineArgs, buildQwenArgs, buildContinueArgs, buildKiroArgs, assertNativeSessionBinding, findNativeSessionCollisions, settleOnExit, codexHasPlanWindow, codexRolloutAppend, ROLLOUT_APPEND_MAX_BYTES, codexPromptTokens, managedHistoryBudgetChars, codexRolloutOversized } from "./agents.js";
+import { AgentRegistry, AiderAdapter, CodexAdapter, MockAgentAdapter, agentPermissionMode, normalizePermissionMode, effectivePermissionMode, permissionArgs, managedAdapterSecurityArgs, buildAiderInvocationArgs, codexUsage, codexTelemetryFromLines, codexPlanUsage, codexCommandActivity, codexItemToEvents, codexPatchEventsFromLines, codexConfigModel, normalizeToolName, validateModelSelection, resolveClosestModel, parseGeminiCliEvent, parseGeminiApiModels, parseGeminiProbeOutput, geminiProbeArgs, geminiConfiguredModel, geminiAuthConfigured, normalizeGeminiModel, parseCursorCliEvent, parseClineCliEvent, parseQwenCliEvent, parseCopilotCliEvent, parseOpenCodeCliEvent, parseCopilotHelpModels, parseGenericJsonlEvent, isClaudeAsyncAgentLaunch, parseClaudeTaskNotification, finalOnlyText, safeProviderValue, withManagedHistory, createAgentEventBridge, cliLifecycleEvent, buildGeminiArgs, buildCursorArgs, buildCopilotArgs, buildOpenCodeArgs, buildClineArgs, buildQwenArgs, buildContinueArgs, buildKiroArgs, assertNativeSessionBinding, findNativeSessionCollisions, settleOnExit, codexHasPlanWindow, codexRolloutAppend, ROLLOUT_APPEND_MAX_BYTES, codexPromptTokens, managedHistoryBudgetChars, codexRolloutOversized } from "./agents.js";
 import { createEventSequencer } from "./agent-contract.js";
 
 test("native continuity rejects one provider thread bound to multiple Jarvis sessions", () => {
@@ -137,7 +137,42 @@ test("model selection rejects a stale model or unsupported effort before spawn",
   assert.throws(() => validateModelSelection(caps, { model: "gone" }), /não existe/);
   assert.throws(() => validateModelSelection(caps, { model: "m1", effort: "ultra" }), /não é suportado/);
   assert.doesNotThrow(() => validateModelSelection(caps, { model: "m1", effort: "high" }));
+  assert.throws(() => validateModelSelection({ models: [{ id: "configured", efforts: [], selectable: false }] }, { model: "configured" }), /ainda não foi validado/);
   assert.doesNotThrow(() => validateModelSelection({ models: [] }, { model: "provider/configured" }));
+});
+
+test("Gemini catalog keeps only live generateContent models and normalizes API names", () => {
+  const models = parseGeminiApiModels({ models: [
+    { name: "models/gemini-2.5-flash", displayName: "Gemini 2.5 Flash", supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1_000_000 },
+    { name: "models/text-embedding-005", supportedGenerationMethods: ["embedContent"] },
+    { name: "models/gemini-2.5-flash", supportedGenerationMethods: ["generateContent"] },
+  ] });
+  assert.deepEqual(models.map((m) => m.id), ["gemini-2.5-flash"]);
+  assert.equal(models[0].selectable, true);
+  assert.equal(models[0].context, 1_000_000);
+  assert.equal(normalizeGeminiModel("models/gemini-2.5-flash"), "gemini-2.5-flash");
+  assert.equal(geminiConfiguredModel('{"model":{"name":"gemini-2.5-pro"}}', {}), "gemini-2.5-pro");
+});
+
+test("Gemini canary arguments and output parser expose a real response without secrets", () => {
+  assert.deepEqual(geminiProbeArgs("gemini-2.5-flash"), ["--output-format", "json", "--approval-mode", "plan", "--skip-trust", "--model", "gemini-2.5-flash", "--prompt", "Responda exatamente: OK."]);
+  assert.deepEqual(parseGeminiProbeOutput(JSON.stringify({ response: "OK", modelVersion: "gemini-2.5-flash" })), { text: "OK", activeModel: "gemini-2.5-flash" });
+  assert.match(parseGeminiProbeOutput(JSON.stringify({ type: "error", message: "quota" })).error || "", /quota/);
+});
+
+test("Gemini auth detection recognizes OAuth and Vertex ADC evidence without reading credentials into the result", () => {
+  const root = mkdtempSync(join(tmpdir(), "jarvis-gemini-auth-"));
+  try {
+    assert.equal(geminiAuthConfigured(root, {}), false);
+    assert.equal(geminiAuthConfigured(root, { GEMINI_API_KEY: "key" }), true);
+    const geminiDir = join(root, ".gemini"); mkdirSync(geminiDir, { recursive: true });
+    writeFileSync(join(geminiDir, "oauth_creds.json"), JSON.stringify({ refresh_token: "opaque" }));
+    assert.equal(geminiAuthConfigured(root, {}), true);
+    rmSync(join(geminiDir, "oauth_creds.json"), { force: true });
+    const appData = join(root, "AppData", "Roaming", "gcloud"); mkdirSync(appData, { recursive: true });
+    writeFileSync(join(appData, "application_default_credentials.json"), "{}");
+    assert.equal(geminiAuthConfigured(root, { APPDATA: join(root, "AppData", "Roaming"), GOOGLE_CLOUD_PROJECT: "project", GOOGLE_CLOUD_LOCATION: "global", GOOGLE_GENAI_USE_VERTEXAI: "true" }), true);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test("Gemini stream-json maps assistant, tool, terminal usage and errors", () => {

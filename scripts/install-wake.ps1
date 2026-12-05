@@ -1,4 +1,4 @@
-# Registra (ou corrige) a tarefa agendada "JarvisWake": o listener local do "Hey Jarvis".
+# Registra (ou corrige) a tarefa agendada "JarvisWake": o listener local do "Jarvis".
 #
 # Por que este script existe (analise de 2026-10-07): a tarefa era criada a mao, so com gatilho de
 # logon e `powershell -WindowStyle Hidden`. Com o Windows Terminal como terminal padrao, o console da
@@ -39,7 +39,7 @@ Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyC
   ForEach-Object { Write-Host "Encerrando listener antigo (pid $($_.ProcessId))" -ForegroundColor Yellow; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 
 Register-ScheduledTask -TaskName 'JarvisWake' `
-  -Description 'Listener local do "Hey Jarvis" (services/voice/wake_listener.py), sem janela, religado a cada 5 min se cair.' `
+  -Description 'Listener local do "Jarvis" (services/voice/wake_listener.py), sem janela, religado a cada 5 min se cair.' `
   -Action $action -Trigger @($atLogon, $every5) -Settings $settings -Principal $principal -Force | Out-Null
 Write-Host 'OK: tarefa "JarvisWake" registrada (logon + verificacao a cada 5 min, sem janela).'
 

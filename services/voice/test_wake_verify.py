@@ -1,4 +1,4 @@
-"""Camadas contra disparo falso do "Hey Jarvis" (2026-12-02): confirmacao pelo Hub e registro dos disparos.
+"""Camadas contra disparo falso do gatilho "Jarvis": confirmacao pelo Hub e registro dos disparos.
 
 Roda sem microfone e sem Hub (o socket e o microfone sao falsos):
     python -m unittest services/voice/test_wake_verify.py
@@ -60,35 +60,61 @@ class FakeStream:
 @unittest.skipIf(wl is None, "dependencias do listener ausentes")
 class HeardWakeWordTest(unittest.TestCase):
     def test_aceita_como_o_whisper_escreve_jarvis(self):
-        for text in ["Hey Jarvis", "Ei, Jarvis.", "E aí Jarvis", "Javis", "Rei Jervis", "Djarvis", "Charvis",
-                     "Oi Jarbas", "Jar vis", "JARVIS!", "Hey, Jarvis, liga a luz", "A. Jarvis.", "Jarvi", "Harvey"]:
+        for text in ["Jarvis", "Jarvis.", "Javis", "Jervis", "Djarvis", "Charvis", "Jarves", "JARVIS!"]:
             with self.subTest(text=text):
                 self.assertTrue(wl.heard_wake_word(text))
 
     def test_recusa_ruido_e_palavras_parecidas(self):
         for text in ["", "Obrigado.", "Legendas pela comunidade Amara.org", "Paris", "os garis passaram",
                      "no jardim", "Travis Scott", "Oi Gabi", "aviso importante", "hey", "música",
-                     "Javé é o nome de Deus", "Já vê, é o nome de Deus", "Hey Siri", "Alexa, apaga a luz"]:
+                     "Javé é o nome de Deus", "Já vê, é o nome de Deus", "Hey Jarvis", "Hey, Jarvis", "José",
+                     "Maria", "Leo", "Alexa, apaga a luz"]:
             with self.subTest(text=text):
                 self.assertFalse(wl.heard_wake_word(text))
+
+    def test_apenas_jarvis_e_o_gatilho_canonico(self):
+        original = (wl.WAKE_MODE, wl.WAKE_PHRASE)
+        try:
+            wl.WAKE_MODE, wl.WAKE_PHRASE = "custom_stt", "Jarvis"
+            self.assertTrue(wl.heard_wake_word("Jarvis", mode="custom_stt", phrase="Jarvis"))
+            self.assertFalse(wl.heard_wake_word("José", mode="custom_stt", phrase="José"))
+            self.assertFalse(wl.heard_wake_word("Maria, abra a agenda", mode="custom_stt", phrase="Maria"))
+            self.assertFalse(wl.heard_wake_word("Leo", mode="custom_stt", phrase="Leo"))
+        finally:
+            wl.WAKE_MODE, wl.WAKE_PHRASE = original
+
+    def test_jarvis_sem_hey_pode_ter_comando_na_mesma_fala(self):
+        self.assertTrue(wl.heard_custom_phrase("Jarvis abra meus trabalhos", "Jarvis"))
+        self.assertFalse(wl.heard_custom_phrase("Hey Jarvis abra meus trabalhos", "Jarvis"))
+        self.assertTrue(wl.custom_phrase_has_command("Jarvis, abra meus trabalhos", "Jarvis"))
+        self.assertFalse(wl.custom_phrase_has_command("Jarvis", "Jarvis"))
 
 
 @unittest.skipIf(wl is None, "dependencias do listener ausentes")
 class VerifyWakeTest(unittest.TestCase):
     def setUp(self):
-        self._orig = {k: getattr(wl, k) for k in ("VERIFY", "VERIFY_TIMEOUT")}
+        self._orig = {k: getattr(wl, k) for k in ("VERIFY", "VERIFY_TIMEOUT", "CUSTOM_VERIFY_TIMEOUT", "WAKE_MODE", "WAKE_PHRASE")}
         wl.VERIFY = "enforce"
         wl.VERIFY_TIMEOUT = 0.5
+        wl.CUSTOM_VERIFY_TIMEOUT = 0.5
         self.clip = np.zeros(wl.SR, dtype=np.int16)
 
     def tearDown(self):
         for k, v in self._orig.items():
             setattr(wl, k, v)
 
-    def test_aceita_quando_o_hub_ouve_jarvis(self):
-        sock = FakeSocket(reply=lambda m: {"text": "Ei, Jarvis", "ms": 300})
+    def test_jarvis_confirma_mesmo_com_verify_desligado(self):
+        wl.WAKE_MODE, wl.WAKE_PHRASE = "custom_stt", "Jarvis"
+        wl.VERIFY = "off"
+        sock = FakeSocket(reply=lambda m: {"text": "Jarvis"})
         verdict, text, _ = wl.verify_wake(FakeStream(), FakeHub(sock), self.clip)
-        self.assertEqual((verdict, text), ("aceito", "Ei, Jarvis"))
+        self.assertEqual((verdict, text), ("aceito", "Jarvis"))
+        self.assertEqual(sock.sent[0]["t"], "wake_verify")
+
+    def test_aceita_quando_o_hub_ouve_jarvis(self):
+        sock = FakeSocket(reply=lambda m: {"text": "Jarvis", "ms": 300})
+        verdict, text, _ = wl.verify_wake(FakeStream(), FakeHub(sock), self.clip)
+        self.assertEqual((verdict, text), ("aceito", "Jarvis"))
         sent = sock.sent[0]
         self.assertEqual(sent["t"], "wake_verify")
         self.assertTrue(sent["audio"] and sent["wakeToken"] is not None)
@@ -121,12 +147,12 @@ class VerifyWakeTest(unittest.TestCase):
         verdict, _, _ = wl.verify_wake(FakeStream(), FakeHub(None), self.clip)
         self.assertEqual(verdict, "sem_hub")
 
-    def test_desligada_nao_chama_o_hub(self):
+    def test_custom_stt_continua_validando_com_verify_desligado(self):
         wl.VERIFY = "off"
         sock = FakeSocket(reply=lambda m: {"text": "Jarvis"})
         verdict, _, _ = wl.verify_wake(FakeStream(), FakeHub(sock), self.clip)
-        self.assertEqual(verdict, "desligado")
-        self.assertEqual(sock.sent, [])
+        self.assertEqual(verdict, "aceito")
+        self.assertEqual(sock.sent[0]["t"], "wake_verify")
 
 
 @unittest.skipIf(wl is None, "dependencias do listener ausentes")

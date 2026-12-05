@@ -5,6 +5,7 @@
     const el = (tag, text, parent) => { const n = document.createElement(tag); if (text) n.textContent = text; if (parent) parent.append(n); return n; };
     const button = (text, parent, fn) => { const n = el('button', text, parent); n.type = 'button'; n.onclick = fn; return n; };
     const style = el('style'); style.textContent = '.conversation-bar[hidden]{display:none}.conversation-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0}.conversation-bar small{flex:1;min-width:120px}.conversation-dialog{color:var(--text,#eee);background:var(--bg,#161b24);border:1px solid #627086;border-radius:14px;width:min(760px,94vw);max-height:88vh;padding:20px}.conversation-dialog::backdrop{background:#0009}.conversation-dialog header,.conversation-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.conversation-dialog header strong{flex:1}.conversation-dialog textarea{width:100%;min-height:70px;box-sizing:border-box;margin:8px 0}.conversation-dialog select{max-width:100%}.conversation-log{max-height:220px;overflow:auto;white-space:pre-wrap}.conversation-log p,.conversation-task{padding:12px;background:#80808012;border-radius:8px;border:1px solid #80808044}.conversation-task p{white-space:pre-wrap;max-height:180px;overflow:auto}.conversation-task small{display:block;overflow-wrap:anywhere;margin:5px 0}.conversation-task{margin-top:10px}.conversation-task [hidden]{display:none}.conversation-dialog button,.conversation-bar button,.conversation-dialog select{min-height:36px}.conversation-dialog [role=status]{min-height:1.5em}.conversation-dialog{box-sizing:border-box;overscroll-behavior:contain}.conversation-dialog textarea{background:#ffffff08;border:1px solid #697386;border-radius:8px;color:inherit;font:inherit;padding:12px;resize:vertical}.conversation-dialog button{background:#ffffff08;border:1px solid #ffffff26;color:inherit;font-size:13px;padding:8px 12px}.conversation-dialog> .conversation-actions>button:first-child{background:#2563eb;border-color:#2563eb}.conversation-dialog summary{cursor:pointer;padding:6px 0;color:#a7bad2}.conversation-dialog details .conversation-actions{margin-top:8px}.conversation-dialog header strong{font-size:15px;min-width:170px}.conversation-dialog header label{white-space:nowrap;font-size:13px}.conversation-task[data-focus=true]{border-color:#6cb7ff}'; document.head.append(style);
+    const compactBarStyle = el('style'); compactBarStyle.textContent = '.conversation-bar{display:grid;grid-template-columns:minmax(140px,max-content) minmax(0,1fr) auto auto;gap:8px;align-items:center;min-width:0;padding:5px 0}.conversation-bar select{width:auto;min-width:0;max-width:100%;min-height:32px;padding:5px 8px;border:1px solid #29445e;border-radius:8px;color:inherit;background:#0d1926;font:inherit;font-size:11px}.conversation-bar small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut,#9aa7b8);font-size:11px;line-height:1.25}.conversation-bar button{width:auto;min-width:0;min-height:30px;padding:5px 8px;border:1px solid #29445e;border-radius:8px;color:#b9d5ee;background:#102033;font-size:10.5px;white-space:nowrap;cursor:pointer}.conversation-bar button:hover{border-color:#62c8c0;color:#e8fffc;background:#143044}.conversation-bar button:focus-visible,.conversation-bar select:focus-visible{outline:2px solid #6cb7ff;outline-offset:2px}.conversation-bar .conversation-voice-button{width:34px;min-width:34px;padding:0;display:inline-flex;align-items:center;justify-content:center}.conversation-voice-button.on{border-color:#5eead4;color:#071a1c;background:#73e0d4;box-shadow:0 0 0 3px #5eead433}.conversation-voice-button svg{width:17px;height:17px;display:block}.conversation-voice-button:focus-visible{outline:2px solid #6cb7ff;outline-offset:2px}@media(max-width:760px){.conversation-bar{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto auto!important;gap:5px!important;padding:0!important}.conversation-bar select{width:100%;min-height:34px;font-size:11px}.conversation-bar small{font-size:10.5px}.conversation-bar button{min-height:34px;padding:5px 7px;font-size:10px}.conversation-bar .conversation-voice-button{width:34px;min-width:34px;padding:0}}'; document.head.append(compactBarStyle);
     const bar = el('div'); bar.className = 'conversation-bar'; bar.hidden=true; api.host.prepend(bar);
     const mode = el('select', '', bar); mode.setAttribute('aria-label', 'Uso do microfone');
     [['session','Voz nesta sessão'],['conversation','Conversar com Jarvis'],['dictation','Ditado · preencher texto']].forEach(([v,t]) => { const o = el('option',t,mode); o.value=v; });
@@ -37,7 +38,7 @@
     button('Conversar',actions,()=>request(input.value));
     button('Criar tarefa',actions,()=>{if(input.value.trim())request('Nova tarefa: '+input.value);});
     button('Corrigir tarefa selecionada',extraActions,()=>{ if(!selected){note.textContent='Selecione uma tarefa primeiro.';return;} if(input.value.trim())request('Correção: '+input.value); });
-    button('Falar',actions,()=>{mode.value='conversation';api.record();});
+    button('Falar',actions,()=>{mode.value='conversation';if(api.realtimeToggle)void api.realtimeToggle();else api.record();});
     button('Parar áudio',actions,()=>{api.stop();request('Pare de falar');});
     button('Cancelar tarefa selecionada',extraActions,()=>{if(!selected){note.textContent='Selecione uma tarefa primeiro.';return;} request('Cancele esta tarefa');});
     button('Encerrar conversa',extraActions,()=>{api.stop();request('Encerre a conversa');});
@@ -101,10 +102,17 @@
     let historySession,historyRunner;
     button('Histórico completo da conversa',inboxHeader,()=>{if(historySession){panel.close();api.open(historySession,historyRunner);}});
     function open(){ mode.value='conversation';if(!panel.open)panel.showModal();render();requestList(true);input.focus(); }
-    button('Conversa e resultados',bar,open);button('Diagnóstico de voz',bar,()=>api.settings());
+    const conversationBarButton=button('Tarefas',bar,open); conversationBarButton.setAttribute('aria-label','Conversa e resultados'); conversationBarButton.title='Abrir conversa e resultados';
+    const voiceBarButton=button('',bar,()=>{try{if(api.realtimeToggle)void api.realtimeToggle();else api.settings();}catch(e){}}); voiceBarButton.className='conversation-voice-button'; voiceBarButton.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="currentColor" opacity=".12" stroke="none"></circle><rect x="9" y="4.5" width="6" height="10" rx="3"></rect><path d="M19 11a7 7 0 0 1-14 0"></path><path d="M12 18v3"></path><path d="M8.5 21h7"></path><path d="M5.5 5.5 7 7"></path><path d="m19 5.5-1.5 1.5"></path></svg>'; voiceBarButton.setAttribute('aria-label','Iniciar conversa em tempo real'); voiceBarButton.title='Iniciar ou parar a escuta Realtime';
+    function setRealtimeState(state){
+      const active=state==='active'||state==='listening'||state==='thinking'||state==='connecting';
+      voiceBarButton.classList.toggle('on',active); voiceBarButton.dataset.realtimeState=state||'off';
+      voiceBarButton.setAttribute('aria-label',active?'Parar conversa em tempo real':'Iniciar conversa em tempo real');
+      voiceBarButton.title=active?'Parar a escuta Realtime':'Clicar para falar com o Jarvis em tempo real';
+    }
     function poll(){if(document.hidden)return;connected=api.online();health.textContent=connected?'Conectado · '+(health.dataset.audio||'voz sob demanda'):'Hub desconectado · aguardando reconexão';if(connected){requestList();for(const m of pending.values()){if(m.runnerId===api.runner())api.tx(m);else note.textContent='Há um pedido ainda não confirmado em outra máquina. Volte à máquina de origem para reenviar.';}}}
     const timer=setInterval(poll,10000);window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
-    return { mode:()=>mode.value, open,
+    return { mode:()=>mode.value, open, setRealtimeState,
       handle(m){
         if(m.t==='authed'||m.t==='version'){pageVersion='';requestList();}
         if(m.t==='wake_state'){const s=m.listener||{};health.dataset.audio=(s.connected?'Listener conectado':'Listener desconectado')+' · mic '+(s.mic||'desconhecido')+(s.output?.error?' · saída com erro':'')+(s.delivery?.error?' · armazenamento com erro: '+s.delivery.error:'')+(s.delivery?.pending?' · '+s.delivery.pending+' envio(s) pendente(s)':'');health.textContent=health.dataset.audio;return false;}
@@ -136,26 +144,80 @@
   root.installJarvisVoiceDiagnostics = function(api){
     const panel=document.querySelector('[data-panel="voz"]');if(!panel)return;
     const el=(tag,text,parent)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(parent)parent.append(n);return n;};
-    const box=el('section');panel.prepend(box);el('h3','Teste sua voz',box);
-    el('p','1. Escolha o microfone. 2. Fale por dois segundos. 3. Teste a saída. Os seletores deste aparelho não alteram o listener do PC.',box);
-    const status=el('p','A captura só começa quando você tocar em Testar microfone.',box);status.setAttribute('role','status');
-    const inputLabel=el('label','Microfone deste aparelho',box),input=el('select','',inputLabel);input.setAttribute('aria-label','Microfone deste aparelho');
-    const outputLabel=el('label','Saída deste aparelho',box),output=el('select','',outputLabel);output.setAttribute('aria-label','Saída deste aparelho');
-    const fill=(select,devices,selected)=>{select.replaceChildren();const def=el('option','Padrão do sistema',select);def.value='';for(const d of devices){const o=el('option',d.label||d.name||'Dispositivo sem nome',select);o.value=d.deviceId||d.name;}select.value=selected||'';};
-    async function refresh(){try{const ds=await navigator.mediaDevices.enumerateDevices();fill(input,ds.filter(d=>d.kind==='audioinput'),api.cfg.inputDevice);fill(output,ds.filter(d=>d.kind==='audiooutput'),api.cfg.outputDevice);output.disabled=typeof HTMLMediaElement.prototype.setSinkId!=='function';if(output.disabled)output.title='Este navegador usa a saída escolhida nas configurações do sistema.';}catch(e){status.textContent='Não consegui listar os dispositivos: '+e.message;}}
+    const box=el('section');box.className='voice-diagnostics';panel.prepend(box);
+    el('h3','Teste sua voz',box);
+    el('p','Escolha os dispositivos deste aparelho e faça um teste rápido. O listener do PC tem uma configuração separada logo abaixo.',box);
+    const status=el('p','A captura só começa quando você tocar em Testar microfone.',box);status.className='voice-diagnostics-status';status.setAttribute('role','status');
+    const deviceGrid=el('div','',box);deviceGrid.className='voice-device-grid';
+    const inputCard=el('div','',deviceGrid);inputCard.className='voice-device-card';
+    const inputLabel=el('label','',inputCard);el('span','Microfone deste aparelho',inputLabel);const input=el('select','',inputLabel);input.setAttribute('aria-label','Microfone deste aparelho');const inputMeta=el('span','',inputCard);inputMeta.className='voice-device-meta';
+    const outputCard=el('div','',deviceGrid);outputCard.className='voice-device-card';
+    const outputLabel=el('label','',outputCard);el('span','Saída deste aparelho',outputLabel);const output=el('select','',outputLabel);output.setAttribute('aria-label','Saída deste aparelho');const outputMeta=el('span','',outputCard);outputMeta.className='voice-device-meta';
+    const normalizeLabel=(value)=>String(value||'').replace(/^\s*(?:default|padrão|padrao|communications|comunicações|comunicacoes)\s*[-:]\s*/i,'').replace(/\s+/g,' ').trim();
+    const deviceRows=(devices,kind)=>{
+      const rows=[],byKey=new Map();
+      for(const device of Array.isArray(devices)?devices:[]){
+        const raw=normalizeLabel(device.label||device.name);const value=String(device.deviceId||device.id||device.name||raw||'');const aliases=[value,device.name].filter(Boolean).map(String);
+        if(!raw&&!value)continue;
+        const label=raw||'Dispositivo de áudio';const key=`${kind}:${raw?label.toLocaleLowerCase():value}`;let row=byKey.get(key);
+        if(!row){row={label,value,ids:new Set(aliases)};byKey.set(key,row);rows.push(row);}else for(const alias of aliases)row.ids.add(alias);
+      }
+      return rows;
+    };
+    const fill=(select,devices,selected,kind,meta)=>{
+      const rows=deviceRows(devices,kind), wanted=String(selected||'');select.replaceChildren();const def=el('option','Padrão do sistema',select);def.value='';
+      for(const row of rows){const o=el('option',row.label,select);o.value=row.ids.has(wanted)?wanted:row.value;}
+      const chosen=rows.find(row=>row.ids.has(wanted));
+      if(wanted&&!chosen){const missing=el('option',wanted+' — salvo, mas indisponível',select);missing.value=wanted;missing.disabled=true;select.value=wanted;}
+      else select.value=chosen?(chosen.ids.has(wanted)?wanted:chosen.value):'';
+      if(meta)meta.textContent=rows.length?`${rows.length} ${rows.length===1?'opção':'opções'} encontrada${rows.length===1?'':'s'} · nomes repetidos agrupados`:'Nenhum dispositivo compatível encontrado';
+      return rows;
+    };
+    async function refresh(){try{const ds=await navigator.mediaDevices.enumerateDevices();fill(input,ds.filter(d=>d.kind==='audioinput'),api.cfg.inputDevice,'audioinput',inputMeta);fill(output,ds.filter(d=>d.kind==='audiooutput'),api.cfg.outputDevice,'audiooutput',outputMeta);output.disabled=typeof HTMLMediaElement.prototype.setSinkId!=='function';if(output.disabled)output.title='Este navegador usa a saída escolhida nas configurações do sistema.';}catch(e){status.textContent='Não consegui listar os dispositivos: '+e.message;}}
     input.onchange=()=>{api.cfg.inputDevice=input.value;api.save();};output.onchange=()=>{api.cfg.outputDevice=output.value;api.save();};
-    const mic=el('button','Testar microfone por 2 segundos',box);mic.type='button';
+    const testActions=el('div','',box);testActions.className='voice-test-actions';
+    const mic=el('button','Testar microfone por 2 segundos',testActions);mic.type='button';
     mic.onclick=async()=>{let stream,context,timer,paused=false;mic.disabled=true;try{paused=await api.pause();stream=await navigator.mediaDevices.getUserMedia({audio:api.cfg.inputDevice?{deviceId:{exact:api.cfg.inputDevice}}:true});context=new AudioContext();await context.resume();const source=context.createMediaStreamSource(stream),an=context.createAnalyser();source.connect(an);const values=new Uint8Array(an.fftSize);let peak=0;status.textContent='Fale agora…';timer=setInterval(()=>{an.getByteTimeDomainData(values);for(const v of values)peak=Math.max(peak,Math.abs(v-128));status.textContent='Entrada recebida: '+Math.round(peak/128*100)+'% de pico';},100);await new Promise(r=>setTimeout(r,2000));status.textContent=peak>2?'Microfone recebeu sinal. Agora teste se a resposta sai pelo dispositivo certo.':'Microfone abriu, mas não recebi sinal. Verifique mudo, volume e permissão.';await refresh();}catch(e){status.textContent='Microfone indisponível: '+e.message;}finally{clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());await context?.close();api.resume(paused);mic.disabled=false;}};
-    const play=el('button','Testar saída',box);play.type='button';play.onclick=()=>{api.preview();status.textContent='Teste solicitado ao Hub. Confirme se ouviu; se não ouviu, confira conexão, volume e dispositivo de saída.';};
-    const advanced=el('details','',panel);el('summary','Avançado · modelos, fim de fala e armazenamento',advanced);
+    const play=el('button','Testar saída',testActions);play.type='button';play.onclick=()=>{api.preview();status.textContent='Teste solicitado ao Hub. Confirme se ouviu; se não ouviu, confira conexão, volume e dispositivo de saída.';};
+    const advanced=el('details','',box);advanced.className='voice-advanced';el('summary','Avançado · modelos, fim de fala e armazenamento',advanced);
     const ids=['setVoiceAgent','setVoiceModel','setVoiceEffort','setVoiceFastMode','setVoiceEscalate','setVoiceGateLevel','setContinueSec','setSilenceSec','setSmartEnd','setAudioDays','setAudioHubMb','setAudioDeviceMb'];
     for(const id of ids){const node=document.getElementById(id)?.closest('label');if(node)advanced.append(node);}
-    const catalog=document.getElementById('voiceCatalog');if(catalog){const detail=el('details');el('summary','Escolher timbre da voz',detail);catalog.before(detail);detail.append(catalog);}
-    const listener=el('details','',box);el('summary','Dispositivos do Hey Jarvis no PC',listener);const nativeIn=el('select','',listener),nativeOut=el('select','',listener);nativeIn.setAttribute('aria-label','Microfone do listener');nativeOut.setAttribute('aria-label','Saída do listener');
-    const save=el('button','Aplicar no listener',listener);save.type='button';save.onclick=()=>{api.tx({t:'set_wake_devices',input:nativeIn.value,output:nativeOut.value});};
-    const retry=el('button','Reenviar falas que falharam neste listener',listener);retry.type='button';retry.hidden=true;retry.onclick=()=>{api.tx({t:'wake_retry_delivery'});status.textContent='Nova tentativa solicitada para as falas preservadas no listener.';};
-    let chosen={};
+    const catalog=document.getElementById('voiceCatalog');if(catalog){const detail=el('details');detail.className='voice-advanced';el('summary','Escolher timbre da voz',detail);catalog.before(detail);detail.append(catalog);}
+    const listener=el('details','',box);listener.className='voice-listener';el('summary','Dispositivos da escuta no PC',listener);
+    const listenerNote=el('p','O listener precisa estar conectado para liberar a escolha.',listener);listenerNote.className='voice-device-meta';listenerNote.setAttribute('role','status');
+    const listenerGrid=el('div','',listener);listenerGrid.className='voice-device-grid';
+    const nativeInCard=el('div','',listenerGrid);nativeInCard.className='voice-device-card';
+    const nativeInLabel=el('label','',nativeInCard);el('span','Microfone do listener (entrada)',nativeInLabel);const nativeIn=el('select','',nativeInLabel);nativeIn.setAttribute('aria-label','Microfone do listener');
+    const nativeOutCard=el('div','',listenerGrid);nativeOutCard.className='voice-device-card';
+    const nativeOutLabel=el('label','',nativeOutCard);el('span','Fone / saída do listener',nativeOutLabel);const nativeOut=el('select','',nativeOutLabel);nativeOut.setAttribute('aria-label','Saída do listener');
+    const listenerActions=el('div','',listener);listenerActions.className='voice-test-actions';
+    const save=el('button','Aplicar seleção',listenerActions);save.type='button';
+    const fallbackMic=el('button','Usar microfone padrão / reserva',listenerActions);fallbackMic.type='button';fallbackMic.className='ghost';
+    const retry=el('button','Reenviar falas que falharam neste listener',listenerActions);retry.type='button';retry.hidden=true;retry.onclick=()=>{api.tx({t:'wake_retry_delivery'});status.textContent='Nova tentativa solicitada para as falas preservadas no listener.';};
+    let chosen={},confirmed={},draftDevices=null,pendingDevices=null,pendingRequestId='',localChoice=false,lastListenerState=null;
+    const normalizeDevices=(value)=>({input:String(value?.input||''),output:String(value?.output||'')});
+    const sameDevices=(a,b)=>!!a&&!!b&&String(a.input||'')===String(b.input||'')&&String(a.output||'')===String(b.output||'');
+    const visibleDevices=()=>pendingDevices||draftDevices||chosen;
+    const renderListener=(state)=>{const current=state||{},ds=Array.isArray(current.devices)?current.devices:[],visible=visibleDevices(),inputRows=fill(nativeIn,ds.filter(d=>d.input),visible.input,'native-input'),outputRows=fill(nativeOut,ds.filter(d=>d.output),visible.output,'native-output'),connected=Number(current.connected)>0,micState=String(current.mic||'unknown');nativeIn.disabled=!connected;nativeOut.disabled=!connected;save.disabled=!connected;fallbackMic.disabled=!connected;retry.hidden=!current.delivery?.failed;retry.disabled=!connected;if(!connected)listenerNote.textContent='Listener do PC desconectado. Inicie-o para escolher microfone e fone.';else if(pendingDevices)listenerNote.textContent='Salvando seleção…';else if(draftDevices&&!sameDevices(draftDevices,confirmed))listenerNote.textContent='Seleção alterada. Clique em Aplicar seleção.';else if(micState==='error')listenerNote.textContent=`Listener conectado, mas o microfone escolhido falhou${current.micError?`: ${current.micError}`:''}. Escolha outro microfone.`;else if(micState==='silent')listenerNote.textContent=`Listener conectado, mas ${current.device||'o microfone escolhido'} está sem sinal. Verifique mute/haste ou use “Usar microfone padrão / reserva”.`;else if(!ds.length)listenerNote.textContent='Listener conectado, mas ainda não publicou dispositivos.';else listenerNote.textContent=`${inputRows.length} microfone(s) · ${outputRows.length} saída(s) compatível(is).`;};
+    const rememberDraft=()=>{if(!lastListenerState||Number(lastListenerState.connected)<=0)return;draftDevices=normalizeDevices({input:nativeIn.value,output:nativeOut.value});};
+    nativeIn.onchange=rememberDraft;nativeOut.onchange=rememberDraft;
+    fallbackMic.onclick=()=>{if(!lastListenerState||Number(lastListenerState.connected)<=0)return;nativeIn.value='';rememberDraft();save.click();};
+    save.onclick=()=>{if(!lastListenerState||Number(lastListenerState.connected)<=0)return;const next=normalizeDevices({input:nativeIn.value,output:nativeOut.value}),requestId=`wake-device-${Date.now()}-${Math.random().toString(36).slice(2)}`;pendingDevices=next;pendingRequestId=requestId;draftDevices=null;chosen=next;renderListener(lastListenerState);const sent=api.tx({t:'set_wake_devices',...next,requestId});if(!sent){pendingDevices=null;pendingRequestId='';chosen=confirmed;renderListener(lastListenerState);listenerNote.textContent='Não consegui enviar a seleção ao Hub.';}else listenerNote.textContent='Salvando seleção…';};
     navigator.mediaDevices?.addEventListener?.('devicechange',refresh);void refresh();
-    return {handle(m){if(m.t==='voice_cfg'){chosen=m.cfg?.devices||{};}if(m.t==='wake_state'){const ds=m.listener?.devices||[];fill(nativeIn,ds.filter(d=>d.input),chosen.input);fill(nativeOut,ds.filter(d=>d.output),chosen.output);save.disabled=!m.listener?.connected;retry.hidden=!m.listener?.delivery?.failed;retry.disabled=!m.listener?.connected;}}};
+    return {handle(m){
+      if(m.t==='wake_devices_result'){
+        if(!pendingRequestId||m.requestId!==pendingRequestId)return;
+        const requested=pendingDevices;pendingDevices=null;pendingRequestId='';draftDevices=null;
+        if(m.ok){confirmed=normalizeDevices(m.devices||requested);chosen=confirmed;localChoice=true;if(lastListenerState)renderListener(lastListenerState);listenerNote.textContent='Seleção salva no listener.';}
+        else{chosen=confirmed;if(lastListenerState)renderListener(lastListenerState);listenerNote.textContent='Não consegui salvar a seleção: '+String(m.error||'dispositivo indisponível');}
+        return;
+      }
+      if(m.t==='voice_cfg'){
+        const next=normalizeDevices(m.cfg?.devices);
+        if((pendingDevices&&!sameDevices(next,pendingDevices))||(draftDevices&&!sameDevices(next,draftDevices))||(localChoice&&!sameDevices(next,confirmed)))return;
+        const wasPending=!!pendingDevices;pendingDevices=null;pendingRequestId='';draftDevices=null;confirmed=next;chosen=next;if(wasPending)localChoice=true;if(lastListenerState)renderListener(lastListenerState);
+      }
+      if(m.t==='wake_state'){lastListenerState=m.listener||{};renderListener(lastListenerState);}
+    }};
   };
 })(globalThis);

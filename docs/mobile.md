@@ -126,17 +126,19 @@ paths. Order below is by value/risk.
   time (the ecosystem churns; don't trust a pinned name).
 - Device test: share a file in → lands as an attachment; lock/reopen → biometric prompt unlocks.
 
-### 3. Background wake-word ("Jey Jarvis" always-on) — highest risk
-- **No reliable off-the-shelf plugin.** iOS restricts background audio hard; Android needs a
-  foreground service.
-- **Scaffolded:** the plugin CONTRACT (TS definitions + web no-op stub) and the client wiring already
-  exist — see `mobile/plugins/jarvis-wake/` (its README is the native implementation spec: engine
-  choice Porcupine vs TFLite, foreground service / background-audio, entitlements). The client bridge
-  starts it on the wake toggle and, on the `wake` event, runs the same auto voice capture the Python
-  listener triggers. The NATIVE detector itself is intentionally NOT written (blind-writing it would
-  be dishonest) — that's the remaining device work.
-- A mini-project of its own; treat it as a separate milestone after 1 & 2 prove the shell.
-- Device test: screen locked, say the wake word, confirm capture + a turn starts.
+### 3. Realtime voice + native wake trigger — highest risk
+- The web client uses WebRTC with an ephemeral Realtime client secret minted by the Hub; the long-lived
+  OpenAI key never reaches the browser or APK. Tool calls return to the Hub so history, tasks and
+  approvals continue using the existing coordinator.
+- Android detects the bare **Jarvis** trigger with the system `SpeechRecognizer` in `pt-BR`. The APK
+  exposes three modes: disabled, app open, and background/screen locked. The last mode uses an Android
+  microphone foreground service and remains subject to OS permission, notification and battery policy.
+- The desktop listener keeps the first-stage trigger local, then uses the same GPT Realtime contract
+  over an authenticated WebSocket and plays the returned PCM audio on the selected output device.
+  Local Hub voice delivery remains an outage fallback when Realtime is unavailable.
+- Device test: test the microphone button, then each Android mode separately; in background mode lock
+  the screen, say “Jarvis”, and verify that the app resumes and starts a Realtime turn. Also verify the
+  foreground-service notification, battery policy and Portuguese recognition.
 
 ## Staged plan
 
@@ -144,7 +146,7 @@ paths. Order below is by value/risk.
    (Foundation committed; build on your machine.)
 2. **Push** wired end-to-end (client bridge + Hub `mobile_push_register` + APNs/FCM send).
 3. **Share + biometric unlock.**
-4. **Background wake-word** custom plugin.
+4. **Realtime + native wake** device validation for Android and desktop.
 
 Each step keeps the PWA path working (feature-detected bridge) and is validated on a real device — none
 of it is verifiable in the Hub's headless environment, so device testing by the user gates each stage.

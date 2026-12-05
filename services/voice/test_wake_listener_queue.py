@@ -160,7 +160,9 @@ class ListenerQueueTest(unittest.TestCase):
             path = os.path.join(directory, "capture.wav")
             with open(path, "wb") as f:
                 f.write(b"test")
-            with patch.object(wl, "_delivery", journal), patch.object(wl, "GATE", False), patch.object(wl, "pcm_to_wav", return_value=path), patch.object(wl, "flac_b64", return_value="YWJj"), patch.object(wl, "_hub_send", return_value=False):
+            # Este caso valida deliberadamente o journal legado quando o Realtime está desligado
+            # ou indisponível; não deve depender de uma chave OPENAI_API_KEY herdada do ambiente.
+            with patch.dict(os.environ, {"JARVIS_REALTIME": "0"}), patch.object(wl, "_delivery", journal), patch.object(wl, "GATE", False), patch.object(wl, "pcm_to_wav", return_value=path), patch.object(wl, "flac_b64", return_value="YWJj"), patch.object(wl, "_hub_send", return_value=False):
                 self.assertTrue(self._orig["send_utterance"](FakeHub(), np.ones(wl.SR, dtype=np.int16), False))
             self.assertFalse(os.path.exists(path))
             self.assertEqual(journal.status()["pending"], 1)

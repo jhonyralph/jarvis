@@ -21,7 +21,8 @@ documentação continua `unverified` até um probe autenticado daquela versão.
 | fallback gerenciado | implementado, fail-closed | DAG e máquina fixa; Claude RO/writer, Codex RO e Aider writer possuem políticas conectadas; demais aguardam sandbox real certificado |
 | Claude Code | referência `complete` | esforços são CLI-wide e marcados não verificados por modelo |
 | Codex | `limited` | stream/native/resume/files/diff/modelos, janela efetiva e limite de conta implementados; comandos observados são classificados como Read/Grep/Glob/Bash e `patch_apply_end` é acompanhado durante o turno; ainda falta certificar todos os event types por versão |
-| Gemini/Cursor/Copilot/OpenCode/Cline/Qwen | `unverified` ou `not_installed` | adapters, perfis e mappers com casos sintéticos representativos; faltam corpus versionado completo, binário+auth e probes reais nesta máquina |
+| Gemini | `unverified`, `limited` ou `not_installed` | CLI, catálogo dinâmico de modelos `generateContent` quando há chave Google, Vertex/ADC ou modelo configurado, e canary explícito no CLI; paridade completa ainda não certificada e esta máquina só é considerada ativa após binário + credencial + resposta real |
+| Cursor/Copilot/OpenCode/Cline/Qwen | `unverified` ou `not_installed` | adapters, perfis e mappers com casos sintéticos representativos; faltam corpus versionado completo, binário+auth e probes reais nesta máquina |
 | Continue/Kiro/Antigravity/Aider | `limited` ou `not_installed` | saída final apenas ou sessão/usage sem prova suficiente |
 | modelos | implementado sem invenção silenciosa | catálogo e controle são separados: `runtime`, `configured`, `provider_dynamic`, `none` × `per_turn`, `configuration_only`, `provider_default`, `none` |
 | usage/custo | implementado | ledger separa billed/estimado/assinatura/tokens/indisponível e particiona IDs iguais por máquina |
@@ -568,10 +569,25 @@ certificado precisa:
 ### 11.4 Gemini CLI
 
 O formato `stream-json` documenta init, mensagens, tool use/result, erros e
-resultado com usage. O adapter deve usar esse formato, importar sessões e mapear
-commands/skills/MCP/GEMINI.md. Como contas individuais migraram para
-Antigravity em 2026-06-18, a disponibilidade precisa explicar se o usuário está
-em licença enterprise/API compatível ou deve usar Antigravity.
+resultado com usage. O adapter usa esse formato, importa sessões e mapeia
+commands/skills/MCP/GEMINI.md. O catálogo de modelos do Jarvis não inventa IDs:
+quando há `GEMINI_API_KEY` ou `GOOGLE_API_KEY`, consulta `models.list` e conserva
+somente entradas que anunciam `generateContent`; `GEMINI_MODEL` ou o modelo do
+`~/.gemini/settings.json` aparece como configurado, mas nenhum modelo concreto
+fica selecionável sem uma prova explícita.
+
+A tela de configurações oferece **Validar modelo**. A chamada é roteada para a
+máquina atualmente escolhida (Hub local ou Runner remoto), executa um canary
+headless curto do `gemini` nessa máquina e só então promove o ID para o seletor.
+O resultado inclui a origem da evidência, o modelo ativo quando o CLI informa e
+o catálogo atualizado. Sem CLI, credencial ou resposta real, Gemini permanece
+`not_installed`, `unauthenticated` ou `unverified`; a existência de um nome no
+campo de configuração nunca é tratada como disponibilidade.
+
+Isso certifica o caminho textual do Gemini CLI, não o transporte de áudio
+Gemini Live. Como contas individuais migraram para Antigravity em 2026-06-18,
+a disponibilidade ainda precisa explicar se o usuário está em licença
+enterprise/API compatível ou deve usar Antigravity.
 
 ### 11.5 Antigravity CLI
 

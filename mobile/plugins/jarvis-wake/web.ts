@@ -14,7 +14,7 @@ export class JarvisWakeWeb extends WebPlugin implements JarvisWakePlugin {
   async status(): Promise<{ supported: boolean; running: boolean; reason: string }> {
     return { supported: false, running: false, reason: "web_no_background_mic" };
   }
-  async start(): Promise<void> {
+  async start(_options?: { keyword?: string; mode?: "disabled" | "foreground" | "background" }): Promise<void> {
     /* no-op on web */
   }
   async stop(): Promise<void> {

@@ -41,6 +41,10 @@
     .ltab.active { color:var(--text); border-color:#2563eb66; background:#2563eb1a; }
     .ltab .tcnt { font-size:10.5px; opacity:.7; font-variant-numeric:tabular-nums; }
     #side .sec { color:var(--mut); font-size:11px; text-transform:uppercase; letter-spacing:.5px; margin:12px 4px 4px; }
+    .rail-context-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .context-toggle { flex:none; display:inline-flex; align-items:center; justify-content:center; width:28px; min-width:28px; height:26px; padding:0; border:1px solid #2a4458; border-radius:8px; color:#9ab4c8; background:#101f2e; font-size:14px; line-height:1; cursor:pointer; }
+    .context-toggle:hover { color:#effcff; border-color:#5a90a3; background:#183044; }
+    #side.context-collapsed #listTabs, #side.context-collapsed #recPane, #side.context-collapsed #filesPane { display:none; }
     #recents .item, #files .item { padding:8px 10px; border-radius:9px; cursor:pointer; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     #recents .item:hover { background:#ffffff0d; } #recents .item.active { background:#ffffff14; }
     #files .item { color:var(--mut); font-size:12.5px; cursor:default; }
@@ -63,6 +67,9 @@
     button.ghost { background:var(--panel); color:var(--text); border:1px solid #ffffff1f; font-weight:500; }
     button.on { background:#22c55e; color:#04210f; }
     #newSess { width:100%; }
+    #cockpitBtn.rail-main-action { width:100%; margin-top:7px; display:flex; align-items:center; gap:9px; justify-content:flex-start; min-height:40px; padding:8px 11px; border:1px solid #38658a; border-radius:11px; background:linear-gradient(90deg,#1b3d5a,#122334); color:#effbff; text-align:left; }
+    #cockpitBtn.rail-main-action .qic { width:22px; min-width:22px; color:var(--accent); }
+    #cockpitBtn.rail-main-action .qtx { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     #limit { padding:10px 14px; background:#7c2d12; color:#fed7aa; font-size:13px; overflow-wrap:anywhere; max-height:30dvh; overflow:auto; }
     #log { flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; padding:18px; display:flex; flex-direction:column; gap:14px; scrollbar-gutter:stable both-edges; min-width:0; -webkit-overflow-scrolling:touch; }
     #log > .msg, #log > .restorebar { flex:0 0 auto; }
@@ -449,6 +456,22 @@
     #filePanel.hidden, #treePanel.hidden { display:none; }
     #treePanel .fphead { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); }
     #treePanel .fpname { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .workspace-tools { display:flex; align-items:center; gap:6px; padding:8px 10px 6px; border-bottom:1px solid #ffffff12; background:#ffffff03; }
+    .workspace-tools select { flex:1; min-width:0; height:32px; padding:4px 8px; font-size:12px; }
+    .workspace-tools button { min-width:32px; height:32px; padding:4px 8px; }
+    .treequick { display:flex; gap:5px; padding:6px 10px; overflow:auto hidden; scrollbar-width:thin; border-bottom:1px solid #ffffff12; }
+    .treequick button { flex:none; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:5px 8px; font-size:11px; border:1px solid #ffffff18; background:#ffffff05; color:var(--mut); }
+    .treequick button:hover { color:var(--text); background:#ffffff0d; }
+    .gitbar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:7px 10px; border-bottom:1px solid var(--line); background:#ffffff03; }
+    .gitbar select, .gitbar input { min-width:0; height:30px; box-sizing:border-box; padding:4px 7px; font-size:11.5px; }
+    .gitbar select { flex:0 0 132px; }
+    .gitbar input { flex:1 1 150px; background:#0d1117; color:var(--text); border:1px solid #ffffff1f; border-radius:8px; }
+    .gitbar button { min-height:30px; padding:4px 8px; font-size:11.5px; }
+    .workspace-menu { position:fixed; z-index:120; min-width:190px; max-width:280px; padding:5px; border:1px solid #ffffff24; border-radius:10px; background:#101820f5; box-shadow:0 16px 42px #0009; backdrop-filter:blur(14px); }
+    .workspace-menu.hidden { display:none; }
+    .workspace-menu button { display:block; width:100%; padding:8px 10px; border-radius:7px; background:transparent; color:var(--text); text-align:left; font-size:12px; font-weight:500; }
+    .workspace-menu button:hover { background:#2563eb33; }
+    .workspace-menu button.danger { color:#fecaca; }
     @media (max-width:820px){ #treePanel { position:fixed; top:var(--safe-top); right:var(--safe-right); bottom:var(--safe-bottom); left:var(--safe-left); z-index:46; flex:none; border-left:0; } }
     /* Design Mode (Electron only) — side panel hosting the preview <webview> + selection notes. */
     #designPanel { flex:0 0 var(--design-w,clamp(440px,48%,860px)); min-width:0; min-height:0; border-left:1px solid var(--line); background:var(--panel); display:flex; flex-direction:column; order:4; }
@@ -755,28 +778,28 @@
     .machinepick .mpcancel { width:100%; margin-top:10px; }
     .modal label > input::placeholder, #gate .gatebox input::placeholder { color:#64748b; }
     .modal input[type=text] { background:var(--bg); color:var(--text); border:1px solid #ffffff1f; border-radius:10px; padding:11px 13px; font:inherit; }
-    /* Settings is a dense control surface: a left nav (search + categories) drives a single visible
-       panel on the right — like Claude/VS Code — instead of one long stream of unrelated fields. */
+    /* Settings is a focused control surface: navigation stays quiet, the content breathes, and the
+       action bar is always visible instead of getting lost after a long scroll. */
     #settings { padding:clamp(0px,2vw,20px); }
-    #settings .settings-card { width:min(880px,100%); height:min(620px,calc(var(--safe-height) - 32px)); padding:0; gap:0; overflow:hidden; }
-    #settings .settings-head { display:flex; align-items:center; min-height:56px; padding:0 20px; border-bottom:1px solid var(--line); }
-    #settings .settings-title { font-size:18px; letter-spacing:-.2px; }
-    /* Fechar no canto: o botão do rodapé some sob o teclado no celular e exige rolar até o fim
-       nos painéis longos — o ✕ fica sempre visível, na posição que todo mundo procura. */
-    #settings .settings-x { margin-left:auto; flex:none; min-width:36px; width:36px; height:36px; padding:0; border-radius:9px; font-size:15px; line-height:1; }
+    #settings .settings-card { width:min(1080px,calc(100vw - 32px)); height:min(760px,calc(var(--safe-height) - 28px)); padding:0; gap:0; overflow:hidden; border-color:#ffffff24; border-radius:20px; box-shadow:0 24px 80px #0009; }
+    #settings .settings-head { display:flex; align-items:center; min-height:72px; padding:0 24px; border-bottom:1px solid var(--line); background:linear-gradient(120deg,#1a2430,#161b21 58%,#172238); }
+    #settings .settings-heading { min-width:0; display:flex; flex-direction:column; gap:2px; }
+    #settings .settings-title { font-size:20px; line-height:1.15; letter-spacing:-.35px; }
+    #settings .settings-context { color:#91a9c6; font-size:12px; line-height:1.35; overflow-wrap:anywhere; }
+    #settings .settings-x { margin-left:8px; flex:none; min-width:38px; width:38px; height:38px; padding:0; border-radius:11px; font-size:15px; line-height:1; }
     #settings .settings-help { margin-left:auto; flex:none; }
     #settings .settings-help + .settings-x { margin-left:6px; }
     #settings .settings-body { display:flex; flex:1; min-height:0; }
-    #settings .settings-nav { flex:none; width:212px; border-right:1px solid var(--line); padding:12px 10px; overflow:auto; display:flex; flex-direction:column; gap:2px; }
-    #settings .settings-search { margin-bottom:8px; }
-    #settings .settings-search input { width:100%; box-sizing:border-box; min-height:38px; background:#0d1117; color:var(--text); border:1px solid #ffffff2b; border-radius:9px; padding:8px 11px; font:inherit; font-size:13.5px; }
+    #settings .settings-nav { flex:none; width:236px; border-right:1px solid var(--line); padding:16px 12px; overflow:auto; display:flex; flex-direction:column; gap:4px; background:#11161d; }
+    #settings .settings-search { margin-bottom:10px; }
+    #settings .settings-search input { width:100%; box-sizing:border-box; min-height:42px; background:#0b1016; color:var(--text); border:1px solid #ffffff2b; border-radius:12px; padding:9px 12px; font:inherit; font-size:13.5px; }
     #settings .settings-section-select { display:none; }
     #settings .settings-search-toggle { display:none; }
-    #settings .snav { display:flex; align-items:center; gap:8px; text-align:left; background:transparent; border:0; color:#aeb9c8; font-size:13.5px; padding:9px 11px; border-radius:9px; cursor:pointer; width:100%; }
-    #settings .snav:hover { background:#ffffff0d; color:var(--text); }
-    #settings .snav.on { background:#ffffff14; color:var(--text); font-weight:600; }
-    #settings .settings-panels { flex:1; min-width:0; overflow:auto; padding:16px 22px 18px; scrollbar-gutter:stable; display:flex; flex-direction:column; gap:12px; }
-    #settings .spanel { display:flex; flex-direction:column; gap:12px; }
+    #settings .snav { display:flex; align-items:center; gap:9px; text-align:left; background:transparent; border:1px solid transparent; color:#aeb9c8; font-size:13.5px; padding:10px 12px; border-radius:11px; cursor:pointer; width:100%; min-height:40px; line-height:1.25; white-space:normal; overflow-wrap:anywhere; }
+    #settings .snav:hover { background:#ffffff0b; color:var(--text); border-color:#ffffff0d; }
+    #settings .snav.on { background:linear-gradient(90deg,#2563eb2c,#ffffff0b); border-color:#4f83ff4d; color:var(--text); font-weight:650; box-shadow:inset 3px 0 #5b8cff; }
+    #settings .settings-panels { flex:1; min-width:0; overflow:auto; padding:26px 34px 34px; scrollbar-gutter:stable; display:flex; flex-direction:column; gap:16px; background:radial-gradient(circle at 80% 0%,#1c2b421f,transparent 44%),#161b21; }
+    #settings .spanel { display:flex; flex-direction:column; gap:14px; width:min(780px,100%); margin:0 auto; }
     /* O conteúdo owner-only mora num wrapper (para o .hidden do não-dono valer para o bloco todo);
        sem isto ele viraria bloco e perderia o espaçamento vertical dos demais painéis. */
     #settings #secSettings { display:flex; flex-direction:column; gap:12px; }
@@ -785,7 +808,7 @@
     #settings.searching .settings-nav { display:none; }
     #settings.searching .spanel { display:flex!important; }
     #settings.searching .spanel.nomatch { display:none!important; }
-    #settings .sec { border-top:1px solid var(--line); margin:10px 0 0; padding-top:18px; color:#cbd5e1; font-size:12px; font-weight:700; letter-spacing:.75px; }
+    #settings .sec { border-top:1px solid #ffffff18; margin:14px 0 0; padding-top:20px; color:#9cbcff; font-size:11.5px; font-weight:750; text-transform:uppercase; letter-spacing:.85px; line-height:1.35; overflow-wrap:anywhere; }
     #settings .sec.sec-help { display:flex; align-items:center; gap:8px; }
     #settings .sec-help > span { flex:1 1 auto; min-width:0; }
     #settings .sec-help-btn { flex:none; width:20px; height:20px; min-width:20px; padding:0; border-radius:50%; border:1px solid var(--line); background:transparent; color:#aeb9c8; font-size:12px; line-height:1; font-weight:700; letter-spacing:0; cursor:pointer; }
@@ -829,7 +852,11 @@
     .help-group-ic { font-size:15px; }
     .personal-form-h { display:flex; align-items:center; gap:8px; }
     #settings .spanel > .sec:first-child { border-top:0; margin-top:0; padding-top:0; }
-    #settings label { gap:7px; color:#aeb9c8; font-size:13px; }
+    #settings label { gap:8px; color:#aeb9c8; font-size:13px; line-height:1.4; min-width:0; overflow-wrap:anywhere; }
+    #settings .spanel > label:not(.row) { padding:13px 15px; border:1px solid #ffffff15; border-radius:14px; background:#ffffff05; }
+    #settings .spanel > label.row { padding:12px 15px; border:1px solid #ffffff12; border-radius:14px; background:#ffffff04; }
+    #settings .spanel > .mut { line-height:1.55; overflow-wrap:anywhere; }
+    #settings .spanel button { max-width:100%; min-width:0; white-space:normal; line-height:1.3; overflow-wrap:anywhere; }
     #settings label.searchhide, #settings .sec.searchhide { display:none!important; }
     #settings input:not([type=checkbox]), #settings select, #settings textarea { width:100%; min-width:0; min-height:46px; box-sizing:border-box; background:#0d1117; color:var(--text); border:1px solid #ffffff2b; border-radius:10px; padding:10px 13px; font:inherit; font-size:14px; }
     #settings select { appearance:none; -webkit-appearance:none; padding-right:34px; background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4l4 4 4-4' stroke='%2394a3b8' stroke-width='1.6' fill='none' stroke-linecap='round'/></svg>"); background-repeat:no-repeat; background-position:right 12px center; }
@@ -959,7 +986,7 @@
     .personal-source-discovery-item:first-of-type { border-top:0; }
     .personal-source-discovery-item input { margin-top:3px; }
     .personal-source-discovery-copy { min-width:0; display:flex; flex-direction:column; gap:2px; overflow-wrap:anywhere; }
-    .personal-source-discovery-state { color:var(--mut); font-size:11px; white-space:nowrap; }
+    .personal-source-discovery-state { color:var(--mut); font-size:11px; white-space:normal; overflow-wrap:anywhere; }
     .personal-env-editor { display:grid; grid-template-columns:minmax(120px,.45fr) minmax(0,1fr) auto; gap:8px; align-items:end; }
     .personal-env-editor button { min-height:46px; }
     .personal-env-list { display:flex; flex-wrap:wrap; gap:6px; min-height:30px; align-items:center; }
@@ -983,11 +1010,33 @@
     .personal-notification-copy span { margin-top:2px; color:var(--mut); font-size:12.5px; }
     .personal-notification-actions { display:flex; flex-wrap:wrap; gap:6px; }
     .personal-notification-actions button { flex:1 1 auto; min-height:32px; padding:5px 8px; font-size:11.5px; }
-    #settings .settings-actions { flex:none; z-index:2; margin:0; padding:12px 20px calc(12px + var(--safe-bottom)); border-top:1px solid var(--line); background:var(--panel); }
-    #settings .settings-actions button { min-width:112px; min-height:44px; }
-    /* Opção A: cada aba salvável tem o seu Salvar no fim do conteúdo (sem rodapé global). */
-    #settings .settings-panel-actions { display:flex; justify-content:flex-end; margin-top:16px; padding-top:14px; border-top:1px solid var(--line); }
+    #settings .settings-footer { flex:none; z-index:3; display:flex; align-items:center; gap:18px; margin:0 14px 14px; padding:13px 14px 13px 18px; border:1px solid #ffffff1f; border-radius:15px; background:#111820f2; box-shadow:0 -14px 36px #0b0d1099; backdrop-filter:blur(14px); }
+    #settings .settings-footer-copy { min-width:0; flex:1; display:flex; flex-direction:column; gap:2px; }
+    #settings .settings-footer-title { color:#eaf1fb; font-size:13px; font-weight:650; }
+    #settings .settings-footer-hint { color:var(--mut); font-size:11.5px; line-height:1.35; overflow-wrap:anywhere; }
+    #settings .settings-footer button { flex:none; min-width:154px; min-height:44px; }
+    #settings .settings-footer.readonly { background:#11161dcc; }
+    #settings .settings-footer.readonly .settings-footer-title { color:#b7c4d2; }
+    #settings .settings-panel-actions { display:none!important; }
     #settings .set-save { min-width:120px; min-height:44px; }
+    #settings .settings-inline-save { display:none!important; }
+    #settings .voice-diagnostics { display:flex; flex-direction:column; gap:14px; padding:18px; border:1px solid #4f83ff45; border-radius:18px; background:linear-gradient(145deg,#1b2940,#18202a 68%,#171c23); box-shadow:0 12px 30px #0b0d1033; }
+    #settings .voice-diagnostics h3 { margin:0; font-size:17px; letter-spacing:-.2px; }
+    #settings .voice-diagnostics > p { margin:0; color:#b8c6d5; line-height:1.5; overflow-wrap:anywhere; }
+    #settings .voice-diagnostics-status { min-height:20px; color:#9cc3ff; font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+    #settings .voice-device-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    #settings .voice-device-card { min-width:0; display:flex; flex-direction:column; gap:7px; padding:12px; border:1px solid #ffffff18; border-radius:13px; background:#0d141dcc; }
+    #settings .voice-device-card label { display:flex; flex-direction:column; gap:7px; color:#cbd6e3; }
+    #settings .voice-device-card select { min-height:46px; }
+    #settings .voice-device-meta { color:#8295aa; font-size:11px; line-height:1.35; overflow-wrap:anywhere; }
+    #settings .voice-test-actions { display:flex; flex-wrap:wrap; gap:8px; }
+    #settings .voice-test-actions button { flex:1 1 190px; min-height:42px; }
+    #settings .voice-listener { padding:0 13px 12px; border:1px solid #ffffff18; border-radius:13px; background:#0d141d88; }
+    #settings .voice-listener summary { padding:12px 0 8px; color:#c6d5e7; font-weight:650; cursor:pointer; overflow-wrap:anywhere; }
+    #settings .voice-listener label { display:flex; flex-direction:column; margin-top:8px; }
+    #settings .voice-listener button { margin-top:10px; }
+    #settings .voice-advanced { border:1px solid #ffffff14; border-radius:13px; padding:0 13px 12px; background:#ffffff03; }
+    #settings .voice-advanced summary { padding:12px 0 8px; color:#aebed0; font-weight:600; cursor:pointer; overflow-wrap:anywhere; }
     #routinesSection { background:#ffffff05; border:1px solid var(--line); border-radius:14px; padding:0 14px 14px; margin-top:4px; }
     #routinesSection .sec { border-top:0; margin-top:0; }
     .routine-builder { display:flex; flex-direction:column; gap:12px; }
@@ -1004,22 +1053,27 @@
     .routine-toggle { min-height:46px; margin:0!important; align-self:end; }
     @media (max-width:600px){
       #settings { align-items:stretch; justify-content:stretch; padding:0; }
-      #settings .settings-card { width:100%; max-height:100%; height:100%; border:0; border-radius:0; }
-      #settings .settings-head { min-height:56px; padding:0 18px; }
-      /* Mobile: horizontal scrollable tab strip (old approach). Search is a tab-like item that
-         expands into the input on tap; nothing is pinned. */
+      #settings .settings-card { width:100%; max-height:100%; height:100%; border:0; border-radius:0; box-shadow:none; }
+      #settings .settings-head { min-height:64px; padding:0 14px 0 18px; }
+      #settings .settings-title { font-size:18px; }
+      /* Mobile keeps the category strip scrollable, while the save bar remains pinned to the
+         bottom of the settings surface instead of being pushed below long forms. */
       #settings .settings-body { flex-direction:column; }
-      #settings .settings-nav { width:auto; flex:none; border-right:0; border-bottom:1px solid var(--line); padding:8px 10px; display:flex; flex-direction:row; align-items:center; overflow-x:auto; overflow-y:hidden; gap:6px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+      #settings .settings-nav { width:auto; flex:none; border-right:0; border-bottom:1px solid var(--line); padding:8px 10px; display:flex; flex-direction:row; align-items:center; overflow-x:auto; overflow-y:hidden; gap:6px; -webkit-overflow-scrolling:touch; scrollbar-width:none; background:#11161d; }
       #settings .settings-nav::-webkit-scrollbar { display:none; }
       #settings .settings-section-select { display:none; }
-      #settings .snav { display:flex; width:auto; white-space:nowrap; flex:none; }
+      #settings .snav { display:flex; width:auto; white-space:normal; flex:none; min-height:38px; padding:8px 10px; }
       #settings .settings-search-toggle { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; flex:none; background:transparent; border:0; color:#aeb9c8; font-size:13.5px; padding:9px 11px; border-radius:9px; cursor:pointer; }
       #settings .settings-search-toggle:hover { background:#ffffff0d; color:var(--text); }
       #settings .settings-search { display:none; margin:0; flex:1 1 auto; min-width:150px; }
       #settings.searchopen .settings-search { display:block; }
       #settings.searchopen .settings-search-toggle { display:none; }
       #settings.searching .settings-nav { display:flex; }
-      #settings .settings-panels { padding:14px 18px 16px; }
+      #settings .settings-panels { padding:18px 14px 24px; }
+      #settings .spanel { gap:12px; }
+      #settings .voice-device-grid { grid-template-columns:1fr; }
+      #settings .settings-footer { margin:0; border-radius:0; border-left:0; border-right:0; border-bottom:0; padding:11px 14px calc(11px + var(--safe-bottom)); }
+      #settings .settings-footer button { min-width:132px; }
       /* Help sheet docks to the bottom as a sheet on mobile. */
       #helpSheet { align-items:flex-end; justify-content:stretch; padding:0; }
       #helpSheet .help-card { width:100%; max-width:100%; max-height:88dvh; border-radius:16px 16px 0 0; border-left:0; border-right:0; border-bottom:0; }
@@ -1269,7 +1323,7 @@
        reuses the file panel's right-side shell, but keeps its own navigation and live-region. */
     #workBtn { position:relative; font:inherit; text-align:left; background:none; color:var(--mut); border:0; font-weight:400; }
     #workBtn:hover { color:var(--text); }
-    #workBtn .wbadge { position:absolute; top:-4px; right:-3px; min-width:17px; height:17px; display:inline-flex; align-items:center; justify-content:center; padding:0 4px; border:2px solid var(--side); border-radius:999px; background:#2563eb; color:white; font-size:9px; font-weight:800; font-variant-numeric:tabular-nums; }
+    #workBtn .wbadge { position:absolute; top:50%; right:10px; transform:translateY(-50%); min-width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; padding:0 5px; border:2px solid var(--side); border-radius:999px; background:#2563eb; color:white; font-size:10px; line-height:1; font-weight:800; font-variant-numeric:tabular-nums; z-index:1; }
     #workBtn .wbadge.need { background:#d97706; }
     #workBtn .wbadge.hidden { display:none; }
     #workPanel { flex:0 0 clamp(420px,48%,780px); min-width:0; display:flex; flex-direction:column; border-left:1px solid var(--line); background:var(--panel); }
@@ -1583,6 +1637,656 @@
     .fwcat-g > summary::-webkit-details-marker { display:none; }
     .fwcat-g > summary .fwcat-cv::before { content:'▸'; display:inline-block; width:12px; color:var(--mut,#8ea0b5); }
     .fwcat-g[open] > summary .fwcat-cv::before { content:'▾'; }
+    /* Cockpit híbrido integrado ao Hub: camada reversível que reutiliza chat, sessões, trabalhos e IDE. */
+    #cockpitPanel { position:fixed; inset:0; z-index:70; display:block; overflow:auto; background:radial-gradient(circle at 78% -10%,#1b4d7833,transparent 34rem),radial-gradient(circle at 25% 100%,#155e5930,transparent 38rem),#070b11; color:var(--text); }
+    #cockpitPanel.hidden { display:none !important; }
+    .cockpit-prod-shell { min-height:100%; padding:0 28px 34px; }
+    .cockpit-prod-head { position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:20px; min-height:76px; padding:14px 0; border-bottom:1px solid #203044; background:#09121de8; backdrop-filter:blur(18px); }
+    .cockpit-prod-brand { display:flex; align-items:center; gap:10px; flex:none; min-width:205px; }
+    .cockpit-prod-orb { width:36px; height:36px; display:grid; place-items:center; border:1px solid #6dbdff99; border-radius:50%; color:#e2f4ff; background:radial-gradient(circle at 35% 28%,#b3e1ff,#2879e9 34%,#0d1e3a 74%); box-shadow:0 0 24px #3a91ff66; font-weight:800; }
+    .cockpit-prod-brand strong { display:block; font-size:12px; letter-spacing:.18em; }
+    .cockpit-prod-brand small { display:block; margin-top:2px; color:var(--mut); font:10px ui-monospace,monospace; }
+    .cockpit-prod-head-copy { flex:1; min-width:0; }
+    .cockpit-prod-head-copy > span { color:#67d7d0; font:10px ui-monospace,monospace; letter-spacing:.12em; text-transform:uppercase; }
+    .cockpit-prod-head-copy h1 { margin:3px 0 0; font-size:22px; letter-spacing:-.035em; }
+    .cockpit-prod-head-copy p { margin:2px 0 0; color:var(--mut); font-size:11px; overflow-wrap:anywhere; }
+    .cockpit-prod-actions { display:flex; flex-wrap:wrap; gap:7px; justify-content:flex-end; }
+    .cockpit-prod-actions .ghost { min-height:34px; white-space:nowrap; }
+    .cockpit-prefs { position:absolute; top:calc(100% + 8px); right:0; z-index:8; width:min(360px,calc(100vw - 28px)); padding:13px; border:1px solid #436789; border-radius:13px; background:#0d1a29f7; box-shadow:0 18px 45px #000c; }
+    .cockpit-prefs > b { display:block; margin-bottom:9px; font-size:12px; }
+    .cockpit-pref-row { display:flex; align-items:center; gap:5px; padding:7px 0; border-top:1px solid #20354a; }
+    .cockpit-pref-row > span { flex:1; color:#a9bdd1; font-size:11px; }
+    .cockpit-pref-row button { border:1px solid #2c4965; border-radius:7px; padding:5px 7px; color:#a9c1d7; background:#101f30; font-size:10px; cursor:pointer; }
+    .cockpit-pref-row button:hover, .cockpit-pref-row button.active { border-color:#56c9c0; color:#e6fffb; background:#17353a; }
+    .cockpit-prod-content { width:min(1480px,100%); margin:0 auto; padding:26px 0 80px; }
+    .cockpit-prod-presence { display:grid; grid-template-columns:minmax(220px,.72fr) minmax(0,1.35fr) minmax(220px,.7fr); gap:18px; align-items:stretch; min-height:300px; padding:20px; border:1px solid #2b6989; border-radius:20px; background:radial-gradient(circle at 14% 50%,#17c6c01a,transparent 25rem),linear-gradient(135deg,#0c1e30,#101b2d 56%,#0e1724); box-shadow:0 20px 65px #0a537733; overflow:hidden; }
+    .cockpit-prod-presence[data-voice-state="speaking"] { --cp-accent:#a992ff; --cp-glow:#a992ff66; }
+    .cockpit-prod-presence[data-voice-state="thinking"] { --cp-accent:#f2bd63; --cp-glow:#f2bd6355; }
+    .cockpit-prod-presence[data-voice-state="listening"] { --cp-accent:#4de1d0; --cp-glow:#4de1d066; }
+    .cockpit-prod-presence[data-voice-state="idle"] { --cp-accent:#62d9d1; --cp-glow:#4de1d044; }
+    .cockpit-presence-visual { position:relative; display:grid; place-items:center; min-height:245px; border:1px solid #31516b; border-radius:16px; background:#07131f75; overflow:hidden; }
+    .cockpit-presence-ring { position:absolute; border:1px solid var(--cp-accent,#62d9d1); border-radius:50%; box-shadow:0 0 32px var(--cp-glow,#4de1d044); }
+    .cockpit-presence-ring.ring-a { width:180px; height:180px; animation:cockpit-orbit 7s linear infinite; }
+    .cockpit-presence-ring.ring-b { width:128px; height:128px; border-style:dashed; opacity:.58; animation:cockpit-orbit-reverse 11s linear infinite; }
+    .cockpit-presence-core { position:relative; z-index:1; width:76px; height:76px; display:grid; place-items:center; border:2px solid var(--cp-accent,#62d9d1); border-radius:50%; color:#f1fffe; background:radial-gradient(circle at 35% 27%,#e9fffd,var(--cp-accent,#62d9d1) 13%,#173b64 47%,#08132c 78%); box-shadow:0 0 0 9px #0c263eaa,0 0 30px var(--cp-glow,#4de1d044),inset 0 0 20px #d7fffb66; font:800 23px ui-monospace,monospace; }
+    .cockpit-presence-wave { position:absolute; right:20%; bottom:22%; display:flex; align-items:center; gap:3px; height:28px; opacity:.28; }
+    .cockpit-presence-wave i { width:3px; height:9px; border-radius:99px; background:var(--cp-accent,#62d9d1); }
+    .cockpit-prod-presence[data-voice-state="speaking"] .cockpit-presence-wave, .cockpit-prod-presence[data-voice-state="listening"] .cockpit-presence-wave { opacity:1; }
+    .cockpit-prod-presence[data-voice-state="speaking"] .cockpit-presence-wave i, .cockpit-prod-presence[data-voice-state="listening"] .cockpit-presence-wave i { animation:cockpit-wave .75s ease-in-out infinite alternate; }
+    .cockpit-presence-copy { min-width:0; display:flex; flex-direction:column; justify-content:center; }
+    .cockpit-kicker { color:#65d8d0; font:10px ui-monospace,monospace; letter-spacing:.11em; text-transform:uppercase; }
+    .cockpit-presence-copy h2 { max-width:650px; margin:9px 0 8px; font-size:clamp(27px,3.3vw,46px); line-height:1.04; letter-spacing:-.06em; overflow-wrap:anywhere; }
+    .cockpit-presence-copy > p { max-width:650px; margin:0; color:#b6cbe0; font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
+    .cockpit-presence-meta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-top:18px; color:var(--mut); font:10px ui-monospace,monospace; }
+    .cockpit-presence-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:15px; }
+    .cockpit-presence-actions button { min-height:36px; border-radius:9px; padding:8px 12px; font-size:11px; cursor:pointer; }
+    .cockpit-presence-actions .primary { border:1px solid #4c98dc; color:#fff; background:linear-gradient(135deg,#287bdc,#1854a4); }
+    .cockpit-presence-actions .ghost { border:1px solid #2d4965; color:var(--text); background:#101f30; }
+    .text-link { border:0; padding:0; color:#6fb4ff; background:transparent; font-size:11px; cursor:pointer; }
+    .text-link:hover { color:#c2e0ff; text-decoration:underline; }
+    .cockpit-satellites { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:14px; }
+    .cockpit-satellite { display:grid; grid-template-columns:34px minmax(0,1fr) 15px; gap:9px; align-items:center; min-width:0; border:1px solid #20384f; border-radius:13px; padding:12px; color:var(--text); background:#0d1724d9; text-align:left; cursor:pointer; }
+    .cockpit-satellite:hover { border-color:#5482a6; background:#142438; }
+    .cockpit-satellite .sat-icon { width:32px; height:32px; display:grid; place-items:center; border-radius:9px; color:#a7d1ff; background:#2563eb25; font-size:14px; }
+    .cockpit-satellite b, .cockpit-satellite small, .cockpit-satellite em { display:block; min-width:0; overflow-wrap:anywhere; }
+    .cockpit-satellite b { font-size:11.5px; }
+    .cockpit-satellite small { margin-top:3px; color:#d8f7ed; font-size:12px; }
+    .cockpit-satellite em { margin-top:2px; color:var(--mut); font-size:10px; font-style:normal; }
+    .cockpit-satellite i { color:#6f9dc4; font-style:normal; }
+    .cockpit-prod-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:14px; }
+    .cockpit-prod-card { min-width:0; padding:17px; border:1px solid #20364e; border-radius:17px; background:linear-gradient(145deg,#111c2aee,#0c141fef); box-shadow:0 14px 36px #0003; }
+    .cockpit-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
+    .cockpit-card-head h3 { margin:5px 0 0; font-size:15px; }
+    .cockpit-collection { display:flex; flex-direction:column; gap:6px; }
+    .cockpit-collection button { width:100%; display:grid; grid-template-columns:10px minmax(0,1fr) auto; gap:9px; align-items:start; border:1px solid #203951; border-radius:10px; padding:10px; color:var(--text); background:#0b1724; text-align:left; cursor:pointer; }
+    .cockpit-collection button:hover { border-color:#4f83ab; background:#12253a; }
+    .cockpit-collection button > i { width:8px; height:8px; margin-top:4px; border-radius:50%; background:#62aaff; box-shadow:0 0 0 2px #2c5878; }
+    .cockpit-collection button.running > i { background:#f2bd63; }
+    .cockpit-collection button.done > i { background:#55d49d; }
+    .cockpit-collection button strong, .cockpit-collection button small, .cockpit-collection button em { display:block; overflow-wrap:anywhere; }
+    .cockpit-collection button strong { font-size:11px; }
+    .cockpit-collection button small { margin-top:3px; color:var(--mut); font-size:10px; line-height:1.35; }
+    .cockpit-collection button em { color:var(--mut); font:9px ui-monospace,monospace; font-style:normal; white-space:nowrap; }
+    .cockpit-empty { padding:14px 5px; color:var(--mut); font-size:11px; }
+    .cockpit-prod-footer { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:14px; padding:15px 17px; border:1px solid #2b4561; border-radius:15px; background:#0d1826cc; }
+    .cockpit-prod-footer p { margin:5px 0 0; color:var(--mut); font-size:11px; line-height:1.4; }
+    .cockpit-footer-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
+    .cockpit-footer-actions button { border:1px solid #2b4660; border-radius:8px; padding:7px 9px; color:#abc5df; background:#102033; font-size:10.5px; cursor:pointer; }
+    .cockpit-footer-actions button:hover { border-color:#62c8c0; color:#e8fffc; }
+    #cockpitPanel[data-scale="large"] .cockpit-prod-content { font-size:1.08em; }
+    #cockpitPanel[data-scale="large"] .cockpit-presence-copy h2 { font-size:clamp(30px,3.6vw,50px); }
+    #cockpitPanel[data-density="compact"] .cockpit-prod-content { padding-top:17px; }
+    #cockpitPanel[data-density="compact"] .cockpit-prod-presence { min-height:260px; padding:15px; gap:12px; }
+    #cockpitPanel[data-motion="reduced"] *, #cockpitPanel[data-motion="reduced"] *::before, #cockpitPanel[data-motion="reduced"] *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; }
+    #app.cockpit-rail-compact #side { width:76px; padding-inline:8px; }
+    #app.cockpit-rail-compact #side .qtx, #app.cockpit-rail-compact #side #listTabs, #app.cockpit-rail-compact #side .pane, #app.cockpit-rail-compact #side #settingsBtn { display:none; }
+    #app.cockpit-rail-compact #side #quickRow { flex-direction:column; }
+    #app.cockpit-rail-compact #side .link { justify-content:center; padding-inline:4px; }
+    @keyframes cockpit-orbit { to { transform:rotate(360deg); } }
+    @keyframes cockpit-orbit-reverse { to { transform:rotate(-360deg); } }
+    @keyframes cockpit-wave { from { transform:scaleY(.55); opacity:.55; } to { transform:scaleY(1.25); opacity:1; } }
+    @media (max-width:980px) { .cockpit-prod-presence { grid-template-columns:minmax(190px,.72fr) minmax(0,1.28fr); } .cockpit-satellites { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+    /* v4.1 · refinamento visual transversal: a barra orienta, o chat vazio explica e a IDE mantém
+       a mesma linguagem de superfície do cockpit. Os destinos e eventos continuam os existentes. */
+    #side { width:314px; padding:14px 12px 12px; gap:7px; background:linear-gradient(180deg,#101820,#0e1216 42%,#0b1015); }
+    .rail-brand { display:flex; align-items:center; gap:10px; min-height:48px; padding:2px 2px 8px; border-bottom:1px solid #ffffff12; }
+    .rail-mark { width:34px; height:34px; display:grid; place-items:center; flex:none; border:1px solid #79b8ff99; border-radius:11px; color:#e9f6ff; background:radial-gradient(circle at 35% 25%,#c4edff,#337be7 42%,#12223d 80%); box-shadow:0 0 22px #2879e955; font-weight:800; }
+    .rail-brand-copy { min-width:0; flex:1; display:flex; flex-direction:column; gap:2px; }
+    .rail-brand-copy strong { font-size:12px; letter-spacing:.18em; }
+    .rail-brand-copy > span { display:flex; align-items:center; gap:5px; min-width:0; color:#8fa6bb; font:10px ui-monospace,monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #railPresenceDot { width:6px; height:6px; flex:none; border-radius:50%; background:#62d9d1; box-shadow:0 0 9px #62d9d1aa; }
+    #railPresenceDot[data-state="listening"] { background:#4de1d0; box-shadow:0 0 11px #4de1d0; animation:p 1s infinite; }
+    #railPresenceDot[data-state="thinking"], #railPresenceDot[data-state="waiting_user"] { background:#f2bd63; box-shadow:0 0 11px #f2bd63; animation:p 1s infinite; }
+    #railPresenceDot[data-state="speaking"] { background:#a992ff; box-shadow:0 0 11px #a992ff; animation:p .72s infinite; }
+    #railToggleBtn { display:inline-flex; align-items:center; justify-content:center; flex:none; width:34px; min-width:34px; height:34px; padding:0; border-radius:9px; color:#9fb7cc; background:#ffffff08; border-color:#ffffff16; font-size:16px; }
+    #railToggleBtn:hover { color:#fff; border-color:#62c8c077; background:#17353a; }
+    .rail-section-label { margin:7px 4px 0; color:#6f8aa3; font:700 10px ui-monospace,monospace; letter-spacing:.12em; text-transform:uppercase; }
+    .rail-section-label-spaced { margin-top:9px; }
+    #quickRow { gap:3px; margin-top:0; }
+    #quickRow .link { width:100%; display:flex; align-items:center; gap:9px; min-height:37px; padding:7px 10px; border:1px solid transparent; border-radius:10px; background:transparent; color:#aebfd0; text-align:left; font-size:12px; font-weight:500; }
+    #quickRow .link:hover, #quickRow .link:focus-visible { border-color:#ffffff13; background:#ffffff0b; color:#f2f6fb; outline:none; }
+    #quickRow .link:focus-visible { box-shadow:0 0 0 2px #4f83ff88; }
+    #quickRow .link .qic { display:inline-grid; place-items:center; width:23px; min-width:23px; margin:0; color:#8bc7ff; font-size:15px; }
+    #quickRow .link .qtx { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #quickRow .link#cockpitBtn { border-color:#3e75a944; background:linear-gradient(90deg,#2563eb1a,#ffffff03); color:#cfe6ff; }
+    #quickRow .link#cockpitBtn .qic { color:#69d8d0; }
+    #quickRow .link#personalBtn .qic { color:#c1a6ff; }
+    #listTabs { gap:5px; margin:5px 0 3px; padding:3px; border:1px solid #ffffff12; border-radius:12px; background:#0a1017; }
+    .ltab { min-height:36px; padding:7px 8px; border:1px solid transparent; border-radius:9px; background:transparent; color:#8297aa; font-size:11.5px; font-weight:600; }
+    .ltab:hover { background:#ffffff08; color:#dce7f1; }
+    .ltab.active { border-color:#4f83ff55; background:#2563eb24; color:#eff6ff; box-shadow:inset 0 -2px #5b8cff; }
+    .ltab-icon { font-size:13px; }
+    .ltab-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #recToolbar { padding:2px 2px 5px; }
+    #recOptsBtn { min-height:30px; border-color:#ffffff18; background:#ffffff05; }
+    #settingsBtn { display:flex; align-items:center; justify-content:flex-start; gap:9px; min-height:42px; padding:9px 12px; border-color:#ffffff1a; background:#ffffff06; text-align:left; }
+    #settingsBtn .rail-icon { width:22px; min-width:22px; display:grid; place-items:center; color:#9eb8d0; }
+    #settingsBtn .rail-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #log:empty::before { content:'Estou pronto para organizar o seu dia.\A \A Converse comigo, acompanhe uma sessão ou abra o Cockpit para ver o que está rolando.'; display:grid; place-content:center; flex:0 0 auto; width:min(640px,100%); height:clamp(260px,38vh,390px); margin:auto; padding:42px; border:1px solid #24415a; border-radius:22px; background:radial-gradient(circle at 50% 0,#1a6c6a22,transparent 58%),linear-gradient(145deg,#101f2e,#0b121b); color:#d5e8f5; text-align:center; white-space:pre-wrap; font-size:17px; line-height:1.55; box-shadow:0 18px 50px #0003; }
+    #log:empty::after { content:'Cockpit  ·  Sessões  ·  Atividade  ·  IDE'; display:block; align-self:center; margin:-36px auto 18px; color:#66c8c2; font:10px ui-monospace,monospace; letter-spacing:.1em; text-transform:uppercase; }
+    #center > header { background:linear-gradient(180deg,#0e141b,#0b0d10); }
+    #composer { background:linear-gradient(180deg,#0b0d10,#090c10); }
+    #input:focus { border-color:#4f83ff99; box-shadow:0 0 0 3px #2563eb1f; outline:none; }
+    #filePanel, #treePanel, #termPanel, #workPanel, #brwPanel { box-shadow:-18px 0 46px #0005; }
+    #filePanel .fphead, .termhead, .workhead, .brwhead { min-height:58px; background:linear-gradient(135deg,#111c29,#0d131b); }
+    #filePanel .fphead { padding:8px 10px; }
+    .termtabs, .worktabs, .edtabs, .brwtabs { background:#0a1018; }
+    .appearance-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .appearance-grid label { padding:12px 14px!important; }
+    .appearance-note { padding:2px 2px 4px; }
+    #app.ui-scale-large { font-size:1.08em; }
+    #app.ui-scale-large #side .link, #app.ui-scale-large #recents .item, #app.ui-scale-large #files .item { font-size:1.06em; }
+    #app.ui-scale-large .msg.me, #app.ui-scale-large .msg.bot { font-size:1.04em; }
+    html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after { animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; scroll-behavior:auto!important; }
+    #cockpitPanel .cockpit-briefing { margin-top:14px; padding:16px; border:1px solid #24435c; border-radius:17px; background:linear-gradient(145deg,#0f1c2a,#0b141f); }
+    .cockpit-briefing-head { display:flex; align-items:flex-end; justify-content:space-between; gap:14px; margin-bottom:12px; }
+    .cockpit-briefing-head h3 { margin:4px 0 0; font-size:16px; letter-spacing:-.02em; }
+    .cockpit-briefing-head > span { max-width:45%; color:#8fa7bd; font-size:11px; text-align:right; overflow-wrap:anywhere; }
+    .cockpit-briefing-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+    .cockpit-briefing-card { min-width:0; display:grid; grid-template-columns:30px minmax(0,1fr) 14px; gap:8px; align-items:start; padding:11px; border:1px solid #203b52; border-radius:12px; color:var(--text); background:#0b1724; text-align:left; cursor:pointer; }
+    .cockpit-briefing-card:hover, .cockpit-briefing-card:focus-visible { border-color:#54aaa7; background:#112536; outline:none; }
+    .cockpit-briefing-card:focus-visible { box-shadow:0 0 0 2px #56c9c077; }
+    .brief-icon { width:28px; height:28px; display:grid; place-items:center; border-radius:8px; color:#8edfd8; background:#1c626033; font-weight:800; }
+    .cockpit-briefing-card b, .cockpit-briefing-card small, .cockpit-briefing-card em { display:block; min-width:0; overflow-wrap:anywhere; }
+    .cockpit-briefing-card b { font-size:11px; }
+    .cockpit-briefing-card small { margin-top:3px; color:#c6d7e7; font-size:11px; line-height:1.35; }
+    .cockpit-briefing-card em { margin-top:4px; color:#7390aa; font-size:9.5px; font-style:normal; }
+    .cockpit-briefing-card > i { color:#6f9dc4; font-style:normal; }
+    #cockpitPanel[data-scale="large"] .cockpit-briefing-card small { font-size:12px; }
+    #app.cockpit-rail-compact #side #settingsBtn { display:flex; }
+    #app.cockpit-rail-compact #side .rail-brand { justify-content:center; }
+    #app.cockpit-rail-compact #side .rail-brand-copy, #app.cockpit-rail-compact #side .rail-section-label, #app.cockpit-rail-compact #side .qtx, #app.cockpit-rail-compact #side .ltab-label, #app.cockpit-rail-compact #side #recToolbar, #app.cockpit-rail-compact #side #settingsBtn .rail-text { display:none!important; }
+    #app.cockpit-rail-compact #side #railToggleBtn { display:inline-flex; }
+    #app.cockpit-rail-compact #side #quickRow .link { justify-content:center; padding-inline:4px; }
+    #app.cockpit-rail-compact #side #settingsBtn { justify-content:center; padding-inline:4px; }
+    @media (max-width:980px) { .cockpit-briefing-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width:700px) { .appearance-grid { grid-template-columns:1fr; } .cockpit-briefing-head { display:block; } .cockpit-briefing-head > span { display:block; max-width:none; margin-top:5px; text-align:left; } .cockpit-briefing-grid { grid-template-columns:1fr; } }
+    @media (max-width:760px) {
+      /* A fileira de atalhos pode ultrapassar alguns pixels do conteúdo interno; o -110%
+         garante que a lateral fechada não deixe um botão parcialmente exposto nem pareça
+         clicável antes de abrir. */
+      #side { width:86vw; max-width:360px; padding:14px; transform:translateX(-110%); }
+      #side.open { transform:none; }
+      .rail-brand { padding-bottom:10px; }
+      #railToggleBtn { display:none; }
+      #sideClose { display:inline-flex; align-self:auto; min-width:38px; width:38px; min-height:38px; height:38px; margin:0; padding:0; align-items:center; justify-content:center; }
+      .rail-section-label { margin-top:5px; }
+      #quickRow .link { min-height:44px; }
+      #settingsBtn { min-height:46px; }
+      #log:empty::before { height:220px; padding:28px 22px; font-size:16px; }
+    }
+
+    /* v5.0 · sistema visual transversal
+       O cockpit não pode parecer uma ilha nova cercada por painéis antigos. Esta camada mantém os
+       IDs, eventos e modos de layout existentes, mas aplica a mesma gramática de superfície ao chat,
+       compositor, sessões, IDE, trabalhos, busca e assistente pessoal. */
+    :root {
+      --bg:#071019;
+      --side:#0b141e;
+      --panel:#101b27;
+      --surface-0:#08111b;
+      --surface-1:#0d1824;
+      --surface-2:#122131;
+      --surface-3:#172a3d;
+      --line:#274156;
+      --line-soft:#ffffff12;
+      --text:#eef6fb;
+      --mut:#91a7ba;
+      --accent:#62d7cf;
+      --accent-2:#6f9cff;
+      --accent-3:#a992ff;
+      --success:#55d49d;
+      --warn:#f2bd63;
+      --danger:#ff8f9b;
+      --shadow:0 22px 70px #0009;
+      --radius-sm:10px;
+      --radius-md:16px;
+      --radius-lg:22px;
+    }
+    html,body { background:var(--bg); }
+    body { font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:-.005em; }
+    button, input, select, textarea { font-family:inherit; }
+    button, select, input, textarea { -webkit-tap-highlight-color:transparent; }
+    button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    ::selection { color:#04141b; background:var(--accent); }
+    ::-webkit-scrollbar { width:10px; height:10px; }
+    ::-webkit-scrollbar-track { background:#071019; }
+    ::-webkit-scrollbar-thumb { background:#29445a; border:3px solid #071019; border-radius:99px; }
+    ::-webkit-scrollbar-thumb:hover { background:#3c617b; }
+
+    #app { background:radial-gradient(circle at 68% -20%,#1f517633,transparent 38rem),linear-gradient(135deg,#071019,#05090e 72%); }
+    #side { width:320px; padding:16px 14px 14px; gap:8px; background:linear-gradient(180deg,#0d1924 0%,#0a121b 52%,#081019 100%); border-right:1px solid #20384c; box-shadow:12px 0 40px #0003; }
+    .rail-brand { min-height:54px; padding:0 2px 12px; border-bottom-color:#244057; }
+    .rail-mark { width:38px; height:38px; border-radius:13px; background:radial-gradient(circle at 34% 25%,#d9fffe,#3988ef 33%,#112852 80%); border-color:#73d8f1; box-shadow:0 0 24px #3b9bff66; font-size:18px; }
+    .rail-brand-copy strong { font-size:13px; letter-spacing:.2em; }
+    .rail-brand-copy > span { font-size:10.5px; }
+    #railToggleBtn, #sideClose { border-color:#2c485e; background:#142435; min-width:38px; height:38px; }
+    #newSess { min-height:46px; border-radius:13px; background:linear-gradient(135deg,#3476f0,#2458d2); box-shadow:0 10px 24px #1d4ed844; letter-spacing:-.01em; }
+    #newSess:hover { background:linear-gradient(135deg,#4a8aff,#2d63e6); }
+    .rail-section-label { color:#6ea5c0; font-size:10px; letter-spacing:.16em; margin:10px 4px 4px; }
+    #quickRow { gap:4px; }
+    #quickRow .link { position:relative; min-height:40px; padding:8px 11px; border:1px solid transparent; border-radius:11px; color:#b5c7d7; font-size:13px; text-align:left; }
+    #quickRow .link:hover { color:#effcff; border-color:#2a4a62; background:#142536; }
+    #quickRow .link:active { background:#193248; }
+    #quickRow .link .qic { display:inline-grid; place-items:center; width:22px; margin-right:7px; color:#7bdad5; filter:saturate(.85); }
+    #quickRow .link#cockpitBtn { border-color:#38658a; background:linear-gradient(90deg,#1b3d5a,#122334); color:#effbff; box-shadow:inset 3px 0 0 var(--accent); }
+    #quickRow .link#cockpitBtn .qic { color:var(--accent); }
+    #quickRow .link#workBtn .qic { color:#b2e879; }
+    #quickRow .link#termMenuBtn .qic { color:#8daaff; }
+    #listTabs { gap:4px; margin:8px 0 4px; padding:4px; border:1px solid #20394d; border-radius:13px; background:#09131d; }
+    .ltab { min-height:36px; border:1px solid transparent; border-radius:9px; background:transparent; color:#7f98ad; font-size:12px; }
+    .ltab.active { border-color:#3971a7; background:#17304a; color:#f2fbff; box-shadow:0 4px 14px #0b294366; }
+    #recToolbar { padding:2px 4px 5px; }
+    #recOptsBtn { border:1px solid #2a4458; border-radius:9px; background:#111f2d; color:#a8bfd1; padding:6px 9px; font-size:11px; }
+    #recents .item, #files .item { min-height:38px; padding:9px 11px; border:1px solid transparent; border-radius:10px; color:#a9bdcd; }
+    #recents .item:hover, #files .item.readable:hover { border-color:#27455c; background:#122333; color:#eef8ff; }
+    #recents .item.active { border-color:#3b72a4; background:#17314a; color:#f3fbff; box-shadow:inset 3px 0 0 var(--accent-2); }
+    #settingsBtn { min-height:44px; border-color:#27445a; border-radius:12px; background:#101d2a; color:#cde0ed; }
+    #settingsBtn:hover { background:#173049; border-color:#4b819d; }
+
+    #center { background:linear-gradient(180deg,#071019,#05090e 68%); }
+    #center > header { min-height:68px; padding:12px 20px; background:linear-gradient(180deg,#0d1824ee,#09111aee); border-bottom:1px solid #203b4e; box-shadow:0 8px 24px #0003; }
+    #center > header #title { font-size:15px; letter-spacing:-.015em; }
+    #center > header .dot { width:8px; height:8px; box-shadow:0 0 0 4px #ef476f18; }
+    #center > header button.ghost { min-height:38px; padding:8px 12px; border-color:#2a4357; border-radius:10px; background:#111f2d; color:#cfe0ec; }
+    #center > header button.ghost:hover { border-color:#4a7898; background:#182c40; }
+    #cbody { background:radial-gradient(circle at 50% 20%,#1235521e,transparent 34rem); }
+    #log { position:relative; padding:34px clamp(20px,5vw,92px) 32px; gap:18px; background-image:linear-gradient(#ffffff03 1px,transparent 1px),linear-gradient(90deg,#ffffff03 1px,transparent 1px); background-size:48px 48px; background-position:center; }
+    #log > .msg { box-shadow:0 12px 36px #0003; }
+    .msg.me { border:1px solid #79a7ff55; border-radius:17px 17px 6px 17px; background:linear-gradient(135deg,#3475ee,#2458cb); padding:12px 16px; }
+    .msg.bot { border:1px solid #263f53; border-radius:17px 17px 17px 6px; background:linear-gradient(145deg,#122333,#0e1823); padding:5px 18px; }
+    .msg.bot.pending { background:linear-gradient(145deg,#142a3b,#101b28); border-color:#3a687e; }
+    .msg.bot.sessionload { background:#0e1c2a; border-color:#31536e; }
+    .msg.err { padding:10px 14px; border:1px solid #9d4856; border-radius:13px; background:#3b1720aa; }
+    #log:empty { justify-content:center; align-items:center; background-image:radial-gradient(circle at 50% 38%,#1d5a7726,transparent 22rem),linear-gradient(#ffffff03 1px,transparent 1px),linear-gradient(90deg,#ffffff03 1px,transparent 1px); }
+    #log:empty::before { width:min(900px,calc(100% - 40px)); height:360px; padding:0 34px; display:flex; align-items:center; justify-content:center; text-align:center; border:1px solid #2c6078; border-radius:28px; background:radial-gradient(circle at 50% 42%,#2ca9a333,transparent 13rem),linear-gradient(145deg,#102a3bde,#0a1725e6); box-shadow:0 28px 80px #0008,inset 0 1px 0 #ffffff15; color:#e3f7ff; font-size:21px; line-height:1.6; }
+    #log:empty::after { bottom:calc(50% - 188px); color:#73dbd4; font-size:10px; letter-spacing:.16em; }
+
+    #composer { margin:0 18px 18px; padding:14px; gap:10px; border:1px solid #29465a; border-radius:18px; background:linear-gradient(145deg,#101e2bfa,#0a141ff5); box-shadow:0 18px 45px #0008; }
+    #input { min-height:48px; padding:13px 15px; border-color:#2e4b60; border-radius:13px; background:#08131e; color:#f0f8fc; box-shadow:inset 0 1px 8px #0005; }
+    #input:focus { border-color:#5b9fb1; box-shadow:0 0 0 3px #56c9c022,inset 0 1px 8px #0005; }
+    .inputrow { gap:9px; }
+    .micbtn, #sendBtn { min-width:46px; min-height:46px; border-radius:13px; }
+    .micbtn { border-color:#31536b!important; background:#142638!important; }
+    .micbtn:hover { border-color:#62c4c0!important; color:#dffffc; }
+    #sendBtn { background:linear-gradient(135deg,#4d8cff,#2e63df); box-shadow:0 8px 20px #255ad866; }
+    .controls { gap:7px; padding-top:10px; border-top:1px solid #1e3447; }
+    .ctlpills { gap:6px; }
+    .pill, .controls button.ghost, #attach { min-height:34px; padding:7px 10px; border-radius:999px; border-color:#29465a; background:#101f2e; color:#aac0d0; font-size:11.5px; }
+    .pill:hover, .controls button.ghost:hover, #attach:hover { border-color:#5a90a3; background:#183044; color:#ecffff; }
+    .pill.on { border-color:#668cff; background:#1c3b71; color:#eff5ff; }
+    #status { color:#80a8ba; font-size:11px; }
+    #usageBtn { color:#9bc0ce; }
+    #solutionBar { border-color:#4777bd; border-radius:12px; background:linear-gradient(90deg,#1b3d6b,#142940); box-shadow:inset 3px 0 0 #6f9cff; }
+    #wfRun, #bgJobs .bgj, #queueRow .qitem { border-color:#2c4a60; border-radius:12px; background:#0c1b29; }
+
+    /* Todas as superfícies laterais obedecem ao mesmo cabeçalho de contexto. */
+    #filePanel, #treePanel, #termPanel, #workPanel, #brwPanel, #designPanel { background:linear-gradient(180deg,#0e1a26,#09121b); border-color:#29465a; box-shadow:-24px 0 60px #0008; }
+    #filePanel .fphead, #treePanel .fphead, .termhead, .workhead, .brwhead, #designPanel .fphead { min-height:68px; padding:13px 16px; background:linear-gradient(135deg,#122334,#0c1722); border-bottom:1px solid #29465a; }
+    #filePanel .fphead > button, #treePanel .fphead > button, .termhead button, .workhead button, .brwhead button, #designPanel .fphead button { min-height:36px; border-color:#2e5067; border-radius:10px; background:#142536; }
+    #filePanel .fpname, #treePanel .fpname { font-size:14px; color:#e5f1f8; }
+    #filePanel .fpmeta { padding:9px 16px; background:#0a151f; border-bottom-color:#1f384b; font-size:11.5px; }
+    #filePanel .fpview, .edtabs, .termtabs, .worktabs, .brwtabs { border-color:#274257; background:#09141f; }
+    #filePanel .fpview button, .worktabs button { padding:7px 10px; color:#90a8bb; }
+    #filePanel .fpview button.on, .worktabs button[aria-selected="true"] { background:#1c4061; color:#ecfaff; }
+    #treePanel .fphead b, .termhead .tmtitle b, .workhead .wtitle, .brwtitle { color:#edf8fc; }
+    .treesearch { padding:10px 12px; border-bottom-color:#203a4f; }
+    .treesearch input, #designUrl { background:#08131e; border-color:#2d4d62; border-radius:10px; padding:9px 11px; }
+    #treeBody { background:#09141f; padding:10px 8px!important; }
+    #treeBody .trow { min-height:32px; padding:7px 8px; border-radius:8px; color:#a9bdcd; }
+    #treeBody .trow:hover { background:#142b3d; color:#eef9ff; }
+    #treeBody .trow.tsel { background:#1c3d5f; box-shadow:inset 3px 0 0 var(--accent-2); }
+    #fileBody, .filebody { background:#07111a; }
+    .filebody { padding:18px 0; font-size:13px; line-height:1.65; }
+    .filebody .frow, .filebody .dline { padding-inline:18px; }
+    .filebody .frow:hover { background:#122536; }
+    .filebody .frow.selrange { background:#173b5b; }
+    #termPanel { background:#050a10; }
+    .termhead { background:linear-gradient(135deg,#101e2d,#08121b); }
+    .termhead .tmtitle span { margin-top:3px; color:#7f9bad; font-size:11px; }
+    #termTabs { background:#07111a; }
+    #termBody { background:radial-gradient(circle at 35% 25%,#14304a22,transparent 25rem),#050a10; }
+    .termempty { gap:10px; padding:28px; border:1px dashed #2c536b; border-radius:16px; background:#0c1926aa; color:#90a9bb; }
+    .termempty b { color:#e9f6fb; font-size:16px; }
+    #brwPanel { background:#07111a; }
+    .brwhead, .brwbar { background:linear-gradient(135deg,#112031,#09131e); }
+    .brwbar { padding:9px 12px; border-bottom-color:#29465a; }
+    #brwUrl { min-height:38px; background:#07111a; border-color:#2c5066; border-radius:10px; }
+    .brwstage { background:radial-gradient(circle at center,#15345022,transparent 30rem),#050a10; }
+    .brwempty { padding:32px; }
+    .brwempty b { font-size:16px; }
+    #designPanel { background:#0b1722; }
+    #designHost { margin:14px; border:1px solid #2b4e63; border-radius:16px; box-shadow:0 16px 40px #0005; overflow:hidden; }
+    #designCompose { margin:0 14px 14px; padding:14px; border:1px solid #2a465b; border-radius:16px; background:#101f2d; }
+    .designpick, #designNote { border-color:#2d5065; border-radius:11px; background:#0a151f; }
+
+    /* Trabalhos vira um painel de acompanhamento, não uma lista técnica solta. */
+    #workPanel { background:linear-gradient(180deg,#0d1a26,#08111a); }
+    .workhead { min-height:72px; padding:14px 16px; }
+    .workhead .wtitle { font-size:16px; }
+    #workLive { color:var(--success); font-size:10px; letter-spacing:.08em; text-transform:uppercase; }
+    .workfilters { gap:7px; padding:12px 16px 9px; background:#0a151f; border-bottom-color:#20394c; }
+    .workfilters button { min-height:36px; border-radius:999px; padding:7px 12px; background:#102131; border-color:#29465b; color:#8ea9ba; }
+    .workfilters button[aria-pressed="true"] { background:#1e4567; border-color:#65a1c6; color:#effaff; box-shadow:0 5px 16px #0b2d4b66; }
+    .workscope { gap:9px; padding:12px 16px; background:#0b1722; border-bottom-color:#213c50; }
+    .workscope label { color:#6f94aa; font-size:9.5px; letter-spacing:.1em; }
+    .workscope select, .workscope input { min-height:38px; margin-top:5px; border-radius:10px; border-color:#2b4a60; background:#07131e; }
+    .worklayout { grid-template-columns:minmax(250px,38%) minmax(0,1fr); }
+    .worktreewrap { background:#091520; border-right-color:#244258; }
+    #workTree { padding:12px 10px; }
+    .worknode { min-height:38px; padding:8px 10px; border:1px solid transparent; border-radius:10px; color:#a9bfce; }
+    .worknode:hover { background:#142a3c; border-color:#2b4d63; color:#eefaff; }
+    .worknode.active { background:#1b3d5c; border-color:#4a83a5; box-shadow:inset 3px 0 0 var(--accent); color:#f2fbff; }
+    .workdetail { background:linear-gradient(180deg,#0d1925,#09131d); }
+    .workdetailhead { padding:18px 20px 12px; background:#0d1a27; border-bottom-color:#28475b; }
+    #workNodeTitle { font-size:18px; letter-spacing:-.02em; }
+    #workDetailBody { padding:16px 20px; }
+    .workempty { min-height:240px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; border:1px dashed #2d566d; border-radius:16px; background:radial-gradient(circle,#15334a55,transparent 70%),#0b1824; color:#93aabd; text-align:center; }
+    .workempty .weicon { display:grid; place-items:center; width:52px; height:52px; border:1px solid #4a7e95; border-radius:17px; background:#153349; font-size:24px; }
+
+    /* Modais e tarefas: mesma hierarquia de título, contexto e ação. */
+    .modal { background:#02060bcc; backdrop-filter:blur(16px) saturate(1.15); padding:22px; }
+    .modal .card { border:1px solid #2b485c; border-radius:18px; background:linear-gradient(145deg,#121f2c,#0c151f); box-shadow:var(--shadow),inset 0 1px 0 #ffffff10; padding:22px; gap:14px; }
+    .modal .card > .row:first-child, .personal-query-head, .personal-action-head, .sihead, .help-head, .settings-head { min-height:42px; }
+    .modal .card b { color:#eef8fc; letter-spacing:-.015em; }
+    .modal label { color:#93aabd; font-size:12px; }
+    .modal input:not([type="checkbox"]), .modal select, .modal textarea { min-height:40px; background:#08131e; border-color:#2d4b61; border-radius:10px; color:#eaf5fa; padding:9px 11px; }
+    .modal input:not([type="checkbox"]):focus, .modal select:focus, .modal textarea:focus { border-color:#5b9fb1; box-shadow:0 0 0 3px #56c9c022; }
+    .modal .ghost { background:#122334; border-color:#2d4d62; color:#c5d8e5; }
+    .modal .ghost:hover { background:#193449; border-color:#5b8aa3; }
+    .modal .card > .row:last-child { padding-top:10px; margin-top:2px; border-top:1px solid #203a4e; }
+    #searchModal .searchmodalcard { width:min(760px,100%); padding:24px; }
+    #searchModal .searchmodalcard > .row:first-child { padding-bottom:4px; }
+    #searchModal .searchmodalcard > .row:first-child b { font-size:17px; }
+    #searchModal .searchmodalcard input#searchInput { min-height:48px; font-size:15px; }
+    #searchModal .searchmodalcard select { min-height:38px; }
+    #searchModal .searchmodalcard #searchResults { margin-top:5px; max-height:min(48dvh,420px); overflow:auto; border-top:1px solid #203b4f; }
+    #personalModal .personal-query-card { width:min(920px,100%); padding:0; overflow:hidden; gap:0; }
+    #personalModal .personal-query-head { padding:20px 22px 16px; background:linear-gradient(135deg,#17344b,#0f1c2a); border-bottom:1px solid #2c5066; }
+    #personalModal #personalModalTitle { font-size:18px; }
+    #personalModal .personal-query-head .personal-note { margin-top:4px; }
+    #personalModal .personal-query-controls, #personalModal .personal-query-reference, #personalModal .personal-inline-actions { padding-inline:22px; }
+    #personalModal .personal-query-controls { display:grid; grid-template-columns:minmax(150px,.6fr) minmax(260px,1fr) auto; align-items:end; gap:12px; padding-top:20px; }
+    #personalModal .personal-query-controls button { min-height:42px; }
+    #personalModal .personal-query-reference { display:grid; grid-template-columns:minmax(220px,.5fr) minmax(220px,1fr) auto; align-items:end; gap:12px; padding-top:14px; }
+    #personalModal .personal-reference-hint, #personalModal #personalReferenceHint { margin:12px 22px 0; padding:10px 12px; border:1px solid #24475b; border-radius:10px; background:#0b1a28; }
+    #personalModal #personalResults, #personalModal #personalMap, #personalModal #personalDiagnostics { margin:14px 22px 0; }
+    #personalModal #personalResults { max-height:min(42dvh,360px); overflow:auto; }
+    #personalModal .personal-inline-actions { padding-top:14px; padding-bottom:16px; }
+    #personalModal .personal-view-switch { display:flex; gap:4px; padding:4px; border:1px solid #29475a; border-radius:11px; background:#09141f; }
+    #personalModal .personal-view-switch button { min-width:38px; min-height:34px; }
+    #canvasModal .card, #sessionInfo .sicard, #memoryModal .card, #helpSheet .help-card { width:min(700px,100%); }
+    #sessionInfo .sihead, #helpSheet .help-head { padding:18px 20px; background:linear-gradient(135deg,#17344b,#0f1c2a); }
+
+    /* Configurações continuam extensas, mas cada seção passa a parecer um painel de produto. */
+    #settings .settings-card { width:min(1180px,100%); max-height:min(92dvh,calc(var(--safe-height) - 26px)); border-radius:22px; }
+    #settings .settings-head { padding:18px 22px; background:linear-gradient(135deg,#132538,#0c1722); border-bottom-color:#29485c; }
+    #settings .settings-title { font-size:20px; }
+    #settings .settings-context { color:#75b3bf; font-size:11px; letter-spacing:.04em; }
+    #settings .settings-body { background:#0a141e; }
+    #settings .settings-nav { padding:16px 12px; background:#09131d; border-right-color:#203b4e; }
+    #settings .settings-search input, #settings .settings-section-select { min-height:42px; border-color:#2b4b61; border-radius:11px; background:#07131e; }
+    #settings .snav { min-height:38px; padding:8px 11px; border:1px solid transparent; border-radius:10px; color:#9cb2c3; text-align:left; }
+    #settings .snav:hover { border-color:#2d4d62; background:#14283a; color:#eef9ff; }
+    #settings .snav.on { border-color:#4d83a5; background:linear-gradient(90deg,#1b3d5b,#132a3d); color:#f0fbff; box-shadow:inset 3px 0 0 var(--accent); }
+    #settings .settings-panels { padding:24px 30px 120px; background:radial-gradient(circle at 85% 0,#1a4a6222,transparent 25rem),#0c1721; }
+    #settings .spanel > label:not(.row), #settings .spanel .personal-grid > label, #settings .spanel .routine-grid > label { padding:12px 14px; border:1px solid #203b4e; border-radius:12px; background:#0f1c29; }
+    #settings .spanel > label:not(.row):hover, #settings .spanel .personal-grid > label:hover, #settings .spanel .routine-grid > label:hover { border-color:#355d75; background:#122536; }
+    #settings .spanel .sec { color:#70c8c3; font-size:10px; letter-spacing:.15em; border-bottom:1px solid #234358; padding-bottom:8px; margin-top:22px; }
+    #settings .personal-form, #settings .personal-policy, #settings .personal-category-erase, #settings .personal-advanced { border-color:#29485c; border-radius:14px; background:#0e1c29; }
+    #settings .personal-list .personal-row { border-color:#25455a; background:#0e1b28; }
+    #settings .settings-footer { margin:0 18px 18px; border-color:#34566d; background:#0d1b28f5; box-shadow:0 -18px 45px #0009; }
+
+    /* Escala menor: os painéis continuam respirando sem criar uma coluna comprimida. */
+    @media (max-width:980px) {
+      #personalModal .personal-query-controls, #personalModal .personal-query-reference { grid-template-columns:1fr 1fr; }
+      #personalModal .personal-query-controls label:nth-child(2) { grid-column:1 / -1; }
+      #personalModal .personal-query-controls button { grid-column:2; }
+      #personalModal .personal-query-reference button { grid-column:2; }
+      #settings .settings-panels { padding-inline:20px; }
+    }
+    @media (max-width:760px) {
+      #side { width:86vw; max-width:360px; padding:14px; transform:translateX(-110%); }
+      #side.open { transform:none; }
+      #center > header { min-height:62px; padding:10px 12px; }
+      #center > header .blbl { display:none; }
+      #log { padding:24px 14px 24px; background-size:32px 32px; }
+      #log:empty::before { width:calc(100% - 12px); height:280px; padding:0 22px; font-size:17px; border-radius:22px; }
+      #log:empty::after { bottom:calc(50% - 148px); font-size:9px; }
+      #composer { margin:0 9px 9px; padding:10px; border-radius:15px; }
+      #input { min-height:46px; font-size:16px; }
+      .controls { align-items:stretch; flex-wrap:wrap; }
+      .ctlpills { width:100%; order:2; overflow-x:auto; flex-wrap:nowrap; padding-bottom:2px; }
+      .ctlpills .pill { flex:none; }
+      #usageBtn { order:3; }
+      #stopBtn { order:4; }
+      #settings .settings-card { max-height:100%; border-radius:0; }
+      #settings .settings-head { padding:14px 16px; }
+      #settings .settings-body { display:block; overflow:hidden; }
+      #settings .settings-nav { border-right:0; border-bottom:1px solid #203b4e; padding:10px 12px; }
+      #settings .settings-panels { padding:16px 14px 100px; }
+      #settings .settings-footer { margin:0; border-radius:0; }
+      #personalModal .personal-query-card { max-height:100%; border-radius:0; }
+      #personalModal .personal-query-controls, #personalModal .personal-query-reference { display:flex; flex-direction:column; align-items:stretch; padding-inline:16px; }
+      #personalModal .personal-query-controls button, #personalModal .personal-query-reference button { width:100%; }
+      #personalModal .personal-query-head { padding:16px; }
+      #personalModal .personal-query-controls { padding-top:16px; }
+      #personalModal .personal-query-reference { padding-top:12px; }
+      #personalModal #personalResults, #personalModal #personalMap, #personalModal #personalDiagnostics { margin-inline:16px; }
+      #workPanel .workfilters { flex-wrap:nowrap; overflow-x:auto; }
+      #workPanel .worklayout { grid-template-columns:1fr; }
+      #workPanel .worktreewrap, #workPanel .workdetail { min-height:0; }
+      #settings .spanel > label:not(.row), #settings .spanel .personal-grid > label, #settings .spanel .routine-grid > label { padding:11px 12px; }
+
+      /* Os atalhos são navegação primária: duas colunas evitam que o último destino
+         escape da viewport e mantêm rótulos legíveis em vez de uma fileira de ícones. */
+      #quickRow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:2px 0; }
+      #quickRow .link, #quickRow #termMenuBtn { width:auto; min-width:0; min-height:44px; height:auto; flex:none; justify-content:flex-start; gap:7px; padding:8px 9px; border:1px solid #29465a; border-radius:11px; text-align:left; }
+      #quickRow .link .qic { width:22px; min-width:22px; margin:0; font-size:16px; }
+      #quickRow .link .qtx { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; }
+      #quickRow .link#cockpitBtn { grid-column:1 / -1; }
+      #quickRow .link#cockpitBtn .qtx { font-size:12px; }
+    }
+
+    /* v5.1 · correção de hierarquia nas telas compactas
+       A lista de sessões é uma superfície de trabalho, não um detalhe entre atalhos e rodapé.
+       O spacer antigo dividia o espaço restante com o histórico e deixava só duas linhas visíveis
+       mesmo quando havia várias sessões. O contexto e as configurações continuam abaixo da lista;
+       quem rola é a própria lista, sem empurrar o menu inteiro para fora da tela. */
+    #side > .spacer { display:none; flex:0 0 0; }
+    #recPane, #filesPane { min-height:140px; }
+
+    /* A largura da rail comporta duas colunas de comandos curtos. Isso reduz a área fixa de
+       navegação sem esconder destinos e entrega ao histórico a altura que ele realmente precisa. */
+    #quickRow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+    #quickRow .link { min-width:0; overflow:hidden; }
+    #quickRow .link .qtx { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #quickRow .link#cockpitBtn { grid-column:auto; }
+
+    /* Rail compacta: os destinos continuam fáceis de reconhecer e o botão de nova sessão não
+       pode quebrar o rótulo em uma coluna de 76px. O histórico já está oculto nesse modo, então
+       o espaço flexível volta a empurrar Configurações para o rodapé. */
+    #app.cockpit-rail-compact #side > .spacer { display:block; flex:1 1 auto; min-height:12px; }
+    #app.cockpit-rail-compact #side #newSess {
+      min-height:44px;
+      height:44px;
+      padding:0;
+      font-size:0;
+      line-height:1;
+      display:grid;
+      place-items:center;
+    }
+    #app.cockpit-rail-compact #side #newSess::before { content:'＋'; font-size:25px; line-height:1; }
+    #app.cockpit-rail-compact #side #quickRow {
+      display:flex;
+      flex-direction:column;
+      align-items:stretch;
+      gap:5px;
+    }
+    #app.cockpit-rail-compact #side #quickRow .link {
+      width:100%;
+      min-width:0;
+      min-height:42px;
+      height:42px;
+      flex:none;
+      justify-content:center;
+      padding:0;
+      text-align:center;
+    }
+    #app.cockpit-rail-compact #side #quickRow .link .qic { margin:0; }
+
+    /* O shell nativo já informa a área segura, mas o app ainda ocupava o viewport inteiro e a
+       barra Android cobria o compositor. O conteúdo precisa terminar antes da navegação do SO;
+       os overlays que já usam top/bottom safe continuam alinhados com essa mesma caixa. */
+    html.native-shell #app { height:var(--safe-height); }
+
+    /* No celular o Cockpit mantém o destaque visual, mas não precisa ocupar uma linha inteira:
+       liberar essa célula devolve uma linha útil para o histórico sem remover nenhum destino. */
+    @media (max-width:760px) {
+      #quickRow .link#cockpitBtn { grid-column:auto; }
+      #side { overscroll-behavior:contain; }
+      #recents, #files { scrollbar-width:thin; }
+
+      /* O composer é o rodapé da conversa. Ele não pode crescer por quebra de controles nem
+         ultrapassar a largura útil quando recebe margem lateral. */
+      #composer { width:auto; max-width:none; margin-inline:9px; }
+      #composer .controls { flex-wrap:nowrap; max-height:42px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; }
+      #composer .controls::-webkit-scrollbar { display:none; }
+      #composer .controls > * { flex:0 0 auto; }
+      #composer .controls .spacer { display:none; }
+      #composer .controls #attach,
+      #composer .controls #aiBtn,
+      #composer .controls #cwdBtn,
+      #composer .controls #designBtn,
+      #composer .controls #solutionBtn,
+      #composer .controls #wfStepBtn,
+      #composer .controls #speak,
+      #composer .controls #usageBtn,
+      #composer .controls #stopBtn { flex:0 0 40px; width:40px; min-width:40px; min-height:40px; height:40px; padding:0; justify-content:center; }
+
+      /* A barra de voz informa o estado; navegação secundária cabe em dois comandos curtos.
+         O chat de tarefas continua disponível, mas não compete com o compositor como uma faixa
+         de ações primárias. */
+      .conversation-bar { display:grid!important; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto auto!important; gap:5px!important; align-items:center!important; padding:0!important; min-width:0; }
+      .conversation-bar select { width:100%; min-width:0!important; min-height:34px; padding:5px 8px; font-size:11px; }
+      .conversation-bar small { min-width:0!important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10.5px; line-height:1.25; }
+      .conversation-bar button { min-width:0!important; min-height:34px; width:auto!important; padding:5px 7px; font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    }
+
+    .msg.bot.summary-result { width:min(92%,760px); max-width:min(92%,760px); padding:13px 15px; border-color:#4d75a8; background:linear-gradient(145deg,#142943,#0f1d2c); }
+    .summary-result-head { display:flex; align-items:center; justify-content:space-between; gap:10px; min-width:0; padding-bottom:8px; border-bottom:1px solid #ffffff12; }
+    .summary-result-head strong { min-width:0; color:#e8f3ff; font-size:12px; letter-spacing:.01em; }
+    .summary-result-head span { flex:none; color:#8fb1d0; font:9px ui-monospace,monospace; text-transform:uppercase; letter-spacing:.08em; }
+    .summary-result-body { margin-top:10px; color:#eef7ff; white-space:pre-wrap; line-height:1.5; overflow-wrap:anywhere; }
+    .summary-result-note { margin-top:10px; color:#9eb7cb; font-size:10.5px; line-height:1.35; }
+    .summary-result-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:11px; }
+    .summary-result-actions button { min-height:30px; padding:6px 9px; border:1px solid #315676; border-radius:8px; color:#bcd9f2; background:#102338; font-size:10.5px; cursor:pointer; }
+    .summary-result-actions button:hover { border-color:#64c5c0; color:#edfffd; background:#17333d; }
+
+    /* v5.1 · cockpit orienta; conversa continua sendo a superfície de trabalho. */
+    #log:empty::before { content:'Escolha uma sessão para continuar.\A \A Abra o histórico ao lado para recuperar a conversa completa ou crie uma nova sessão.'; width:min(620px,calc(100% - 32px)); height:auto; min-height:0; padding:28px 30px; border-radius:20px; background:linear-gradient(145deg,#102a3bde,#0a1725e6); box-shadow:0 18px 52px #0005,inset 0 1px 0 #ffffff12; font-size:15px; line-height:1.45; }
+    #log:empty::after { content:'HISTÓRICO  ·  NOVA SESSÃO  ·  COCKPIT'; margin:-2px auto 14px; color:#73dbd4; font-size:9px; letter-spacing:.14em; }
+    #cockpitPanel .cockpit-prod-presence { grid-template-columns:minmax(180px,.58fr) minmax(0,1.42fr); }
+    #cockpitPanel .cockpit-prod-presence .cockpit-presence-copy h2 { max-width:700px; }
+    #cockpitPanel .cockpit-presence-meta > span:first-child { color:#7f9bb1; }
+    @media (max-width:700px) {
+      #log:empty::before { width:calc(100% - 10px); padding:22px 18px; border-radius:17px; font-size:14px; }
+      #log:empty::after { margin:-1px auto 10px; font-size:8px; }
+      .msg.bot.summary-result { width:100%; max-width:100%; padding:11px 12px; }
+      .summary-result-body { font-size:14px; line-height:1.42; }
+      .summary-result-note { font-size:10px; }
+      .summary-result-actions button { min-height:32px; flex:1 1 auto; }
+      #cockpitPanel .cockpit-prod-shell { padding:0 10px 18px; }
+      #cockpitPanel .cockpit-prod-head { min-height:58px; gap:8px; padding:9px 0; }
+      #cockpitPanel .cockpit-prod-brand { min-width:36px; }
+      #cockpitPanel .cockpit-prod-brand > div { display:none; }
+      #cockpitPanel .cockpit-prod-orb { width:34px; height:34px; }
+      #cockpitPanel .cockpit-prod-head-copy h1 { font-size:19px; }
+      #cockpitPanel .cockpit-prod-head-copy p { display:none; }
+      #cockpitPanel .cockpit-prod-actions { width:auto; flex:0 0 auto; gap:5px; }
+      #cockpitPanel .cockpit-prod-actions .ghost { flex:none; min-height:32px; padding:6px 8px; font-size:10px; }
+      #cockpitPanel .cockpit-prefs { top:calc(100% + 6px); right:0; width:min(330px,calc(100vw - 20px)); }
+      #cockpitPanel .cockpit-prod-content { padding-top:10px; }
+      #cockpitPanel .cockpit-prod-presence { display:grid; grid-template-columns:82px minmax(0,1fr); gap:10px; min-height:0; padding:10px; border-radius:16px; }
+      #cockpitPanel .cockpit-presence-visual { min-height:88px; border-radius:12px; }
+      #cockpitPanel .cockpit-presence-ring.ring-a { width:76px; height:76px; }
+      #cockpitPanel .cockpit-presence-ring.ring-b { width:55px; height:55px; }
+      #cockpitPanel .cockpit-presence-core { width:43px; height:43px; font-size:15px; box-shadow:0 0 0 5px #0c263eaa,0 0 18px var(--cp-glow,#4de1d044),inset 0 0 12px #d7fffb66; }
+      #cockpitPanel .cockpit-presence-wave { right:10%; bottom:13%; height:20px; }
+      #cockpitPanel .cockpit-presence-copy h2 { margin:4px 0 4px; font-size:20px; line-height:1.08; }
+      #cockpitPanel .cockpit-presence-copy > p { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:11px; line-height:1.3; }
+      #cockpitPanel .cockpit-presence-meta { justify-content:flex-start; gap:5px; margin-top:7px; font-size:8.5px; }
+      #cockpitPanel .cockpit-presence-actions { gap:5px; margin-top:8px; }
+      #cockpitPanel .cockpit-presence-actions button { min-height:31px; padding:6px 8px; font-size:10px; }
+      #cockpitPanel .cockpit-briefing { margin-top:10px; padding:10px; border-radius:14px; }
+      #cockpitPanel .cockpit-briefing-head { margin-bottom:8px; }
+      #cockpitPanel .cockpit-briefing-head h3 { font-size:13px; }
+      #cockpitPanel .cockpit-briefing-head > span { font-size:9px; }
+      #cockpitPanel .cockpit-briefing-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+      #cockpitPanel .cockpit-briefing-card { grid-template-columns:24px minmax(0,1fr) 8px; gap:5px; padding:8px; border-radius:10px; }
+      #cockpitPanel .brief-icon { width:23px; height:23px; border-radius:7px; font-size:11px; }
+      #cockpitPanel .cockpit-briefing-card b { font-size:10px; }
+      #cockpitPanel .cockpit-briefing-card small { margin-top:2px; font-size:9.5px; line-height:1.25; }
+      #cockpitPanel .cockpit-briefing-card em { display:none; }
+      #cockpitPanel .cockpit-satellites { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:10px; }
+      #cockpitPanel .cockpit-satellite { grid-template-columns:25px minmax(0,1fr) 8px; gap:6px; padding:8px; border-radius:10px; }
+      #cockpitPanel .cockpit-satellite .sat-icon { width:24px; height:24px; border-radius:7px; font-size:11px; }
+      #cockpitPanel .cockpit-satellite b { font-size:10px; }
+      #cockpitPanel .cockpit-satellite small { margin-top:2px; font-size:9.5px; }
+      #cockpitPanel .cockpit-satellite em { display:none; }
+      #cockpitPanel .cockpit-prod-columns { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-top:10px; }
+      #cockpitPanel .cockpit-prod-card { padding:10px; border-radius:13px; }
+      #cockpitPanel .cockpit-card-head { gap:5px; margin-bottom:8px; }
+      #cockpitPanel .cockpit-card-head h3 { margin-top:4px; font-size:12px; }
+      #cockpitPanel .cockpit-card-head .text-link { font-size:9px; }
+      #cockpitPanel .cockpit-collection { gap:5px; }
+      #cockpitPanel .cockpit-collection button { grid-template-columns:7px minmax(0,1fr); gap:6px; padding:8px; border-radius:9px; }
+      #cockpitPanel .cockpit-collection button > i { width:6px; height:6px; margin-top:4px; }
+      #cockpitPanel .cockpit-collection button strong { font-size:9.5px; line-height:1.25; }
+      #cockpitPanel .cockpit-collection button small { margin-top:2px; font-size:8.5px; line-height:1.25; }
+      #cockpitPanel .cockpit-collection button em { display:none; }
+      #cockpitPanel .cockpit-prod-footer { display:block; margin-top:10px; padding:10px; border-radius:13px; }
+      #cockpitPanel .cockpit-prod-footer > div:first-child { display:none; }
+      #cockpitPanel .cockpit-footer-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; margin-top:0; }
+      #cockpitPanel .cockpit-footer-actions button { width:100%; min-height:31px; padding:6px 5px; font-size:9.5px; }
+    }
+
+    /* v4.2 · a navegação lateral prioriza o histórico; os comandos ficam em uma aba própria.
+       Este bloco vem por último para neutralizar os estilos antigos de rail compacto/grid. */
+    #side { width:314px; min-width:314px; }
+    #sideNavTabs { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr); gap:4px; margin-top:2px; padding:3px; border:1px solid #ffffff14; border-radius:12px; background:#080e15; }
+    .side-nav-tab { min-width:0; min-height:36px; padding:7px 8px; border:1px solid transparent; border-radius:9px; color:#8297aa; background:transparent; font-size:11px; font-weight:700; text-align:center; cursor:pointer; }
+    .side-nav-tab:hover { color:#e6f0f8; background:#ffffff08; }
+    .side-nav-tab.active, .side-nav-tab[aria-selected="true"] { border-color:#4f83ff55; color:#eff6ff; background:#2563eb24; box-shadow:inset 0 -2px #5b8cff; }
+    #sideHistoryPane, #sideCommandsPane { min-height:0; }
+    #sideHistoryPane { display:flex; flex:1 1 auto; flex-direction:column; }
+    #sideCommandsPane { flex:0 0 auto; }
+    #sideHistoryPane[hidden], #sideCommandsPane[hidden] { display:none!important; }
+    #sideHistoryPane #recPane, #sideHistoryPane #filesPane { min-height:0; flex:1 1 auto; }
+    #quickRow { display:flex!important; flex-direction:column!important; gap:3px!important; margin-top:0; }
+    #quickRow .link, #quickRow #termMenuBtn { width:100%!important; min-width:0!important; min-height:39px; flex:0 0 auto!important; justify-content:flex-start!important; padding:8px 10px!important; }
+    #quickRow .qtx { display:block!important; }
+    #app.cockpit-rail-compact #side { width:314px; min-width:314px; padding-inline:12px; }
+    #app.cockpit-rail-compact #side .rail-brand { justify-content:flex-start; }
+    #app.cockpit-rail-compact #side .rail-brand-copy,
+    #app.cockpit-rail-compact #side .rail-section-label,
+    #app.cockpit-rail-compact #side .qtx,
+    #app.cockpit-rail-compact #side .ltab-label,
+    #app.cockpit-rail-compact #side #recToolbar,
+    #app.cockpit-rail-compact #side #settingsBtn .rail-text { display:flex!important; }
+    #app.cockpit-rail-compact #side .rail-section-label { display:block!important; }
+    #app.cockpit-rail-compact #side #listTabs { display:flex!important; }
+    #app.cockpit-rail-compact #side #recPane { display:flex!important; }
+    #app.cockpit-rail-compact #side #filesPane.hidden { display:none!important; }
+    #app.cockpit-rail-compact #side #settingsBtn { display:flex!important; justify-content:flex-start; padding-inline:12px; }
+    #app.cockpit-rail-compact #side #quickRow .link { justify-content:flex-start!important; padding-inline:10px!important; }
+    #app.cockpit-rail-compact #side #newSess { min-height:42px; height:auto; padding:10px 12px; font-size:13px; display:flex; }
+    #app.cockpit-rail-compact #side #newSess::before { content:none; }
+    @media (max-width:760px) {
+      #side, #app.cockpit-rail-compact #side { width:86vw; min-width:0; max-width:360px; padding:14px; }
+      #quickRow { display:flex!important; flex-direction:column!important; }
+    }
   </style>
 </head>
 <body>
@@ -1590,32 +2294,48 @@
   <div id="app">
     <div id="backdrop" class="hidden"></div>
     <aside id="side">
-      <button id="sideClose" class="ghost" title="Fechar menu">✕</button>
+      <div class="rail-brand" id="railBrand">
+        <span class="rail-mark" aria-hidden="true">J</span>
+        <span class="rail-brand-copy"><strong>JARVIS</strong><span><i id="railPresenceDot" aria-hidden="true"></i><span id="railPresenceLabel">pronto para conversar</span></span></span>
+        <button id="railToggleBtn" class="ghost" type="button" title="Recolher barra lateral" aria-label="Recolher barra lateral">⇥</button>
+        <button id="sideClose" class="ghost" type="button" title="Fechar menu" aria-label="Fechar menu">✕</button>
+      </div>
       <div id="machineBar" style="display:none"></div>
-      <button id="newSess" data-i18n="newSession">＋ Nova sessão</button>
-      <div id="quickRow">
-        <div class="link" id="searchBtn" title="Buscar texto e contexto entre sessões"><span class="qic">🔎</span><span class="qtx" data-i18n="searchSessions">buscar entre sessões</span></div>
-        <div class="link" id="digestBtn" title="Gerar panorama falado do que está acontecendo nas sessões"><span class="qic">🎧</span><span class="qtx" data-i18n="whatsUp">o que está rolando</span></div>
-        <button type="button" class="link" id="workBtn" title="Acompanhar trabalhos, subagentes, filas e processos em background"><span class="qic">🧩</span><span class="qtx" data-i18n="works">Trabalhos</span><span id="workBadge" class="wbadge hidden" aria-hidden="true"></span></button>
-        <button type="button" class="link" id="termMenuBtn" title="Abrir terminal nesta máquina e pasta"><span class="qic">⌘</span><span class="qtx">Terminal</span></button>
-        <button type="button" class="link hidden" id="newsBtn" title="Notícias dos seus temas, com as fontes de cada frase"><span class="qic">📰</span><span class="qtx">Notícias</span></button>
-        <button type="button" class="link" id="personalBtn" title="Consultar contexto pessoal consentido"><span class="qic">⌖</span><span class="qtx" data-i18n="personalAssistant">Assistente pessoal</span></button>
+      <button id="newSess" data-i18n="newSession" data-i18n-aria="newSession" data-i18n-title="newSession">＋ Nova sessão</button>
+      <button type="button" class="link rail-main-action" id="cockpitBtn" title="Abrir cockpit de acompanhamento"><span class="qic">◈</span><span class="qtx">Cockpit</span></button>
+      <div id="sideNavTabs" role="tablist" aria-label="Navegação lateral">
+        <button type="button" class="side-nav-tab active" id="sideTabHistory" role="tab" aria-selected="true" aria-controls="sideHistoryPane">Histórico &amp; contexto</button>
+        <button type="button" class="side-nav-tab" id="sideTabCommands" role="tab" aria-selected="false" aria-controls="sideCommandsPane">Comando</button>
       </div>
-      <div id="listTabs">
-        <button type="button" class="ltab active" id="tabRec">🕘 Histórico<span class="tcnt" id="recCnt"></span></button>
-        <button type="button" class="ltab" id="tabFiles">📄 Arquivos<span class="tcnt" id="filesCnt"></span></button>
-      </div>
-      <div class="pane" id="recPane">
-        <div id="recToolbar"><button type="button" id="recOptsBtn" title="Agrupar, ordenar e filtrar as conversas">⚙ <span id="recOptsLabel">Projeto</span></button></div>
-        <div id="recents"></div>
-        <button id="moreBtn" class="ghost hidden" data-i18n="showMore">Mostrar mais</button>
-      </div>
-      <div class="pane hidden" id="filesPane">
-        <div id="files"></div>
-        <button id="filesMore" class="ghost hidden" data-i18n="showMore">Mostrar mais</button>
-      </div>
+      <section id="sideHistoryPane" role="tabpanel" aria-labelledby="sideTabHistory">
+        <div class="rail-section-label rail-section-label-spaced">Histórico &amp; contexto</div>
+        <div id="listTabs">
+          <button type="button" class="ltab active" id="tabRec"><span class="ltab-icon" aria-hidden="true">🕘</span><span class="ltab-label">Histórico</span><span class="tcnt" id="recCnt"></span></button>
+          <button type="button" class="ltab" id="tabFiles"><span class="ltab-icon" aria-hidden="true">📄</span><span class="ltab-label">Arquivos</span><span class="tcnt" id="filesCnt"></span></button>
+        </div>
+        <div class="pane" id="recPane">
+          <div id="recToolbar"><button type="button" id="recOptsBtn" title="Agrupar, ordenar e filtrar as conversas">⚙ <span id="recOptsLabel">Projeto</span></button></div>
+          <div id="recents"></div>
+          <button id="moreBtn" class="ghost hidden" data-i18n="showMore">Mostrar mais</button>
+        </div>
+        <div class="pane hidden" id="filesPane">
+          <div id="files"></div>
+          <button id="filesMore" class="ghost hidden" data-i18n="showMore">Mostrar mais</button>
+        </div>
+      </section>
+      <section id="sideCommandsPane" role="tabpanel" aria-labelledby="sideTabCommands" hidden>
+        <div class="rail-section-label rail-section-label-spaced">Comando</div>
+        <div id="quickRow">
+          <button type="button" class="link" id="searchBtn" title="Buscar texto e contexto entre sessões"><span class="qic">🔎</span><span class="qtx" data-i18n="searchSessions">buscar entre sessões</span></button>
+          <button type="button" class="link" id="digestBtn" title="Gerar panorama falado do que está acontecendo nas sessões"><span class="qic">🎧</span><span class="qtx" data-i18n="whatsUp">o que está rolando</span></button>
+          <button type="button" class="link" id="workBtn" title="Acompanhar trabalhos, subagentes, filas e processos em background"><span class="qic">🧩</span><span class="qtx" data-i18n="works">Trabalhos</span><span id="workBadge" class="wbadge hidden" aria-hidden="true"></span></button>
+          <button type="button" class="link" id="termMenuBtn" title="Abrir terminal nesta máquina e pasta"><span class="qic">⌘</span><span class="qtx">Terminal</span></button>
+          <button type="button" class="link hidden" id="newsBtn" title="Notícias dos seus temas, com as fontes de cada frase"><span class="qic">📰</span><span class="qtx">Notícias</span></button>
+          <button type="button" class="link" id="personalBtn" title="Consultar contexto pessoal consentido"><span class="qic">⌖</span><span class="qtx" data-i18n="personalAssistant">Assistente pessoal</span></button>
+        </div>
+      </section>
       <div class="spacer"></div>
-      <button id="settingsBtn" class="ghost" data-i18n="settings">⚙ Configurações</button>
+      <button id="settingsBtn" class="ghost" title="Abrir configurações"><span class="rail-icon" aria-hidden="true">⚙</span><span class="rail-text" data-i18n="settings">Configurações</span></button>
     </aside>
     <div id="center">
       <header>
@@ -1654,7 +2374,7 @@
         <div class="inputrow">
           <textarea id="input" rows="1" placeholder="Fale ou digite…" autocomplete="off"></textarea>
           <button type="button" id="micCancel" class="ghost micbtn hidden danger" title="Descartar áudio (não envia)">✕</button>
-          <button type="button" id="mic" class="ghost micbtn" title="Falar" aria-label="Falar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"></path><path d="M19 11a7 7 0 0 1-14 0"></path><path d="M12 18v3"></path><path d="M8 21h8"></path></svg></button>
+          <button type="button" id="mic" class="ghost micbtn" title="Pressione para falar" aria-label="Falar agora"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="currentColor" opacity=".12" stroke="none"></circle><rect x="9" y="4.5" width="6" height="10" rx="3"></rect><path d="M19 11a7 7 0 0 1-14 0"></path><path d="M12 18v3"></path><path d="M8.5 21h7"></path><path d="M5.5 5.5 7 7"></path><path d="m19 5.5-1.5 1.5"></path></svg></button>
           <button type="submit" id="sendBtn" title="Enviar" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"></path><path d="M22 2 11 13"></path></svg></button>
         </div>
         <div class="controls">
@@ -1699,6 +2419,18 @@
       </div>
       <div id="edTabs" class="edtabs hidden" role="tablist" aria-label="Arquivos abertos"></div>
       <div id="fileMeta" class="fpmeta"></div>
+      <div id="fileGitBar" class="gitbar hidden" aria-label="Comparação Git">
+        <button id="fileGit" class="ghost" type="button" title="Comparar este arquivo com o Git">Git</button>
+        <select id="fileGitCompare" aria-label="Comparação Git">
+          <option value="working-tree">Working tree</option>
+          <option value="staged">Staged</option>
+          <option value="head-parent">HEAD vs pai</option>
+          <option value="commit">Commit escolhido</option>
+        </select>
+        <input id="fileGitCommit" type="text" placeholder="SHA do commit" autocomplete="off" spellcheck="false" aria-label="Commit Git">
+        <button id="fileGitRun" class="ghost" type="button">Ver diff</button>
+        <button id="fileGitHistory" class="ghost" type="button">Histórico</button>
+      </div>
       <div id="edBanner" class="edbanner hidden" role="status"></div>
       <pre id="fileBody" class="filebody"></pre>
       <div id="fileEditor" class="fileeditor"></div>
@@ -1762,6 +2494,13 @@
         <span id="treeRootPath" class="fpname" style="font-weight:400;font-size:11.5px;color:var(--mut)">—</span>
         <button id="treeClose" class="ghost" type="button" title="Fechar">✕</button>
       </div>
+      <div class="workspace-tools">
+        <select id="treeRootSelect" aria-label="Projeto ativo"><option value="">Projetos</option></select>
+        <button id="treeAddRoot" class="ghost" type="button" title="Adicionar pasta raiz">＋</button>
+        <button id="treeRemoveRoot" class="ghost" type="button" title="Remover projeto da lista">−</button>
+        <button id="treeRefresh" class="ghost" type="button" title="Atualizar árvore">↻</button>
+      </div>
+      <div id="treeQuickLinks" class="treequick" aria-label="Links rápidos"></div>
       <form id="treeSearch" class="treesearch hidden" autocomplete="off" role="search">
         <input id="treeSearchQ" type="search" placeholder="Buscar no projeto…" spellcheck="false" enterkeyhint="search" aria-label="Buscar texto nos arquivos do projeto">
         <button id="treeSearchCase" class="ghost" type="button" title="Diferenciar maiúsculas/minúsculas">Aa</button>
@@ -1770,6 +2509,7 @@
       <div id="treeSearchRes" class="treesearchres hidden" aria-live="polite"></div>
       <div id="treeBody" style="flex:1;min-height:0;overflow:auto;font-size:13px;padding:6px 4px">—</div>
     </aside>
+    <div id="workspaceMenu" class="workspace-menu hidden" role="menu"></div>
     <aside id="designPanel" class="hidden" aria-label="Design Mode">
       <div class="fphead">
         <b title="Design Mode">🎯</b>
@@ -1836,6 +2576,34 @@
         </section>
       </div>
       <div id="workAnnounce" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+    </aside>
+    <aside id="cockpitPanel" class="hidden" role="dialog" aria-modal="true" aria-label="Cockpit do Jarvis" aria-hidden="true">
+      <div class="cockpit-prod-shell">
+        <header class="cockpit-prod-head">
+          <div class="cockpit-prod-brand"><span class="cockpit-prod-orb">J</span><div><strong>JARVIS COCKPIT</strong><small>visão · atenção · execução</small></div></div>
+          <div class="cockpit-prod-head-copy"><span id="cockpitEyebrow">Agora · visão operacional</span><h1 id="cockpitTitle">O que está rolando?</h1><p id="cockpitMeta">Sessões, trabalhos e decisões em uma única leitura.</p></div>
+          <div class="cockpit-prod-actions"><button id="cockpitPrefsBtn" class="ghost" type="button" aria-controls="cockpitPrefs" aria-expanded="false">⚙ Aparência</button><button id="cockpitClose" class="ghost" type="button">Voltar ao chat</button></div>
+          <div id="cockpitPrefs" class="cockpit-prefs hidden" role="dialog" aria-label="Preferências visuais do cockpit" aria-hidden="true"><b>Preferências do cockpit</b><div class="cockpit-pref-row"><span>Escala</span><button type="button" data-cockpit-pref="scale" data-value="normal">Normal</button><button type="button" data-cockpit-pref="scale" data-value="large">Grande</button></div><div class="cockpit-pref-row"><span>Densidade</span><button type="button" data-cockpit-pref="density" data-value="comfortable">Confortável</button><button type="button" data-cockpit-pref="density" data-value="compact">Compacta</button></div><div class="cockpit-pref-row"><span>Movimento</span><button type="button" data-cockpit-pref="motion" data-value="full">Completo</button><button type="button" data-cockpit-pref="motion" data-value="reduced">Reduzido</button></div><div class="cockpit-pref-row"><span>Barra</span><button type="button" data-cockpit-pref="rail" data-value="expanded">Aberta</button><button type="button" data-cockpit-pref="rail" data-value="compact">Compacta</button></div></div>
+        </header>
+        <div class="cockpit-prod-content">
+          <section id="cockpitPresence" class="cockpit-prod-presence" data-voice-state="idle" aria-live="polite">
+            <div class="cockpit-presence-visual"><span class="cockpit-presence-ring ring-a"></span><span class="cockpit-presence-ring ring-b"></span><span class="cockpit-presence-core" id="cockpitPresenceGlyph">J</span><span class="cockpit-presence-wave"><i></i><i></i><i></i><i></i><i></i></span></div>
+            <div class="cockpit-presence-copy"><span class="cockpit-kicker">Presença do Jarvis · <b id="cockpitVoiceState">pronto para você</b></span><h2 id="cockpitPresenceTitle">Visão geral pronta.</h2><p id="cockpitPresenceCopy">Sessões, trabalhos e decisões ficam visíveis aqui; o histórico completo continua na conversa correspondente.</p><div class="cockpit-presence-meta"><span>histórico preservado · visão geral</span><span id="cockpitStatusCode">idle</span></div><div class="cockpit-presence-actions"><button id="cockpitListen" class="primary" type="button">◉ Ouvir agora</button><button id="cockpitNext" class="ghost" data-cockpit-action="activity" type="button">Acompanhar agora →</button></div></div>
+          </section>
+          <section class="cockpit-briefing" aria-label="Visão rápida">
+            <div class="cockpit-briefing-head"><div><span class="cockpit-kicker">Visão rápida</span><h3>O que merece seu foco</h3></div><span id="cockpitBriefingMeta">Escolha um detalhe sem sair da conversa.</span></div>
+            <div id="cockpitBriefingGrid" class="cockpit-briefing-grid">
+              <button type="button" class="cockpit-briefing-card" data-cockpit-action="activity"><span class="brief-icon">◷</span><span><b>Agora</b><small data-briefing-copy="now">Abrir acompanhamento de trabalhos</small><em>o que está rolando</em></span><i>→</i></button>
+              <button type="button" class="cockpit-briefing-card" data-cockpit-action="agenda"><span class="brief-icon">◫</span><span><b>Agenda</b><small data-briefing-copy="agenda">Consultar fonte autorizada</small><em>próxima janela do dia</em></span><i>→</i></button>
+              <button type="button" class="cockpit-briefing-card" data-cockpit-action="news"><span class="brief-icon">✦</span><span><b>Radar</b><small data-briefing-copy="news">Notícias com evidência e frescor</small><em>abrir review assistido</em></span><i>→</i></button>
+              <button type="button" class="cockpit-briefing-card" data-cockpit-action="conversation"><span class="brief-icon">!</span><span><b>Decisões</b><small data-briefing-copy="attention">Nenhuma decisão pendente</small><em>responder o que precisa de você</em></span><i>→</i></button>
+            </div>
+          </section>
+           <section class="cockpit-satellites"><button type="button" class="cockpit-satellite" data-cockpit-action="sessions"><span class="sat-icon">☷</span><span><b>Sessões</b><small id="cockpitSessionCount">—</small><em>histórico e filtros</em></span><i>→</i></button><button type="button" class="cockpit-satellite" data-cockpit-action="activity"><span class="sat-icon">◒</span><span><b>Atividade</b><small id="cockpitActivityCount">—</small><em>o que está rolando agora</em></span><i>→</i></button><button type="button" class="cockpit-satellite" data-cockpit-action="ide"><span class="sat-icon">&lt;/&gt;</span><span><b>Arquivos e IDE</b><small id="cockpitIdeState">usar capacidades atuais</small><em>árvore · editor · terminal</em></span><i>→</i></button></section>
+          <div class="cockpit-prod-columns"><section class="cockpit-prod-card"><div class="cockpit-card-head"><div><span class="cockpit-kicker">Histórico recente</span><h3>Sessões recentes</h3></div><button type="button" class="text-link" data-cockpit-action="sessions">Ver todas →</button></div><div id="cockpitSessions" class="cockpit-collection"><div class="cockpit-empty">Carregando sessões do Hub…</div></div></section><section class="cockpit-prod-card"><div class="cockpit-card-head"><div><span class="cockpit-kicker">Estado do trabalho</span><h3>Atividade ao vivo</h3></div><button type="button" class="text-link" data-cockpit-action="activity">Abrir trabalhos →</button></div><div id="cockpitActivity" class="cockpit-collection"><div class="cockpit-empty">Carregando atividade do Hub…</div></div></section></div>
+           <section class="cockpit-prod-footer"><div><span class="cockpit-kicker">Rotas rápidas</span><p>O cockpit organiza o foco; a conversa, os filtros e as ferramentas continuam sendo as superfícies de trabalho.</p></div><div class="cockpit-footer-actions"><button type="button" data-cockpit-action="chat">💬 Chat</button><button type="button" data-cockpit-action="conversation">◫ Tarefas</button><button type="button" data-cockpit-action="digest">🎧 Ouvir panorama</button><button type="button" data-cockpit-action="search">⌕ Buscar</button><button type="button" data-cockpit-action="new">＋ Nova sessão</button><button type="button" data-cockpit-action="settings">⚙ Configurações</button></div></section>
+        </div>
+      </div>
     </aside>
   </div>
 
@@ -2012,7 +2780,7 @@
     <div class="help-body" id="helpSheetBody"></div>
   </div></div>
   <div id="settings" class="modal hidden"><div class="card settings-card">
-    <div class="settings-head"><b class="settings-title">Configurações</b><button type="button" id="settingsHelpBtn" class="ghost helpicon settings-help" title="Ajuda desta seção" aria-label="Ajuda desta seção">?</button><button type="button" id="setX" class="ghost settings-x" title="Fechar" aria-label="Fechar">✕</button></div>
+    <div class="settings-head"><div class="settings-heading"><b class="settings-title">Configurações</b><span id="settingsContext" class="settings-context">Preferências do Jarvis</span></div><button type="button" id="settingsHelpBtn" class="ghost helpicon settings-help" title="Ajuda desta seção" aria-label="Ajuda desta seção">?</button><button type="button" id="setX" class="ghost settings-x" title="Fechar" aria-label="Fechar">✕</button></div>
     <div class="settings-body">
       <nav class="settings-nav" id="setNav">
         <button type="button" id="setSearchToggle" class="settings-search-toggle" aria-label="Procurar"><span aria-hidden="true">🔍</span> <span>Procurar</span></button>
@@ -2040,9 +2808,21 @@
 
         <section class="spanel" data-panel="geral">
           <label><span data-i18n="language">Idioma</span> <select id="setLang"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select></label>
+          <label><span>Links do chat</span> <select id="setLinkOpenMode"><option value="system">Navegador padrão do sistema</option><option value="jarvis">Navegador do Jarvis</option></select></label>
+          <div class="sec">Aparência e acessibilidade</div>
+          <div class="appearance-grid">
+            <label><span>Escala de texto</span><select id="setUiScale"><option value="normal">Normal</option><option value="large">Grande</option></select></label>
+            <label><span>Movimento</span><select id="setUiMotion"><option value="full">Completo</option><option value="reduced">Reduzido</option></select></label>
+          </div>
+          <div class="mut appearance-note">A escala e o movimento valem para o chat, painéis, configurações e cockpit deste dispositivo.</div>
           <div class="sec" data-i18n="secDefaults">Padrões</div>
           <label><span data-i18n="lblAgent">Agente padrão</span> <select id="setAgent"></select></label>
           <label><span data-i18n="lblModel">Modelo padrão</span> <select id="setModel"></select></label>
+          <div id="geminiModelTools" class="hidden" style="display:flex;align-items:end;gap:8px;flex-wrap:wrap">
+            <label style="flex:1;min-width:220px"><span data-i18n="geminiModelLabel">Modelo Gemini para testar</span><input id="geminiModelInput" type="text" maxlength="160" autocomplete="off" placeholder="gemini-2.5-flash"></label>
+            <button id="validateModel" type="button" class="ghost" data-i18n="validateModel">Validar modelo</button>
+          </div>
+          <div id="modelValidation" class="mut" role="status" aria-live="polite" data-i18n="modelValidationIdle"></div>
           <label><span data-i18n="lblEffort">Esforço padrão</span> <select id="setEffort"></select></label>
           <label class="row"><input type="checkbox" id="setFastMode"> <span data-i18n="lblDefaultFastMode">Modo rápido por padrão</span></label>
           <label class="row"><input type="checkbox" id="setSlash" checked> <span data-i18n="lblSlash">Autocomplete e sugestões ao digitar “/”, “@”, “#” e “!”</span></label>
@@ -2053,7 +2833,6 @@
             <label>IA secundária <select id="fallbackAgent"></select></label>
             <label>Modelo <select id="fallbackModel"></select></label>
             <label>Esforço <select id="fallbackEffort"></select></label>
-            <div class="row" style="justify-content:flex-end;margin-top:4px"><button id="fallbackSave" type="button">Salvar</button></div>
             <div id="fallbackBlocks" class="mut" style="font-size:12px;margin-top:6px"></div>
           </div>
           <div id="logSettings" class="hidden">
@@ -2065,7 +2844,6 @@
               <label>Retenção (dias)<input id="logRetention" type="number" min="0" max="3650" step="1"></label>
               <label>Tamanho máx. por arquivo (MB)<input id="logMaxMb" type="number" min="1" max="1000" step="1"></label>
             </div>
-            <div class="row" style="justify-content:flex-end;margin-top:4px"><button id="logSave" type="button">Salvar</button></div>
           </div>
         </section>
 
@@ -2097,7 +2875,7 @@
           </div>
           <div class="sec sec-help"><span data-i18n="actionPolicy">Política de ações</span><button type="button" class="sec-help-btn" data-help="actionPolicy" data-i18n-title="helpMoreLabel" data-i18n-aria="helpMoreLabel" title="Ajuda detalhada" aria-label="Ajuda detalhada">?</button></div>
           <div class="personal-policy"><b data-i18n="readActions">Leitura</b><span data-i18n="readActionsPolicy">Executa automaticamente dentro dos consentimentos.</span><b data-i18n="externalActions">Ação externa reversível</b><span data-i18n="externalActionsPolicy">Mostra a prévia e pede confirmação.</span><b data-i18n="consequentialActions">Ação consequente</b><span data-i18n="consequentialActionsPolicy">Sempre exige confirmação vinculada à prévia.</span></div>
-          <div class="personal-inline-actions"><button id="personalSave" type="button" data-i18n="saveAssistant">Salvar assistente</button><button id="personalOpenQuery" class="ghost" type="button" data-i18n="openAssistant">Abrir assistente</button></div>
+          <div class="personal-inline-actions"><button id="personalOpenQuery" class="ghost" type="button" data-i18n="openAssistant">Abrir assistente</button></div>
         </section>
 
         <section class="spanel hidden" data-panel="fontes">
@@ -2146,7 +2924,7 @@
               <label class="row"><input id="personalSourceRemoteHttps" type="checkbox"> <span data-i18n="allowRemoteHttps">Permitir HTTPS remoto para este host</span></label>
             </details>
             <label class="row"><input id="personalSourceEnabled" type="checkbox" checked> <span data-i18n="sourceEnabled">Fonte ativa</span></label>
-            <div class="personal-inline-actions"><button id="personalSourceSave" type="button" data-i18n="saveSource">Salvar fonte</button><button id="personalSourceReset" class="ghost" type="button" data-i18n="clear">Limpar</button></div>
+            <div class="personal-inline-actions"><button id="personalSourceSave" class="settings-inline-save" type="button" data-i18n="saveSource">Salvar fonte</button><button id="personalSourceReset" class="ghost" type="button" data-i18n="clear">Limpar</button></div>
           </div>
         </section>
 
@@ -2174,7 +2952,7 @@
               </div>
               <div id="personalGeofenceStatus" class="personal-note" role="status" aria-live="polite" data-i18n="geofenceOptInNote">Exige opt-in de background e suporte nativo; não executa ações externas automaticamente.</div>
             </details>
-            <div class="personal-inline-actions"><button id="personalFavoriteReset" class="ghost hidden" type="button" data-i18n="cancelEdit">Cancelar edição</button><button id="personalFavoriteSave" type="button" data-i18n="saveFavorite">Salvar local</button></div>
+            <div class="personal-inline-actions"><button id="personalFavoriteReset" class="ghost hidden" type="button" data-i18n="cancelEdit">Cancelar edição</button><button id="personalFavoriteSave" class="settings-inline-save" type="button" data-i18n="saveFavorite">Salvar local</button></div>
           </div>
           <div class="sec sec-help"><span data-i18n="electricVehicles">Veículos elétricos</span><button type="button" class="sec-help-btn" data-help="vehicles" data-i18n-title="helpMoreLabel" data-i18n-aria="helpMoreLabel" title="Ajuda detalhada" aria-label="Ajuda detalhada">?</button></div>
           <div class="personal-note" data-i18n="vehicleProfileNote">Perfis filtram compatibilidade e potência. Eles não confirmam disponibilidade ao vivo de carregadores.</div>
@@ -2191,19 +2969,19 @@
               <label><span data-i18n="preferredOperators">Operadores preferidos</span><input id="personalVehicleOperators" type="text" maxlength="2100" autocomplete="off" data-i18n-ph="preferredOperatorsPh" placeholder="Operador A, Operador B"></label>
               <label class="row"><input id="personalVehicleDefault" type="checkbox"> <span data-i18n="defaultVehicle">Veículo padrão</span></label>
             </div>
-            <div class="personal-inline-actions"><button id="personalVehicleReset" class="ghost" type="button" data-i18n="clear">Limpar</button><button id="personalVehicleSave" type="button" data-i18n="saveVehicle">Salvar veículo</button></div>
+            <div class="personal-inline-actions"><button id="personalVehicleReset" class="ghost" type="button" data-i18n="clear">Limpar</button><button id="personalVehicleSave" class="settings-inline-save" type="button" data-i18n="saveVehicle">Salvar veículo</button></div>
           </details>
           <div class="sec sec-help"><span data-i18n="preferences">Preferências explícitas</span><button type="button" class="sec-help-btn" data-help="preferences" data-i18n-title="helpMoreLabel" data-i18n-aria="helpMoreLabel" title="Ajuda detalhada" aria-label="Ajuda detalhada">?</button></div>
           <div id="personalPreferenceList" class="personal-list"></div>
           <div class="personal-form">
             <div id="personalPreferenceEditorNote" class="personal-note hidden" role="status" aria-live="polite"></div>
             <div class="personal-grid"><label><span data-i18n="preferenceKey">Categoria</span><input id="personalPreferenceKey" type="text" maxlength="100" autocomplete="off" data-i18n-ph="preferenceKeyPh" placeholder="restaurante.cozinha"></label><label><span data-i18n="preferenceValue">Preferência</span><input id="personalPreferenceValue" type="text" maxlength="500" autocomplete="off" data-i18n-ph="preferenceValuePh" placeholder="comida mineira"></label><label><span data-i18n="polarity">Relação</span><select id="personalPreferencePolarity"><option value="prefer" data-i18n="prefer">Prefiro</option><option value="avoid" data-i18n="avoid">Evito</option><option value="require" data-i18n="require">Exijo</option></select></label><label><span data-i18n="purposes">Finalidades</span><select id="personalPreferencePurpose" multiple size="3"><option value="nearby" data-i18n="purposeNearby">Locais próximos</option><option value="mobility" data-i18n="purposeMobility">Mobilidade</option><option value="calendar" data-i18n="purposeCalendar">Agenda</option><option value="events" data-i18n="purposeEvents">Eventos</option><option value="weather" data-i18n="purposeWeather">Clima</option><option value="automation" data-i18n="purposeAutomation">Casa e automações</option></select></label><label><span data-i18n="memoryValidUntil">Válida até (opcional)</span><input id="personalPreferenceExpires" type="datetime-local" step="60"></label></div>
-            <div class="personal-inline-actions"><button id="personalPreferenceReset" class="ghost hidden" type="button" data-i18n="cancelEdit">Cancelar edição</button><button id="personalPreferenceSave" type="button" data-i18n="savePreference">Salvar preferência</button></div>
+            <div class="personal-inline-actions"><button id="personalPreferenceReset" class="ghost hidden" type="button" data-i18n="cancelEdit">Cancelar edição</button><button id="personalPreferenceSave" class="settings-inline-save" type="button" data-i18n="savePreference">Salvar preferência</button></div>
           </div>
           <div class="sec sec-help"><span data-i18n="retention">Retenção e privacidade</span><button type="button" class="sec-help-btn" data-help="retention" data-i18n-title="helpMoreLabel" data-i18n-aria="helpMoreLabel" title="Ajuda detalhada" aria-label="Ajuda detalhada">?</button></div>
           <div class="personal-grid"><label><span data-i18n="observationsDays">Observações (dias)</span><input id="personalObservationsDays" type="number" min="0" max="365"></label><label><span data-i18n="decisionsDays">Decisões (dias)</span><input id="personalDecisionsDays" type="number" min="1" max="3650"></label><label><span data-i18n="inferencesDays">Inferências (dias)</span><input id="personalInferencesDays" type="number" min="1" max="3650"></label></div>
           <label class="row"><input id="personalKeepRawLocation" type="checkbox"> <span data-i18n="keepRawLocation">Manter localização bruta no histórico</span></label>
-          <div class="personal-inline-actions"><button id="personalRetentionSave" type="button" data-i18n="saveRetention">Salvar retenção</button><button id="personalExport" class="ghost" type="button" data-i18n="exportData">Exportar JSON</button><button id="personalPrune" class="ghost" type="button" data-i18n="pruneData">Limpar dados expirados</button><button id="personalErase" class="ghost personal-danger" type="button" data-i18n="eraseData">Apagar todos os dados</button></div>
+          <div class="personal-inline-actions"><button id="personalRetentionSave" class="settings-inline-save" type="button" data-i18n="saveRetention">Salvar retenção</button><button id="personalExport" class="ghost" type="button" data-i18n="exportData">Exportar JSON</button><button id="personalPrune" class="ghost" type="button" data-i18n="pruneData">Limpar dados expirados</button><button id="personalErase" class="ghost personal-danger" type="button" data-i18n="eraseData">Apagar todos os dados</button></div>
           <div class="personal-category-erase">
             <label><span data-i18n="eraseCategory">Apagar uma categoria</span><select id="personalEraseCategory"><option value="observations" data-i18n="categoryObservations">Observações</option><option value="preferences" data-i18n="categoryPreferences">Preferências</option><option value="favorites" data-i18n="categoryFavorites">Locais favoritos</option><option value="vehicle_profiles" data-i18n="categoryVehicleProfiles">Perfis de veículos</option><option value="actions" data-i18n="categoryActions">Ações</option><option value="notifications" data-i18n="categoryNotifications">Notificações</option><option value="sources" data-i18n="categorySources">Configurações de fontes</option><option value="consents" data-i18n="categoryConsents">Consentimentos</option><option value="device_profiles" data-i18n="categoryDeviceProfiles">Preferências de aparelhos</option></select></label>
             <button id="personalEraseCategoryButton" class="ghost personal-danger" type="button" data-i18n="eraseSelected">Apagar</button>
@@ -2248,10 +3026,20 @@
             <label><span data-i18n="lblAudioHubMb">Máx. no Hub (MB)</span> <input type="number" id="setAudioHubMb" min="10" max="10000" step="10" style="width:6em"></label>
             <label><span data-i18n="lblAudioDeviceMb">Máx. neste aparelho (MB)</span> <input type="number" id="setAudioDeviceMb" min="5" max="2000" step="5" style="width:6em"></label>
           </div>
-          <div class="sec"><span data-i18n="secAdvListen">Escuta avançada</span> <span class="soon">em desenvolvimento</span></div>
-          <label class="row"><input type="checkbox" id="setWake"> <span data-i18n="lblWake">Wake word "Hey Jarvis" (máquina/APK)</span> <span class="soon">requer listener</span></label>
+          <div class="sec"><span data-i18n="secAdvListen">Escuta avançada</span></div>
+          <label class="row"><input type="checkbox" id="setWake"> <span data-i18n="lblWake">Escuta contínua pelo gatilho Jarvis (PC/APK)</span> <span class="soon">requer listener</span></label>
+          <label id="wakeTriggerRow"><span data-i18n="lblWakePhrase">Gatilho de escuta</span> <input id="wakeTriggerValue" value="Jarvis" readonly aria-describedby="wakePhraseHint"></label>
+          <select id="setWakeMode" hidden aria-hidden="true"><option value="custom_stt">Escuta em português (Jarvis)</option></select>
+          <select id="setWakeModel" hidden aria-hidden="true"><option value="jarvis">Jarvis</option></select>
+          <input id="setWakePhrase" type="hidden" value="Jarvis">
+          <div id="wakePhraseHint" class="mut" style="font-size:12px;margin:-3px 0 6px 26px">O gatilho é fixo como “Jarvis”, sem “Hey”, e é validado em português brasileiro antes de abrir a escuta do pedido.</div>
           <div id="wakeStatus" class="mut" style="font-size:12px;margin:-2px 0 6px 26px"></div>
-          <div class="mut nativeonly" style="font-size:12px;margin:-4px 0 6px">No APK Android, usa o serviço nativo JarvisWake com openWakeWord; requer permissão de microfone e mantém uma notificação de serviço ativo.</div>
+          <label class="nativeonly"><span>Escuta do APK Android</span> <select id="mobileWakeMode" aria-describedby="mobileWakeHint">
+            <option value="disabled">Desativada</option>
+            <option value="foreground">Com o app aberto</option>
+            <option value="background">Em segundo plano / tela bloqueada</option>
+          </select></label>
+          <div id="mobileWakeHint" class="mut nativeonly" style="font-size:12px;margin:-4px 0 6px">No Android, o modo em segundo plano usa um serviço de microfone visível e pode ser limitado pelo fabricante ou pelo sistema.</div>
           <label class="row"><input type="checkbox" id="setNoise"> <span data-i18n="lblNoise">Filtro anti-ruído / detecção de fala (VAD)</span></label>
           <div class="sec">Identificação de voz (multiusuário)</div>
           <label class="row"><input type="checkbox" id="setGate"> Exigir voz cadastrada (bloquear vozes desconhecidas)</label>
@@ -2304,8 +3092,8 @@
             <label class="row"><input type="checkbox" id="setPolicyBackground"> Permitir turnos em background</label>
             <label class="row"><input type="checkbox" id="setPolicyPersonalContext"> <span data-i18n="policyPersonalContext">Permitir contexto pessoal automático no chat</span></label>
             <div class="row" style="gap:6px;flex-wrap:wrap">
-              <button id="setPolicyProject" class="ghost" type="button">Salvar para pasta atual</button>
-              <button id="setPolicySession" class="ghost" type="button">Salvar para sessão atual</button>
+              <button id="setPolicyProject" class="ghost" type="button">Aplicar nesta pasta</button>
+              <button id="setPolicySession" class="ghost" type="button">Aplicar nesta sessão</button>
             </div>
             <label>Overrides avançados por projeto/subescopo/sessão/tarefa <span class="mut">JSON</span><textarea id="setPolicyOverrides" spellcheck="false" rows="5" placeholder='{"projects":[],"sessions":[],"tasks":[]}'></textarea></label>
           </div>
@@ -2529,12 +3317,17 @@
         </section>
       </div>
     </div>
+    <footer id="settingsFooter" class="settings-footer" aria-live="polite">
+      <div class="settings-footer-copy"><strong id="settingsFooterTitle" class="settings-footer-title">Salvar alterações</strong><span id="settingsFooterHint" class="settings-footer-hint">As alterações desta seção ficam aplicadas quando você salvar.</span></div>
+      <button id="settingsSave" type="button">Salvar alterações</button>
+    </footer>
   </div></div>
 
   <script src="/vendor/xterm/xterm.js"></script>
   <script src="/vendor/xterm/addon-fit.js"></script>
   <script src="/conversation.js"></script>
   <script src="/news.js"></script>
+  <script src="/realtime.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

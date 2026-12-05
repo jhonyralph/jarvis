@@ -26,8 +26,12 @@ export type RunnerOS = "linux" | "darwin" | "win32" | string;
  *       níveis, `browser_agent_*`) + seleção de pontos do dono (`browser_grab`).;
  *       ide_* (BRW-IDE-00 F4 — VS Code/code-server por máquina) + túnel binário `kind 0x54` entraram
  *       aqui e foram REMOVIDOS em 2026-10-26 (a edição ficou no editor leve, F3). A versão segue 19;
- *       Hub e runner descartam `ide_*` e `0x54` de quem ainda não atualizou. */
-export const RUNNER_PROTOCOL_VERSION = 19;
+ *       Hub e runner descartam `ide_*` e `0x54` de quem ainda não atualizou.
+ *  v20: validação explícita de modelos Gemini no processo da máquina selecionada (`validate_model` /
+ *       `model_validated`) e catálogo retornado após o canary.
+ *  v21: workspace explícito (`workspace_*`), operações owner-only, eventos de filesystem e Git
+ *       read-only (`git_file_*`). */
+export const RUNNER_PROTOCOL_VERSION = 21;
 
 /**
  * Em qual versão cada CAPACIDADE entrou. Comparar com número solto espalha a regra pelo código, e
@@ -49,6 +53,8 @@ export const RUNNER_CAPABILITY_SINCE = {
   /** BRW-IDE-00 F1 — browser remoto da máquina (perfil do dono), frames binários */ remoteBrowser: 18,
   /** BRW-IDE-00 F2 — ferramentas de browser para a IA desta máquina (ver/dirigir; níveis no runner) */ browserAgentTools: 19,
   /** BRW-IDE-00 F2 — "selecionar pontos": elemento sob o ponto + recorte, para o dono mandar à IA */ browserGrab: 19,
+  /** v20 — validação curta de modelo no CLI da máquina selecionada */ geminiModelValidation: 20,
+  /** v21 — raízes explícitas, eventos de arquivos, operações e diff Git somente leitura */ workspace: 21,
 } as const;
 
 /** Sent by the Runner at `register` time and kept in the Hub registry. */
@@ -103,6 +109,8 @@ export interface RunnerInfo {
    *  índice FTS5 dela. Ausente/false = máquina antiga ou sem better-sqlite3 → o Hub usa a busca antiga
    *  (pede o histórico das sessões recentes e procura do lado de cá). */
   sessionSearch?: boolean;
+  /** v21 — esta máquina serve o workspace owner-only com raízes explicitamente adicionadas. */
+  workspace?: boolean;
 }
 
 /** One session as listed by a Runner (managed by Jarvis, or a native CLI session). */
@@ -207,6 +215,19 @@ export type BrowserSessionEvent =
 export interface FileSaveConflict { mtimeMs?: number; size?: number; missing?: boolean; exists?: boolean }
 /** v18 (F3) — um acerto da busca no projeto. `hl` = [início, fim) do trecho casado DENTRO de `preview`. */
 export interface FileSearchHitWire { path: string; rel: string; line: number; col: number; preview: string; hl: [number, number] }
+
+export interface WorkspaceRootWire { id: string; path: string; label: string; addedAt: number; lastUsedAt: number }
+export interface WorkspaceQuickLinkWire { id: string; label: string; path: string; useCount: number; lastUsedAt: number }
+export interface WorkspaceStateWire { schemaVersion: number; roots: WorkspaceRootWire[]; activeRootId?: string; quickLinks: WorkspaceQuickLinkWire[] }
+export type WorkspaceEventKindWire = "created" | "changed" | "deleted" | "renamed" | "resync";
+export interface WorkspaceEventWire { rootId: string; kind: WorkspaceEventKindWire; path?: string; oldPath?: string; seq: number; at: number; reason?: string }
+export type WorkspaceFileOperationWire = "copy" | "move" | "rename" | "mkdir" | "create" | "delete";
+export interface WorkspaceFileOpResultWire { ok: boolean; op: WorkspaceFileOperationWire; source?: string; destination?: string; rootId?: string; destinationRootId?: string; created?: boolean; error?: string; code?: string }
+export type GitFileComparisonWire = "working-tree" | "staged" | "head-parent" | "commit";
+export interface GitFileDiffWire { ok: boolean; path: string; comparison?: GitFileComparisonWire; commit?: string; changed: boolean; diff?: string; rows?: DiffRowMeta[]; adds?: number; dels?: number; error?: string; code?: string }
+export interface GitFileStatusWire { ok: boolean; path: string; repoRoot?: string; state?: "clean" | "modified" | "staged" | "untracked" | "deleted" | "unmerged" | "unknown"; indexStatus?: string; worktreeStatus?: string; error?: string; code?: string }
+export interface GitFileHistoryCommitWire { hash: string; shortHash: string; author: string; date: string; subject: string }
+export interface GitFileHistoryWire { ok: boolean; path: string; commits: GitFileHistoryCommitWire[]; repoRoot?: string; error?: string; code?: string }
 
 /** Interactive terminal session hosted by one Runner/Hub machine. */
 export interface TerminalInfo {
@@ -387,12 +408,12 @@ export type RunnerToHub =
   | { t: "debate_said"; reqId: string; ok: boolean; sessionId: string; debateId?: string; pending?: number; msgId?: string; message: string }
   | { t: "activity"; sessionId: string; name?: string; summary?: string; detail?: string; path?: string; adds?: number; dels?: number; rows?: DiffRowMeta[]; background?: boolean }
   /** `readOnlyReason` (v18, aditivo): por que o editor não pode editar este arquivo sem perda. */
-  | { t: "filecontent"; reqId: string; path: string; name: string; content?: string; size?: number; mtimeMs?: number; truncated?: boolean; error?: string; image?: boolean; mime?: string; readOnlyReason?: string }
+  | { t: "filecontent"; reqId: string; path: string; name: string; rootId?: string; content?: string; size?: number; mtimeMs?: number; truncated?: boolean; error?: string; image?: boolean; mime?: string; readOnlyReason?: string }
   /** v18 (F3) — resultado de `writefile`. `conflict` = o disco não é mais a versão lida (a IA editou?):
    *  NADA foi gravado e vem a versão atual (`missing` = o arquivo sumiu; `exists` = criar por cima). */
-  | { t: "filesaved"; reqId: string; path: string; name?: string; ok: boolean; mtimeMs?: number; size?: number; created?: boolean; conflict?: FileSaveConflict; error?: string }
+  | { t: "filesaved"; reqId: string; path: string; rootId?: string; name?: string; ok: boolean; mtimeMs?: number; size?: number; created?: boolean; conflict?: FileSaveConflict; error?: string }
   /** v18 (F3) — resultado de `searchfiles`. `truncated` = algum teto (resultados/tempo/bytes) cortou. */
-  | { t: "searchresults"; reqId: string; cwd: string; query: string; results: FileSearchHitWire[]; truncated: boolean; engine?: "rg" | "node"; error?: string }
+  | { t: "searchresults"; reqId: string; cwd: string; rootId?: string; query: string; results: FileSearchHitWire[]; truncated: boolean; engine?: "rg" | "node"; error?: string }
   /** directory listing for the folder browser (reply to Hub->Runner "listdir").
    *  `files` is present only when the request set `files:true` (the file-tree panel); the legacy
    *  folder-picker omits it and keeps seeing directories only. `path` is the NORMALIZED path that was
@@ -400,6 +421,14 @@ export type RunnerToHub =
    *  the reply to what it asked for. `drives` (Windows, at a drive root) and `error` (shown inside the
    *  picker, `entries` empty) are optional — an older runner omits them. */
   | { t: "dirs"; reqId: string; path: string; parent: string; entries: string[]; files?: string[]; drives?: string[]; error?: string; requested?: string }
+  /** v21 — explicit workspace state, never an implicit home-directory listing. */
+  | { t: "workspace_state"; reqId?: string; state: WorkspaceStateWire; error?: string }
+  | { t: "workspace_event"; event: WorkspaceEventWire }
+  | { t: "workspace_listdir_result"; reqId: string; rootId: string; path: string; parent: string; entries: string[]; files?: string[]; drives?: string[]; error?: string }
+  | { t: "workspace_op_result"; reqId: string; result: WorkspaceFileOpResultWire }
+  | { t: "git_file_status_result"; reqId: string; result: GitFileStatusWire }
+  | { t: "git_file_diff_result"; reqId: string; result: GitFileDiffWire }
+  | { t: "git_file_history_result"; reqId: string; result: GitFileHistoryWire }
   /** Correlated result of a remote delete. `ids` contains only sessions actually removed. */
   | { t: "deleted"; reqId: string; sessionId?: string; ids: string[]; ok: boolean; okCount: number }
   | { t: "runs"; active: string[] }
@@ -438,6 +467,8 @@ export type RunnerToHub =
   | { t: "browser_agent_action"; action: BrowserAgentActionInfo }
   /** v19 (F2) — resposta de `browser_grab`. */
   | { t: "browser_grab_result"; reqId: string; ok: boolean; error?: string; grab?: BrowserGrabInfo }
+  /** v20 — resultado de uma validação curta de modelo no runner desta máquina. */
+  | ({ t: "model_validated"; reqId: string; agents?: unknown[] } & import("./agent.js").ModelValidationResult)
   /** Manual permission mode: a tool on THIS machine is blocked waiting for the user. The Hub owns the
    *  UI, so the runner relays the request and waits for the matching `permission_decision`. `id` is
    *  minted by the runner and is only meaningful for this runner's pending table. */
@@ -509,13 +540,24 @@ export type HubToRunner =
   /** change agent/cwd of a not-yet-started session (reply: history) */
   | { t: "configure"; reqId: string; sessionId: string; agent?: string; cwd?: string }
   | { t: "delete"; reqId: string; sessionId?: string; sessionIds?: string[]; alsoNative?: boolean }
-  | { t: "readfile"; reqId: string; path: string; cwd?: string }
+  | { t: "readfile"; reqId: string; path: string; cwd?: string; rootId?: string }
+  /** v21 — workspace roots are explicit and the Runner enforces containment. */
+  | { t: "workspace_list"; reqId: string }
+  | { t: "workspace_add"; reqId: string; path: string; label?: string }
+  | { t: "workspace_remove"; reqId: string; rootId: string }
+  | { t: "workspace_activate"; reqId: string; rootId: string }
+  | { t: "workspace_link_set"; reqId: string; path: string; label?: string; remove?: boolean }
+  | { t: "workspace_listdir"; reqId: string; rootId: string; path?: string }
+  | { t: "workspace_op"; reqId: string; op: WorkspaceFileOperationWire; source?: string; destination?: string; cwd?: string; rootId?: string; destinationRootId?: string; content?: string; recursive?: boolean }
+  | { t: "git_file_status"; reqId: string; rootId?: string; path: string; cwd?: string }
+  | { t: "git_file_diff"; reqId: string; rootId?: string; path: string; cwd?: string; comparison?: GitFileComparisonWire; commit?: string }
+  | { t: "git_file_history"; reqId: string; rootId?: string; path: string; cwd?: string }
   /** v18 (F3) — gravar um arquivo do projeto. Só o DONO chega aqui (o Hub barra membro e audita).
    *  Sem `expectedMtimeMs` só cria (`create:true`); com ele, conflito em vez de sobrescrever.
    *  `force` = "sobrescrever mesmo assim" depois que o usuário viu o conflito. */
-  | { t: "writefile"; reqId: string; path: string; cwd?: string; content: string; expectedMtimeMs?: number; expectedSize?: number; force?: boolean; create?: boolean }
+  | { t: "writefile"; reqId: string; path: string; cwd?: string; rootId?: string; content: string; expectedMtimeMs?: number; expectedSize?: number; force?: boolean; create?: boolean }
   /** v18 (F3) — buscar conteúdo sob `cwd` (ripgrep se houver; senão varredura numa worker thread). */
-  | { t: "searchfiles"; reqId: string; cwd: string; query: string; regex?: boolean; caseSensitive?: boolean; max?: number }
+  | { t: "searchfiles"; reqId: string; cwd: string; rootId?: string; query: string; regex?: boolean; caseSensitive?: boolean; max?: number }
   | { t: "readdiff"; reqId: string; sessionId: string; path: string }
   | { t: "caps"; agent?: string }
   /** Query this machine's live account-plan usage for an adapter. */
@@ -590,6 +632,8 @@ export type HubToRunner =
   | { t: "browser_agent_grant"; sessionId?: string; on: boolean; all?: boolean }
   /** v19 (F2) — seleção de pontos: o elemento sob (x,y) em px CSS da aba + recorte. Resposta: `browser_grab_result`. */
   | { t: "browser_grab"; reqId: string; pageId: string; x: number; y: number }
+  /** v20 — testa o modelo no CLI da máquina selecionada; não executa no Hub por engano. */
+  | { t: "validate_model"; reqId: string; agent: string; model?: string }
   /** The user answered a `permission_request` this runner relayed. Unknown/expired ids are ignored
    *  (already settled or timed out → the runner already failed it closed). */
   | { t: "permission_decision"; sessionId: string; id: string; behavior: "allow" | "deny"; updatedInput?: unknown; message?: string }

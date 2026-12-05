@@ -29,6 +29,11 @@ test.afterEach(() => {
 
 async function clickSidebarAction(page: Page, selector: string) {
   const target = page.locator(selector);
+  const inCommandTab = await target.evaluate((element) => Boolean(element.closest("#sideCommandsPane")));
+  if (inCommandTab && await page.locator("#sideCommandsPane").getAttribute("hidden") !== null) {
+    if (await page.locator("#menuBtn").isVisible()) await page.locator("#menuBtn").click();
+    await page.locator("#sideTabCommands").click();
+  }
   const targetBox = await target.boundingBox();
   const viewport = page.viewportSize();
   const targetIsInViewport = Boolean(targetBox && viewport

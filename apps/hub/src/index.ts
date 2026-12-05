@@ -60,8 +60,9 @@ import { QueueBlockRegistry, readPackDir, packDirLabel, pendingInstructions, bui
 import { embed, embedOne } from "./embed.js";
 import { RUNNER_PROTOCOL_VERSION, RUNNER_CAPABILITY_SINCE, isExecutionState, isPersonalClientMessage, type ContextActor, type ContextManifest, type RunnerInfo, type ExecutionEvent, type ExecutionNode, type ExecutionState, type ExecutionManifestEntry } from "@jarvis/protocol";
 import * as auth from "./auth.js";
-import { writeProjectFile, searchProjectFiles } from "@jarvis/core";
+import { writeProjectFile, searchProjectFiles, WorkspaceService } from "@jarvis/core";
 import { createFileEditRouter, type FileEditPendingMeta } from "./fileEdit.js";
+import { createWorkspaceRouter, type WorkspacePendingMeta } from "./workspaceRouter.js";
 import * as guard from "./guard.js";
 import { startAdminApi } from "./adminApi.js";
 import { runManagedTurn, type ManagedTurnInput, type TurnCtx } from "./turn.js";
@@ -73,6 +74,7 @@ import { BrowserManager, BrowserAgentService, serveBrowserBridgeHttp, type Brows
 import type { BrowserAgentActionInfo, BrowserAgentGrantInfo } from "@jarvis/protocol";
 import { BrowserProfilePages, BrowserRelay, browserAccess, browserToolsForTurn, parseBrowserClientMessage, runnerHasBrowser, runnerHasBrowserAgent, runnerHasBrowserGrab } from "./browserRelay.js";
 import { BackgroundJobStore, planJobContinuation, parseBackgroundRunDirectives, canContinueOriginSession, DEFAULT_MAX_AUTO_CONTINUE_DEPTH, isTerminalJobStatus, type BackgroundJob, jobPaths, spawnDetachedJob, readJobPid, readJobCompletion, readJobLogTail } from "@jarvis/core";
+import { createRealtimeClientSecret, REALTIME_MODEL, REALTIME_VOICE } from "./realtime.js";
 import { PersonalAssistantService } from "./personalAssistant.js";
 import { createBuiltInPersonalSources, createPersonalSourceFactory } from "./personalSources.js";
 import { createPersonalProactiveScheduler } from "./personalProactiveIntegration.js";
@@ -463,6 +465,14 @@ store.ensure(WAKE_SESSION, { agent: process.env.JARVIS_WAKE_AGENT || agents.defa
 // + subscriptions live locally; the push protocol relays via the browser's FCM/APNs
 // (payload is encrypted). ----
 const JARVIS_DIR = join(process.env.JARVIS_HOME || homedir(), ".jarvis");
+const localWorkspace = new WorkspaceService({ stateFile: join(JARVIS_DIR, "workspace.json"), bootstrapRoot: CWD });
+localWorkspace.start((event) => {
+  for (const client of wss.clients) {
+    const ws = client as WebSocket;
+    if (runnerSockets.has(ws) || (auth.AUTH_ENABLED && principalOf(ws)?.role !== "owner")) continue;
+    send(ws, { t: "workspace_event", runnerId: LOCAL_ID, event });
+  }
+});
 const personalSessionBindings = new PersonalSessionBindings(join(JARVIS_DIR, "hub", "personal-session-bindings.json"));
 const ADAPTIVE_POLICY_FILE = join(JARVIS_DIR, "policies.json");
 let adaptivePolicyDoc: AdaptivePolicyDocument = loadAdaptivePolicyDocument(ADAPTIVE_POLICY_FILE);
@@ -860,11 +870,41 @@ function saveSummaryCfg(): void { try { writeJsonAtomic(SUMMARY_FILE, summaryCfg
 // Voz ambiente (staging): política de escalada de modelo + modelos rápido/upgrade. Persistido.
 // escalate: "ask" (avisa e pede autorização por voz) | "auto" (sobe sozinho) | "<modelId>" (sobe pra esse).
 const VOICE_CFG_FILE = join(JARVIS_DIR, "voice-cfg.json");
-const voiceCfg: { agent: string; model?: string; effort?: string; fastMode?: boolean; escalate: string; fastModel: string; fastEffort: string; upgradeModel: string; upgradeEffort: string; relevance: string; gate?: boolean; threshold?: number; voice?: string; wake?: boolean; listen?: unknown; gateLevel?: string; correctBelow?: number; devices?: { input: string; output: string }; audio?: unknown } = (() => {
+// There is one supported wake trigger. Older persisted values are accepted only
+// as migration aliases and are immediately normalized to the Portuguese-safe
+// bare trigger below; they never remain selectable in the UI or listener.
+const WAKE_MODEL_CATALOG = { jarvis: { phrase: "Jarvis", android: true } } as const;
+const WAKE_MODEL_ALIASES: Record<string, string> = { hey_jarvis: "jarvis", jarvis: "jarvis" };
+const WAKE_MODE_CATALOG = { custom_stt: true } as const;
+function normalizeWakeModel(value: unknown, fallback = "jarvis"): string {
+  const key = typeof value === "string" ? value.trim().toLowerCase() : "";
+  const migrated = WAKE_MODEL_ALIASES[key];
+  return migrated && Object.prototype.hasOwnProperty.call(WAKE_MODEL_CATALOG, migrated) ? migrated : fallback;
+}
+function normalizeWakeMode(_value: unknown, fallback = "custom_stt"): string {
+  return Object.prototype.hasOwnProperty.call(WAKE_MODE_CATALOG, fallback) ? fallback : "custom_stt";
+}
+function normalizeWakePhrase(value: unknown): string {
+  return typeof value === "string" ? value.normalize("NFKC").replace(/\s+/g, " ").trim().slice(0, 80) : "";
+}
+function wakeModelPhrase(value: unknown): string {
+  const key = normalizeWakeModel(value) as keyof typeof WAKE_MODEL_CATALOG;
+  return WAKE_MODEL_CATALOG[key].phrase;
+}
+function wakePhraseFor(_mode: unknown, _model: unknown, _phrase: unknown): string { return "Jarvis"; }
+const voiceCfg: { agent: string; model?: string; effort?: string; fastMode?: boolean; escalate: string; fastModel: string; fastEffort: string; upgradeModel: string; upgradeEffort: string; relevance: string; gate?: boolean; threshold?: number; voice?: string; wake?: boolean; wakeModel?: string; wakeMode?: string; wakePhrase?: string; listen?: unknown; gateLevel?: string; correctBelow?: number; devices?: { input: string; output: string }; audio?: unknown } = (() => {
   // relevance: "on" (padrão — filtra falas que não são comando/relacionadas antes de despachar) | "off".
-  const d = { agent: process.env.JARVIS_WAKE_AGENT || DEFAULT_AGENT, model: process.env.JARVIS_WAKE_MODEL || undefined, effort: process.env.JARVIS_WAKE_EFFORT || undefined, fastMode: process.env.JARVIS_VOICE_FAST_MODE === "1", escalate: "ask", fastModel: process.env.JARVIS_VOICE_FAST_MODEL || "haiku", fastEffort: "low", upgradeModel: process.env.JARVIS_VOICE_UPGRADE_MODEL || "opus", upgradeEffort: "high", relevance: (process.env.JARVIS_VOICE_RELEVANCE || "on") };
-  try { mkdirSync(JARVIS_DIR, { recursive: true }); return { ...d, ...JSON.parse(readFileSync(VOICE_CFG_FILE, "utf8")) }; } catch { return d; }
+  const d = { agent: process.env.JARVIS_WAKE_AGENT || DEFAULT_AGENT, model: process.env.JARVIS_WAKE_MODEL || undefined, effort: process.env.JARVIS_WAKE_EFFORT || undefined, fastMode: process.env.JARVIS_VOICE_FAST_MODE === "1", escalate: "ask", fastModel: process.env.JARVIS_VOICE_FAST_MODEL || "haiku", fastEffort: "low", upgradeModel: process.env.JARVIS_VOICE_UPGRADE_MODEL || "opus", upgradeEffort: "high", relevance: (process.env.JARVIS_VOICE_RELEVANCE || "on"), wakeModel: "jarvis", wakeMode: "custom_stt", wakePhrase: "Jarvis" };
+  try {
+    mkdirSync(JARVIS_DIR, { recursive: true });
+    const saved = JSON.parse(readFileSync(VOICE_CFG_FILE, "utf8"));
+    const merged = { ...d, ...saved };
+    return { ...merged, wakeModel: "jarvis", wakeMode: "custom_stt", wakePhrase: "Jarvis" };
+  } catch { return d; }
 })();
+voiceCfg.wakeModel = "jarvis";
+voiceCfg.wakeMode = "custom_stt";
+voiceCfg.wakePhrase = "Jarvis";
 function saveVoiceCfg(): void { try { writeJsonAtomic(VOICE_CFG_FILE, voiceCfg, { pretty: true }); } catch { /* ignore */ } }
 // VOZ-00 F1: idioma de escuta (RN-H3) e rigor do portão (RN-C5). Sempre normalizados na LEITURA — o
 // arquivo pode vir de uma versão antiga (só `relevance`) ou editado à mão.
@@ -1065,7 +1105,7 @@ function csp(nonce?: string, host?: string): string {
   // em vez de so `'self'` porque navegador antigo (Safari < 15.4) nao casava ws:// com 'self'.
   const sockets = host && /^[A-Za-z0-9._:[\]-]+$/.test(host) ? ` ws://${host} wss://${host}` : "";
   return `default-src 'self'; ${script}; style-src 'self' 'unsafe-inline'; ` +
-    `connect-src 'self'${sockets}; img-src 'self' data:; media-src 'self' blob: data:; ` +
+    `connect-src 'self' https://api.openai.com${sockets}; img-src 'self' data:; media-src 'self' blob: data:; ` +
     "font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 }
 function secHeaders(nonce?: string, host?: string): Record<string, string> {
@@ -1270,8 +1310,11 @@ const wakeClients = new Set<WebSocket>();
 let wakeEnabled = typeof voiceCfg.wake === "boolean" ? voiceCfg.wake : process.env.JARVIS_WAKE !== "0";
 // O que o listener reporta de si (wake_status): sem isto não havia como saber, pela UI, se ele estava
 // conectado, com microfone aberto ou caído — de 25/09 a 28/09 ele reiniciou ~900 vezes sem microfone.
-const wakeListener: { mic: "ok" | "error" | "silent" | "unknown"; micError?: string; device?: string; lastDetectAt?: number; output?: { status: string; error?: string }; devices?: Array<{ name: string; input: boolean; output: boolean }>; delivery?: { pending: number; failed: number; error?: string } } = { mic: "unknown" };
-function wakeStateMsg() { return { t: "wake_state", enabled: wakeEnabled, listener: { connected: wakeClients.size, ...wakeListener } }; }
+const wakeListener: { mic: "ok" | "error" | "silent" | "unknown"; micError?: string; device?: string; lastDetectAt?: number; wakeModel?: string; wakeMode?: string; wakePhrase?: string; wakeRestarting?: boolean; output?: { status: string; error?: string }; devices?: Array<{ id?: string; name: string; input: boolean; output: boolean }>; delivery?: { pending: number; failed: number; error?: string } } = { mic: "unknown" };
+function wakeStateMsg() { return { t: "wake_state", enabled: wakeEnabled, listener: { connected: wakeClients.size, wakeModel: wakeListener.wakeModel || voiceCfg.wakeModel, wakeMode: wakeListener.wakeMode || voiceCfg.wakeMode, wakePhrase: wakeListener.wakePhrase || wakePhraseFor(voiceCfg.wakeMode, voiceCfg.wakeModel, voiceCfg.wakePhrase), ...wakeListener } }; }
+function listenerVoiceCfg(): Record<string, unknown> {
+  return { audio: voiceAudioPolicy(), devices: voiceCfg.devices, wakeModel: voiceCfg.wakeModel, wakeMode: voiceCfg.wakeMode, wakePhrase: voiceCfg.wakePhrase };
+}
 // Só para quem já passou pela autenticação + os próprios listeners locais. NÃO usar broadcastAll: ele
 // alcança sockets ainda não autenticados (o teste wake-auth pegou o estado — com nome do microfone —
 // chegando a uma conexão sem login). Cada socket recebe uma vez (antes o listener recebia em dobro).
@@ -1557,6 +1600,7 @@ function isLocalWakeMsg(ip: string, msg: any): boolean {
   // Fila de fala (VOZ-01 F1, passo 5): o listener avisa "terminei", fecha a janela de resposta sem fala
   // e interrompe a fala quando ouve "Hey Jarvis" no meio dela.
   if (msg.t === "speech_caps" || msg.t === "tts_played" || msg.t === "tts_started" || msg.t === "voice_client" || msg.t === "tts_window_closed" || msg.t === "wake_barge_in") return true;
+  if (msg.t === "realtime_tool_call") return msg.sessionId === WAKE_SESSION && typeof msg.text === "string" && typeof msg.callId === "string";
   if (msg.t === "voice") return msg.sessionId === WAKE_SESSION && msg.speak === true && typeof msg.audio === "string";
   return msg.t === "send" && msg.sessionId === WAKE_SESSION && msg.speak === true && typeof msg.text === "string";
 }
@@ -1695,7 +1739,7 @@ const personalProactiveScheduler = createPersonalProactiveScheduler({
   },
   onError: (error, context) => console.warn("[personal] proatividade:", context.phase || "run", String((error as Error)?.message || error)),
 });
-runners.set(LOCAL_ID, { id: LOCAL_ID, ws: null, local: true, lastSeen: Date.now(), info: { runnerId: LOCAL_ID, host: hostname(), os: process.platform, agents: [], protocolVersion: RUNNER_PROTOCOL_VERSION, local: true } });
+runners.set(LOCAL_ID, { id: LOCAL_ID, ws: null, local: true, lastSeen: Date.now(), info: { runnerId: LOCAL_ID, host: hostname(), os: process.platform, agents: [], protocolVersion: RUNNER_PROTOCOL_VERSION, local: true, workspace: true } });
 // Labels are the durable machine inventory. Rebuild offline placeholders after every Hub restart so
 // they remain selectable and, critically, can retain a pending update until they reconnect.
 for (const [id, label] of Object.entries(runnerLabels)) if (id !== LOCAL_ID && !runners.has(id)) {
@@ -1755,6 +1799,7 @@ interface PendingRequestMetadata {
   rootExecutionId?: string;
   /** BRW-IDE-00 F3 — `reqId` do cliente + o que a auditoria da gravação precisa (nunca o conteúdo). */
   fileEdit?: FileEditPendingMeta;
+  workspace?: WorkspacePendingMeta;
 }
 const pendingReq = new PendingRequestRegistry<WebSocket, PendingRequestMetadata>();
 const dispatchReservations = new SessionDispatchReservations();
@@ -1793,7 +1838,7 @@ const fileEdit = createFileEditRouter<WebSocket>({
   actor: (ws) => ({ userId: principalOf(ws)?.userId, deviceId: principalOf(ws)?.deviceId }),
   canUseRunner: (ws, runnerId) => canUseRunner(ws, runnerId),
   defaultRunner: (ws) => activeRunner(ws),
-  runner: (runnerId) => { const rc = runners.get(runnerId); return rc ? { online: !!rc.ws && rc.ws.readyState === WebSocket.OPEN, protocolVersion: rc.info.protocolVersion || 1 } : undefined; },
+  runner: (runnerId) => { const rc = runners.get(runnerId); return rc ? { online: !!rc.ws && rc.ws.readyState === WebSocket.OPEN, protocolVersion: rc.info.protocolVersion || 1, workspace: rc.info.workspace === true } : undefined; },
   forward: (ws, runnerId, frame, meta) => {
     const rc = runners.get(runnerId); if (!rc) return false;
     const reqId = registerPendingRequest({ ws, runnerId, operation: meta.op, metadata: { fileEdit: meta } });
@@ -1802,8 +1847,25 @@ const fileEdit = createFileEditRouter<WebSocket>({
   },
   send: (ws, frame) => send(ws, frame),
   audit: (event, info) => auth.audit(event, info),
-  writeLocal: (path, cwd, content, opts) => writeProjectFile(path, cwd, content, opts),
-  searchLocal: (cwd, query, opts) => searchProjectFiles(cwd, query, opts),
+  writeLocal: (path, cwd, content, opts, rootId) => localWorkspace.write(path, cwd, content, opts, rootId),
+  searchLocal: (cwd, query, opts, rootId) => localWorkspace.search(cwd, query, opts, rootId),
+});
+const workspaceRouter = createWorkspaceRouter<WebSocket>({
+  localId: LOCAL_ID,
+  isOwner: (ws) => !auth.AUTH_ENABLED || principalOf(ws)?.role === "owner",
+  actor: (ws) => ({ userId: principalOf(ws)?.userId, deviceId: principalOf(ws)?.deviceId }),
+  defaultRunner: (ws) => activeRunner(ws),
+  canUseRunner: (ws, runnerId) => canUseRunner(ws, runnerId),
+  runner: (runnerId) => { const rc = runners.get(runnerId); return rc ? { online: !!rc.ws && rc.ws.readyState === WebSocket.OPEN, protocolVersion: rc.info.protocolVersion || 1, workspace: rc.info.workspace === true } : undefined; },
+  localService: (runnerId) => runnerId === LOCAL_ID ? localWorkspace : undefined,
+  forward: (ws, runnerId, frame, meta) => {
+    const rc = runners.get(runnerId); if (!rc) return false;
+    const reqId = registerPendingRequest({ ws, runnerId, operation: meta.op, metadata: { workspace: meta } });
+    if (sendToRunner(rc, { ...frame, reqId })) return true;
+    pendingReq.delete(reqId); return false;
+  },
+  send: (ws, frame) => send(ws, frame),
+  audit: (event, info) => auth.audit(event, info),
 });
 interface PendingMemoryConfirmation {
   runnerId: string;
@@ -2100,6 +2162,7 @@ function machineList(ws?: WebSocket): any[] {
       online, local: !!r.local, commit, hubCommit, build, hubBuild, stale, offlineMs, updatePending: pendingRunnerUpdates[r.id] || null,
       // BRW-IDE-00 F1 — só o dono enxerga a capacidade (membro nem fica sabendo que existe).
       browser: browserCapable(r) && (!ws || isOwnerSocket(ws)),
+      workspace: r.info.workspace === true && (!ws || isOwnerSocket(ws)),
       // F2 — a IA desta máquina tem browser (perfil "IA" no painel + "Deixar a IA dirigir") e a seleção
       // de pontos. `agentControl` = quantas sessões têm o nível 3 ligado AGORA (o 🌐 fica marcado).
       ...(browserCapable(r) && (!ws || isOwnerSocket(ws)) ? { browserAgent: browserAgentCapable(r), browserGrab: browserGrabCapable(r), agentControl: (browserAgentGrants.get(r.id) || []).length } : {}),
@@ -2945,6 +3008,25 @@ function relayRunner(rc: RunnerConn, m: any): void {
     broadcastMachines();
     return;
   }
+  if (m.t === "model_validated") {
+    const request = takePendingRequest(rc, m.reqId, ["validate_model"]);
+    if (Array.isArray(m.agents)) rc.info.agentDescriptors = m.agents;
+    if (!request) { broadcastMachines(); return; }
+    send(request.socket, {
+      t: "model_validated",
+      runnerId: rc.id,
+      ok: m.ok === true,
+      agent: typeof m.agent === "string" ? m.agent : "",
+      model: typeof m.model === "string" ? m.model : "auto",
+      ...(typeof m.activeModel === "string" ? { activeModel: m.activeModel } : {}),
+      source: ["cli_probe", "api_catalog", "unavailable", "unknown"].includes(m.source) ? m.source : "unknown",
+      message: typeof m.message === "string" ? m.message.slice(0, 500) : "A validação não retornou uma mensagem.",
+      checkedAt: Number.isFinite(Number(m.checkedAt)) ? Number(m.checkedAt) : Date.now(),
+      ...(Array.isArray(m.agents) ? { agents: m.agents } : {}),
+    });
+    broadcastMachines();
+    return;
+  }
   if (m.t === "session_search_result") {
     const cb = typeof m.reqId === "string" ? pendingRunnerSearch.get(m.reqId) : undefined;
     if (cb) { pendingRunnerSearch.delete(m.reqId); cb(m); }
@@ -3328,7 +3410,27 @@ function relayRunner(rc: RunnerConn, m: any): void {
     return;
   }
   if (m.t === "dirs") { const request = takePendingRequest(rc, m.reqId, ["listdir"]); if (request) send(request.socket, { t: "dirs", path: m.path, parent: m.parent, entries: m.entries, files: m.files, drives: m.drives, error: m.error, requested: m.requested }); return; }
-  if (m.t === "filecontent") { const request = takePendingRequest(rc, m.reqId, ["readfile"]); if (request) send(request.socket, { t: "filecontent", path: m.path, name: m.name, content: m.content, size: m.size, mtimeMs: m.mtimeMs, truncated: m.truncated, error: m.error, image: m.image, mime: m.mime, readOnlyReason: m.readOnlyReason }); return; }
+  if (m.t === "workspace_event") {
+    for (const client of clientsAuthorizedFor(rc.id)) {
+      if (auth.AUTH_ENABLED && principalOf(client)?.role !== "owner") continue;
+      send(client, { t: "workspace_event", runnerId: rc.id, event: m.event });
+    }
+    return;
+  }
+  if (m.t === "workspace_state" && typeof m.reqId !== "string") {
+    for (const client of clientsAuthorizedFor(rc.id)) {
+      if (auth.AUTH_ENABLED && principalOf(client)?.role !== "owner") continue;
+      send(client, { t: "workspace_state", runnerId: rc.id, state: m.state, error: m.error });
+    }
+    return;
+  }
+  if (["workspace_state", "workspace_listdir_result", "workspace_op_result", "git_file_status_result", "git_file_diff_result", "git_file_history_result"].includes(m.t)) {
+    const pending = pendingReq.get(m.reqId);
+    const request = pending ? takePendingRequest(rc, m.reqId, [pending.operation]) : undefined;
+    if (request?.metadata?.workspace) workspaceRouter.deliverRunnerReply(request.socket, rc.id, request.metadata.workspace, m);
+    return;
+  }
+  if (m.t === "filecontent") { const request = takePendingRequest(rc, m.reqId, ["readfile"]); if (request) send(request.socket, { t: "filecontent", path: m.path, rootId: m.rootId, name: m.name, content: m.content, size: m.size, mtimeMs: m.mtimeMs, truncated: m.truncated, error: m.error, image: m.image, mime: m.mime, readOnlyReason: m.readOnlyReason }); return; }
   if (m.t === "filesaved" || m.t === "searchresults") {
     const request = takePendingRequest(rc, m.reqId, [m.t === "filesaved" ? "writefile" : "searchfiles"]);
     if (request?.metadata?.fileEdit) fileEdit.deliverRunnerReply(request.socket, rc.id, request.metadata.fileEdit, m);
@@ -6961,8 +7063,25 @@ async function handleVoiceStageMsg(ws: WebSocket, msg: any): Promise<boolean> {
     }
     if (typeof msg.correctBelow === "number" && msg.correctBelow >= 0 && msg.correctBelow <= 1) voiceCfg.correctBelow = msg.correctBelow;
     if (msg.audio && typeof msg.audio === "object") { voiceCfg.audio = normalizeAudioRetention(msg.audio); sweepVoiceAudio(); }
+    if (msg.wakeModel !== undefined || msg.wakeMode !== undefined || msg.wakePhrase !== undefined) {
+      const requestedModel = typeof msg.wakeModel === "string" ? msg.wakeModel.trim().toLowerCase() : "";
+      const requestedPhrase = normalizeWakePhrase(msg.wakePhrase);
+      const phraseIsJarvis = !requestedPhrase || requestedPhrase.toLocaleLowerCase().replace(/^hey\s+/, "") === "jarvis";
+      if (requestedModel && !Object.prototype.hasOwnProperty.call(WAKE_MODEL_ALIASES, requestedModel)) {
+        send(ws, { t: "error", message: "O único gatilho disponível é Jarvis." }); return true;
+      }
+      if (!phraseIsJarvis) {
+        send(ws, { t: "error", message: "O único gatilho disponível é Jarvis." }); return true;
+      }
+      // Canonical migration: old clients/configurations that sent Hey Jarvis,
+      // model or another custom phrase are never allowed to reintroduce a second
+      // trigger. The listener always receives the Portuguese bare phrase.
+      voiceCfg.wakeModel = "jarvis";
+      voiceCfg.wakeMode = "custom_stt";
+      voiceCfg.wakePhrase = "Jarvis";
+    }
     saveVoiceCfg(); send(ws, { t: "voice_cfg", cfg: { ...voiceCfg } });
-    for (const listener of wakeClients) send(listener, { t: "voice_cfg", cfg: { audio: voiceAudioPolicy(), devices: voiceCfg.devices } });
+    for (const listener of wakeClients) send(listener, { t: "voice_cfg", cfg: listenerVoiceCfg() });
     return true; }
   // --- catálogo de vozes / timbre falado (Gap 6): listar, trocar e ouvir prévia. Trocar é do dono
   //     (é a voz GLOBAL do Hub); listar e a prévia são inofensivos e ficam liberados. ---
@@ -6990,19 +7109,47 @@ async function handleVoiceStageMsg(ws: WebSocket, msg: any): Promise<boolean> {
 /** Wake-word control + speaker-identification / voice-gate messages, lifted from the router VERBATIM.
  *  Returns true if it handled `msg`. Behavior-preserving (same relative order at the call site). */
 async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
+  if (msg.t === "realtime_token") {
+    if (!requireOwner(ws)) return true;
+    try {
+      const token = await createRealtimeClientSecret({
+        model: REALTIME_MODEL,
+        voice: REALTIME_VOICE,
+        instructions: "Você é o Jarvis. Converse em português do Brasil, seja direto e útil. Para qualquer pedido, pergunta, consulta ou ação do usuário, use a ferramenta jarvis_request e aguarde o resultado. Não invente que uma tarefa foi executada; o resultado da ferramenta é a fonte de verdade.",
+      });
+      send(ws, { t: "realtime_token", ...token });
+    } catch (error) {
+      send(ws, { t: "realtime_token_error", message: String((error as Error)?.message || error).slice(0, 300) });
+    }
+    return true;
+  }
+  if (msg.t === "realtime_tool_call") {
+    if (!wakeClients.has(ws) && !requireOwner(ws)) return true;
+    const text = typeof msg.text === "string" ? msg.text.trim().slice(0, 20_000) : "";
+    const callId = typeof msg.callId === "string" ? msg.callId.slice(0, 120) : "";
+    const requestId = typeof msg.requestId === "string" && /^[A-Za-z0-9_-]{6,64}$/.test(msg.requestId) ? msg.requestId : `rt_${randomUUID().replace(/-/g, "").slice(0, 28)}`;
+    if (!text || !callId) { send(ws, { t: "conversation_reply", requestId, text: "Não recebi o pedido de voz.", error: true, realtimeCallId: callId }); return true; }
+    await conversationRequest(ws, { ...msg, t: "conversation_request", vtid: requestId, msgId: requestId, speak: false }, text);
+    return true;
+  }
   if (msg.t === "wake_retry_delivery") {
     if (!requireOwner(ws)) return true;
     for (const listener of wakeClients) send(listener, { t: "wake_retry_delivery" });
     return true;
   }
   if (msg.t === "set_wake_devices") {
-    if (!requireOwner(ws)) return true;
+    const requestId = typeof msg.requestId === "string" && msg.requestId ? msg.requestId.slice(0, 80) : undefined;
+    const result = (frame: Record<string, unknown>): void => send(ws, { t: "wake_devices_result", ...(requestId ? { requestId } : {}), ...frame });
+    if (!requireOwner(ws)) { result({ ok: false, error: "Sem permissão para alterar os dispositivos do listener" }); return true; }
     const input = String(msg.input || ""), output = String(msg.output || "");
-    if ((input && !wakeListener.devices?.some((d) => d.input && d.name === input)) || (output && !wakeListener.devices?.some((d) => d.output && d.name === output))) throw new Error("Dispositivo do listener indisponível");
+    const available = (value: string, kind: "input" | "output"): boolean => !value || !!wakeListener.devices?.some((d) => d[kind] && (d.id === value || d.name === value));
+    if (!available(input, "input") || !available(output, "output")) { result({ ok: false, error: "Dispositivo do listener indisponível" }); return true; }
     const next = { ...voiceCfg, devices: { input, output } };
-    writeJsonAtomic(VOICE_CFG_FILE, next, { pretty: true }); voiceCfg.devices = next.devices;
-    for (const listener of wakeClients) send(listener, { t: "voice_cfg", cfg: { audio: voiceAudioPolicy(), devices: voiceCfg.devices } });
-    send(ws, { t: "voice_cfg", cfg: { ...voiceCfg } }); return true;
+    try { writeJsonAtomic(VOICE_CFG_FILE, next, { pretty: true }); voiceCfg.devices = next.devices; }
+    catch { result({ ok: false, error: "Não consegui salvar os dispositivos do listener" }); return true; }
+    for (const listener of wakeClients) send(listener, { t: "voice_cfg", cfg: listenerVoiceCfg() });
+    send(ws, { t: "voice_cfg", cfg: { ...voiceCfg } });
+    result({ ok: true, devices: voiceCfg.devices }); return true;
   }
   // VOZ-01: avisos do aparelho que toca a fila de fala ("terminei", "a janela fechou sem fala").
   if (msg.t === "speech_caps") { if (msg.queue === 1) speech.markCapable(ws); return true; }
@@ -7015,7 +7162,7 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
   }
   // "Hey Jarvis" no meio de uma fala tocada pelo listener: para a fila já, antes de a fala do dono chegar.
   if (msg.t === "wake_barge_in") { if (wakeClients.has(ws)) speech.bargeIn(ws, "wake"); return true; }
-  if (msg.t === "wake_hello") { clearUnauthTimer(ws); wakeClients.add(ws); broadcastWakeState(); send(ws, { t: "voice_cfg", cfg: { audio: voiceAudioPolicy(), devices: voiceCfg.devices } }); return true; }
+  if (msg.t === "wake_hello") { clearUnauthTimer(ws); wakeClients.add(ws); broadcastWakeState(); send(ws, { t: "voice_cfg", cfg: listenerVoiceCfg() }); return true; }
   if (msg.t === "wake") {
     if (!requireOwner(ws)) return true;
     const next = !!msg.enabled;
@@ -7029,7 +7176,11 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
     wakeListener.mic = msg.mic === "ok" ? "ok" : msg.mic === "error" ? "error" : msg.mic === "silent" ? "silent" : "unknown";
     wakeListener.micError = typeof msg.error === "string" ? msg.error.slice(0, 300) : undefined;
     wakeListener.device = typeof msg.device === "string" ? msg.device.slice(0, 120) : undefined;
-    wakeListener.devices = Array.isArray(msg.devices) ? msg.devices.slice(0, 100).filter((d: any) => typeof d.name === "string").map((d: any) => ({ name: d.name.slice(0, 120), input: d.input === true, output: d.output === true })) : [];
+    wakeListener.wakeModel = typeof msg.wakeModel === "string" ? normalizeWakeModel(msg.wakeModel, voiceCfg.wakeModel) : wakeListener.wakeModel;
+    wakeListener.wakeMode = typeof msg.wakeMode === "string" ? normalizeWakeMode(msg.wakeMode, voiceCfg.wakeMode) : wakeListener.wakeMode;
+    wakeListener.wakePhrase = typeof msg.wakePhrase === "string" ? msg.wakePhrase.slice(0, 80) : wakeListener.wakePhrase;
+    wakeListener.wakeRestarting = msg.wakeRestarting === true;
+    wakeListener.devices = Array.isArray(msg.devices) ? msg.devices.slice(0, 100).filter((d: any) => typeof d.name === "string").map((d: any) => ({ id: typeof d.id === "string" ? d.id.slice(0, 40) : undefined, name: d.name.slice(0, 120), input: d.input === true, output: d.output === true })) : [];
     wakeListener.output = { status: typeof msg.output?.status === "string" ? msg.output.status.slice(0, 24) : "unknown", error: typeof msg.output?.error === "string" ? msg.output.error.slice(0, 200) : undefined };
     wakeListener.delivery = { pending: Math.max(0, Number(msg.delivery?.pending) || 0), failed: Math.max(0, Number(msg.delivery?.failed) || 0), error: typeof msg.delivery?.error === "string" ? msg.delivery.error.slice(0, 300) : undefined };
     log.info("wake_status", { mic: wakeListener.mic, error: wakeListener.micError, device: wakeListener.device });
@@ -7380,6 +7531,8 @@ wss.on("connection", (ws: WebSocket, req: any) => {
 
     // --- machine selection + routing to remote runners -----------------------
     if (msg.t === "machines") { send(ws, { t: "machines", machines: machineList(ws) }); return; }
+    // IDE-WS-01 — explorer, operações de arquivo, eventos e Git read-only (só o dono).
+    if (await workspaceRouter.handleClient(ws, msg)) return;
     // BRW-IDE-00 F3 — gravar/buscar arquivos (só o dono; ver ./fileEdit.ts).
     if (msg.t === "writefile" || msg.t === "searchfiles") { await fileEdit.handleClient(ws, msg); return; }
     if (msg.t.startsWith("browser_")) { handleBrowserClient(ws, msg); return; }
@@ -7582,11 +7735,22 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       const explicitListRunner = (msg.t === "listdir" || msg.t === "readfile") && typeof msg.runnerId === "string" ? msg.runnerId : null;
       if (explicitListRunner && !canUseRunner(ws, explicitListRunner)) { send(ws, { t: "error", message: "sem acesso a esta máquina" }); return; }
       const ar = explicitListRunner || activeRunner(ws);
-      if (ar !== LOCAL_ID && (msg.t === "list" || msg.t === "open" || msg.t === "send" || msg.t === "new" || msg.t === "listdir" || msg.t === "configure" || msg.t === "readfile" || msg.t === "readdiff" || msg.t === "delete" || msg.t === "dropLast" || msg.t === "archive" || msg.t === "getWorktreePreview")) {
+      if (ar !== LOCAL_ID && (msg.t === "list" || msg.t === "open" || msg.t === "send" || msg.t === "new" || msg.t === "listdir" || msg.t === "configure" || msg.t === "readfile" || msg.t === "readdiff" || msg.t === "delete" || msg.t === "dropLast" || msg.t === "archive" || msg.t === "getWorktreePreview" || msg.t === "validate_model")) {
         const targeted = Array.isArray(msg.sessionIds) ? msg.sessionIds.filter((id: unknown): id is string => typeof id === "string") : (typeof msg.sessionId === "string" ? [msg.sessionId] : []);
         if (targeted.some((sid: string) => isInternalExecutionSession(ar, sid))) { send(ws, { t: "error", message: "sessão interna só pode ser acessada pelo painel Trabalhos" }); return; }
         const rc = runners.get(ar);
         if (!rc || !rc.ws || rc.ws.readyState !== 1) { send(ws, { t: "error", message: "máquina offline" }); return; }
+        if (msg.t === "validate_model") {
+          if (!requireOwner(ws)) return;
+          const agent = typeof msg.agent === "string" ? msg.agent.trim() : "";
+          if (!agent || !rc.info.agents.includes(agent)) { send(ws, { t: "error", message: "essa IA não está disponível na máquina selecionada" }); return; }
+          if ((rc.info.protocolVersion || 1) < RUNNER_CAPABILITY_SINCE.geminiModelValidation) { send(ws, { t: "error", message: `esta máquina está no protocolo ${rc.info.protocolVersion || 1}; validar modelo exige ${RUNNER_CAPABILITY_SINCE.geminiModelValidation} — atualize-a` }); return; }
+          const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "validate_model" });
+          if (!sendToRunner(rc, { t: "validate_model", reqId, agent, model: typeof msg.model === "string" && msg.model.trim() ? msg.model.trim() : undefined })) {
+            pendingReq.delete(reqId); send(ws, { t: "error", message: "não foi possível solicitar a validação na máquina" });
+          }
+          return;
+        }
         if (msg.t === "list") { sendToRunner(rc, { t: "list" }); return; }
         if (msg.t === "dropLast" && typeof msg.sessionId === "string") { activityBuf.delete(scopedSessionKey(ar, msg.sessionId)); sendToRunner(rc, { t: "dropLast", sessionId: msg.sessionId }); return; }
         if (msg.t === "archive" && (typeof msg.sessionId === "string" || Array.isArray(msg.sessionIds))) { sendToRunner(rc, { t: "archive", sessionId: msg.sessionId, sessionIds: msg.sessionIds, archived: msg.archived !== false }); return; }
@@ -7603,7 +7767,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         }
         if (msg.t === "readdiff" && typeof msg.path === "string" && typeof msg.sessionId === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "filediff", sessionIds: [msg.sessionId] }); if (!sendToRunner(rc, { t: "readdiff", reqId, sessionId: msg.sessionId, path: msg.path })) pendingReq.delete(reqId); return; }
         if (msg.t === "new") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "new" }); if (!sendToRunner(rc, { t: "new", reqId, agent: msg.agent, cwd: msg.cwd })) pendingReq.delete(reqId); return; }
-        if (msg.t === "readfile" && typeof msg.path === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "readfile" }); if (!sendToRunner(rc, { t: "readfile", reqId, path: msg.path, cwd: msg.cwd })) pendingReq.delete(reqId); return; }
+        if (msg.t === "readfile" && typeof msg.path === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "readfile" }); if (!sendToRunner(rc, { t: "readfile", reqId, path: msg.path, cwd: msg.cwd, rootId: msg.rootId })) pendingReq.delete(reqId); return; }
         if (msg.t === "listdir") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "listdir" }); if (!sendToRunner(rc, { t: "listdir", reqId, path: msg.path, files: msg.files })) pendingReq.delete(reqId); return; }
         if (msg.t === "getWorktreePreview" && typeof msg.sessionId === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "preview", sessionIds: [msg.sessionId] }); if (!sendToRunner(rc, { t: "preview_query", reqId, sessionId: msg.sessionId })) { pendingReq.delete(reqId); send(ws, { t: "worktree_preview", sessionId: msg.sessionId, candidates: [] }); } return; }
         if (msg.t === "configure" && typeof msg.sessionId === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "configure", sessionIds: [msg.sessionId] }); if (!sendToRunner(rc, { t: "configure", reqId, sessionId: msg.sessionId, agent: msg.agent, cwd: msg.cwd })) pendingReq.delete(reqId); return; }
@@ -7788,7 +7952,14 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     if (await handleVoiceDeviceMsg(ws, msg)) return;
     // read a file to view it ("ver antes de executar") — local machine
     if (msg.t === "readfile" && typeof msg.path === "string") {
-      send(ws, { t: "filecontent", ...readProjectFile(msg.path, typeof msg.cwd === "string" ? msg.cwd : undefined) });
+      try {
+        const content = typeof msg.rootId === "string" && msg.rootId
+          ? localWorkspace.read(msg.path, typeof msg.cwd === "string" ? msg.cwd : undefined, msg.rootId)
+          : readProjectFile(msg.path, typeof msg.cwd === "string" ? msg.cwd : undefined);
+        send(ws, { t: "filecontent", rootId: msg.rootId, ...content });
+      } catch (error: any) {
+        send(ws, { t: "filecontent", path: msg.path, rootId: msg.rootId, name: basename(String(msg.path)), error: String(error?.message || error).slice(0, 300) });
+      }
       return;
     }
     // read the diff of an edited file, reconstructed from the session's claude jsonl — local machine
@@ -8073,6 +8244,25 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     }
     // summary/digest one-shot config (which agent/model/effort — cheap by default)
     if (msg.t === "summary_cfg") { send(ws, { t: "summary_cfg", cfg: summaryCfg, agents: await agents.describe() }); return; }
+    if (msg.t === "validate_model") {
+      if (!requireOwner(ws)) return;
+      const agentName = typeof msg.agent === "string" ? msg.agent.trim() : "";
+      if (!agentName || !agents.has(agentName)) { send(ws, { t: "error", message: "IA não registrada nesta instalação" }); return; }
+      const adapter = agents.get(agentName);
+      if (!adapter.validateModel) {
+        send(ws, { t: "model_validated", runnerId: LOCAL_ID, ok: false, agent: agentName, model: typeof msg.model === "string" && msg.model.trim() ? msg.model.trim() : "auto", source: "unavailable", message: "Esta IA não expõe validação de modelo pelo Jarvis.", checkedAt: Date.now() });
+        return;
+      }
+      try {
+        const result = await adapter.validateModel(typeof msg.model === "string" && msg.model.trim() ? msg.model.trim() : undefined);
+        const catalog = result.ok ? await agents.refresh(agentName) : undefined;
+        if (result.ok) { await refreshLocalAgents(); broadcastMachines(); }
+        send(ws, { t: "model_validated", runnerId: LOCAL_ID, ...result, ...(catalog ? { agents: catalog } : {}) });
+      } catch (error: any) {
+        send(ws, { t: "model_validated", runnerId: LOCAL_ID, ok: false, agent: agentName, model: typeof msg.model === "string" && msg.model.trim() ? msg.model.trim() : "auto", source: "unknown", message: String(error?.message || error || "falha ao validar o modelo").slice(0, 500), checkedAt: Date.now() });
+      }
+      return;
+    }
     if (msg.t === "set_summary_cfg") {
       const requestedAgent = typeof msg.agent === "string" && localAgents.includes(msg.agent) ? msg.agent : undefined;
       const agentName = requestedAgent

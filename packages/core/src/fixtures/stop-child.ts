@@ -16,7 +16,11 @@
 //     teste por este.
 import { spawnSync, type ChildProcess } from "node:child_process";
 
-export async function stopChild(p: ChildProcess | undefined, graceMs = 3_000): Promise<void> {
+export interface StopChildOptions {
+  spawnSync?: typeof spawnSync;
+}
+
+export async function stopChild(p: ChildProcess | undefined, graceMs = 3_000, options: StopChildOptions = {}): Promise<void> {
   if (!p || p.exitCode !== null || p.signalCode !== null) return;
   const exited = new Promise<boolean>((resolve) => p.once("exit", () => resolve(true)));
   // `unref`: o timer da espera não pode, ele mesmo, segurar o processo do teste vivo.
@@ -24,7 +28,7 @@ export async function stopChild(p: ChildProcess | undefined, graceMs = 3_000): P
 
   let why = "";
   if (process.platform === "win32" && p.pid) {
-    const r = spawnSync("taskkill", ["/PID", String(p.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+    const r = (options.spawnSync || spawnSync)("taskkill", ["/PID", String(p.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
     if (r.error) why = `taskkill não rodou (${r.error.message})`;
   } else p.kill();
   if (await within(graceMs)) return;

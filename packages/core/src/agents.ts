@@ -27,6 +27,7 @@ import {
   type CostKind,
   type ExecutionState,
   type ModelDescriptor,
+  type ModelValidationResult,
   type ModelSource,
   type PermissionMode,
   type ProviderExecutionEvent,
@@ -554,6 +555,7 @@ export function validateModelSelection(caps: AgentCaps, opts?: SendOpts): void {
   if (!opts?.model || !caps.models.length) return;
   const model = caps.models.find((m) => m.id === opts.model);
   if (!model) throw new Error(`modelo '${opts.model}' não existe no catálogo atual deste agente`);
+  if (model.selectable === false) throw new Error(`modelo '${opts.model}' ainda não foi validado para seleção`);
   if (opts.effort && model.efforts.length && !model.efforts.includes(opts.effort)) throw new Error(`esforço '${opts.effort}' não é suportado por ${opts.model}`);
 }
 
@@ -654,6 +656,127 @@ const safeIdent = (v?: string): string | undefined =>
  * injection or malformed billable requests when a provider has no enumerable catalog. */
 export function safeProviderValue(v?: string): string | undefined {
   return typeof v === "string" && !v.startsWith("-") && /^[A-Za-z0-9._:/@+-]{1,160}$/.test(v) ? v : undefined;
+}
+
+/** Gemini model ids may arrive from the API as `models/<id>`, while the CLI expects `<id>`. */
+export function normalizeGeminiModel(value?: string): string | undefined {
+  const raw = typeof value === "string" ? value.trim().replace(/^models\//i, "") : "";
+  return safeProviderValue(raw);
+}
+
+export function geminiSettingsPath(home = homedir()): string {
+  return join(home, ".gemini", "settings.json");
+}
+
+/** Read the configured Gemini CLI model without treating configuration as proof that it works. */
+export function geminiConfiguredModel(settingsText?: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const fromEnv = normalizeGeminiModel(env.GEMINI_MODEL);
+  if (fromEnv) return fromEnv;
+  const text = settingsText ?? (() => { try { return readFileSync(geminiSettingsPath(), "utf8"); } catch { return ""; } })();
+  try {
+    const value = JSON.parse(text);
+    return normalizeGeminiModel(value?.model?.name ?? value?.model);
+  } catch { return undefined; }
+}
+
+/** Credential evidence is deliberately weaker than a successful canary; the probe remains explicit. */
+export function geminiAuthConfigured(home = homedir(), env: NodeJS.ProcessEnv = process.env): boolean {
+  if (String(env.GEMINI_API_KEY || env.GOOGLE_API_KEY || "").trim()) return true;
+  try {
+    const value = JSON.parse(readFileSync(join(home, ".gemini", "oauth_creds.json"), "utf8"));
+    return [value?.access_token, value?.refresh_token].some((token) => typeof token === "string" && token.trim().length > 0);
+  } catch { /* try Vertex/ADC evidence below */ }
+  const project = String(env.GOOGLE_CLOUD_PROJECT || env.DEVSHELL_PROJECT_ID || "").trim();
+  const location = String(env.GOOGLE_CLOUD_LOCATION || "").trim();
+  const vertex = /^(1|true|yes)$/i.test(String(env.GOOGLE_GENAI_USE_VERTEXAI || "").trim());
+  const cloudShell = /^(1|true|yes)$/i.test(String(env.CLOUD_SHELL || "").trim()) || !!String(env.DEVSHELL_PROJECT_ID || "").trim();
+  const configuredCredential = String(env.GOOGLE_APPLICATION_CREDENTIALS || "").trim();
+  const adcCandidates = [
+    configuredCredential,
+    join(String(env.APPDATA || join(home, "AppData", "Roaming")), "gcloud", "application_default_credentials.json"),
+    join(home, ".config", "gcloud", "application_default_credentials.json"),
+  ].filter(Boolean);
+  const hasAdcFile = adcCandidates.some((path) => existsSync(path));
+  // Vertex can also resolve ADC from a metadata server, so an explicit project/location
+  // configuration is enough to expose Gemini; the canary remains the authority for activity.
+  return !!project && (cloudShell || (!!location && (vertex || hasAdcFile)));
+}
+
+/** Keep only Gemini API models that can actually generate content; embeddings/vision-only entries do not belong in the picker. */
+export function parseGeminiApiModels(payload: unknown): ModelInfo[] {
+  const rows = (payload as any)?.models;
+  if (!Array.isArray(rows)) return [];
+  const seen = new Set<string>();
+  const out: ModelInfo[] = [];
+  for (const row of rows) {
+    const methods = Array.isArray(row?.supportedGenerationMethods) ? row.supportedGenerationMethods : [];
+    if (!methods.some((method: unknown) => String(method).toLowerCase() === "generatecontent")) continue;
+    const id = normalizeGeminiModel(row?.name);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const context = Number(row?.inputTokenLimit ?? row?.input_token_limit);
+    out.push({
+      id,
+      label: typeof row?.displayName === "string" && row.displayName.trim() ? row.displayName.trim() : id,
+      efforts: [],
+      effortsVerified: false,
+      context: Number.isFinite(context) && context > 0 ? context : undefined,
+      contextVerified: Number.isFinite(context) && context > 0,
+      selectable: true,
+      source: "api",
+    });
+  }
+  return out;
+}
+
+/** Headless, non-interactive canary. It uses plan approval and never inherits Jarvis bypass mode. */
+export function geminiProbeArgs(model: string): string[] {
+  const args = ["--output-format", "json", "--approval-mode", "plan", "--skip-trust"];
+  if (model !== "auto") args.push("--model", model);
+  args.push("--prompt", "Responda exatamente: OK.");
+  return args;
+}
+
+export function parseGeminiProbeOutput(output: string): { text: string; activeModel?: string; error?: string } {
+  const raw = String(output || "").trim();
+  const objects: any[] = [];
+  for (const line of raw.split(/\r?\n/).map((value) => value.trim()).filter(Boolean)) {
+    try { const parsed = JSON.parse(line); if (parsed && typeof parsed === "object") objects.push(parsed); } catch { /* one JSON object may span the whole output */ }
+  }
+  if (!objects.length && raw) {
+    try { const parsed = JSON.parse(raw); if (parsed && typeof parsed === "object") objects.push(parsed); } catch { /* plain CLI output is handled below */ }
+  }
+  const errors = objects.find((value) => value?.type === "error" || (value?.error && !value?.response && !value?.result));
+  if (errors) return { text: "", error: String(errors.error?.message || errors.message || errors.error || "Gemini CLI retornou erro") };
+  const activeModel = objects.map((value) => normalizeGeminiModel(value?.model || value?.modelVersion || value?.stats?.model || Object.keys(value?.stats?.models || {})[0])).find(Boolean);
+  for (const value of [...objects].reverse()) {
+    const candidate = value?.response ?? value?.result ?? value?.text ?? value?.message?.content ?? value?.message;
+    const text = textOf(candidate).trim();
+    if (text) return { text, activeModel };
+  }
+  return raw ? { text: raw, activeModel } : { text: "", error: "Gemini CLI não devolveu uma resposta" };
+}
+
+async function fetchGeminiApiModels(apiKey: string): Promise<ModelInfo[]> {
+  const found = new Map<string, ModelInfo>();
+  let pageToken = "";
+  for (let page = 0; page < 10; page++) {
+    const url = new URL("https://generativelanguage.googleapis.com/v1beta/models");
+    url.searchParams.set("pageSize", "1000");
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8_000);
+    timer.unref?.();
+    try {
+      const response = await fetch(url, { headers: { "x-goog-api-key": apiKey }, signal: controller.signal });
+      if (!response.ok) throw new Error(`Gemini models.list HTTP ${response.status}`);
+      const payload = await response.json();
+      for (const model of parseGeminiApiModels(payload)) found.set(model.id, model);
+      pageToken = typeof (payload as any)?.nextPageToken === "string" ? (payload as any).nextPageToken : "";
+      if (!pageToken) break;
+    } finally { clearTimeout(timer); }
+  }
+  return [...found.values()];
 }
 
 /** Complete Aider argv composition, kept pure to prove a managed invocation never inherits the
@@ -852,6 +975,8 @@ export interface AgentAdapter {
   /** Drop any cached model catalog so the next capabilities() re-discovers models live. Adapters
    *  without a capabilities cache can omit this. Used by the "sincronizar modelos" flow. */
   invalidateCapabilities?(): void;
+  /** Explicitly validate a provider model with a short, provider-side canary on this machine. */
+  validateModel?(model?: string): Promise<ModelValidationResult>;
 }
 
 export interface NativeSessionCollision {
@@ -2500,7 +2625,95 @@ export function buildContinueArgs(text: string, opts?: SendOpts): string[] { con
 export function buildKiroArgs(text: string, opts?: SendOpts): string[] { const a = ["chat", "--no-interactive", ...permissionArgs("kiro", effectivePermissionMode(opts))]; const effort = safeIdent(opts?.effort); if (effort) a.push("--effort", effort); a.push(text); return a; }
 
 export class GeminiCliAdapter extends StructuredCliAdapter {
+  private capsCache?: { at: number; value: AgentCaps };
+  private apiModelsCache?: { at: number; value: ModelInfo[] };
+  private readonly validatedModels = new Set<string>();
+
   constructor() { super({ id: "gemini", label: "Google Gemini CLI", command: "gemini", parser: parseGeminiCliEvent, source: "gemini stream-json", capabilities: structuredCaps({ usage: true, mcp: true, commands: true, skills: true, toolLifecycle: "full" }), args: buildGeminiArgs }); }
+
+  override async capabilities(): Promise<AgentCaps> {
+    const now = Date.now();
+    if (this.capsCache && now - this.capsCache.at < 60 * 60_000) return this.capsCache.value;
+    const byId = new Map<string, ModelInfo>();
+    const auto: ModelInfo = { id: "auto", label: "Automático (Gemini CLI)", efforts: [], effortsVerified: true, selectable: true, source: "cli" };
+    byId.set(auto.id, auto);
+    const apiKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+    if (apiKey) {
+      try {
+        const apiModels = this.apiModelsCache && now - this.apiModelsCache.at < 60 * 60_000
+          ? this.apiModelsCache.value
+          : await fetchGeminiApiModels(apiKey);
+        this.apiModelsCache = { at: now, value: apiModels };
+        for (const model of apiModels) byId.set(model.id, { ...model, selectable: this.validatedModels.has(model.id) });
+      } catch { /* API catalog is optional; the CLI/configured path remains available. */ }
+    }
+    const configured = geminiConfiguredModel();
+    if (configured && !byId.has(configured)) {
+      byId.set(configured, {
+        id: configured,
+        label: `${configured} (configurado)`,
+        efforts: [],
+        effortsVerified: false,
+        selectable: this.validatedModels.has(configured),
+        source: "config",
+      });
+    }
+    for (const id of this.validatedModels) if (!byId.has(id)) {
+      byId.set(id, { id, label: id, efforts: [], effortsVerified: false, selectable: true, source: "cli" });
+    }
+    const models = [...byId.values()];
+    const configuredIsSelectable = configured === "auto" || !!configured && byId.get(configured)?.selectable !== false;
+    const value: AgentCaps = { models, defaultModel: configuredIsSelectable ? configured : "auto", autoModel: true };
+    this.capsCache = { at: now, value };
+    return value;
+  }
+
+  override async available(): Promise<boolean> {
+    return !!(await cliVersion("gemini")) && geminiAuthConfigured();
+  }
+
+  override async descriptor(): Promise<AgentDescriptor> {
+    const descriptor = await super.descriptor();
+    const version = descriptor.cli.version;
+    if (!version) return { ...descriptor, support: "not_installed", reason: "CLI gemini não encontrado nesta máquina" };
+    if (!geminiAuthConfigured()) return { ...descriptor, support: "unauthenticated", reason: "CLI Gemini encontrado, mas não há chave Google, credencial OAuth local ou configuração Vertex/ADC" };
+    if (!this.validatedModels.size) return { ...descriptor, support: "unverified", reason: "credencial Gemini detectada; valide explicitamente um modelo nesta máquina" };
+    return { ...descriptor, support: "limited", reason: `canary Gemini concluído para ${[...this.validatedModels].join(", ")}; paridade completa do CLI ainda não foi certificada` };
+  }
+
+  invalidateCapabilities(): void {
+    this.capsCache = undefined;
+    this.apiModelsCache = undefined;
+    // A prova foi feita pelo CLI desta máquina. Recatálogo não apaga uma prova explícita; um novo
+    // canary pode substituí-la quando o usuário quiser testar outra conta/modelo.
+  }
+
+  async validateModel(model?: string): Promise<ModelValidationResult> {
+    const checkedAt = Date.now();
+    const raw = typeof model === "string" ? model.trim() : "";
+    const requested = raw ? normalizeGeminiModel(raw) : (geminiConfiguredModel() || "auto");
+    const fail = (source: ModelValidationResult["source"], message: string): ModelValidationResult => ({ ok: false, agent: "gemini", model: requested || raw || "auto", source, message, checkedAt });
+    if (raw && !requested) return fail("unavailable", "O identificador do modelo contém caracteres inválidos.");
+    if (!(await cliVersion("gemini"))) return fail("unavailable", "O CLI gemini não está instalado nesta máquina.");
+    if (!geminiAuthConfigured()) return fail("unavailable", "O Gemini não está autenticado nesta máquina.");
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 45_000);
+    timer.unref?.();
+    try {
+      const output = await run("gemini", geminiProbeArgs(requested!), homedir(), "", controller.signal);
+      const parsed = parseGeminiProbeOutput(output);
+      if (parsed.error || !parsed.text.trim()) return fail("cli_probe", parsed.error || "O Gemini CLI não devolveu uma resposta.");
+      this.validatedModels.add(requested!);
+      this.capsCache = undefined;
+      const active = parsed.activeModel || requested;
+      return { ok: true, agent: "gemini", model: requested!, activeModel: active, source: "cli_probe", message: `Modelo ${requested} respondeu ao teste curto do Gemini.`, checkedAt };
+    } catch (error) {
+      if (timedOut) return fail("cli_probe", "A validação do Gemini excedeu 45 segundos e foi cancelada.");
+      const message = String((error as any)?.message || error || "falha no Gemini CLI").replace(/(?:AIza[0-9A-Za-z_-]{20,}|(?:api[_ -]?key|token)\s*[:=]\s*[^\s,;]+)/gi, "[credencial omitida]").slice(0, 500);
+      return fail("cli_probe", `O Gemini CLI recusou o modelo: ${message}`);
+    } finally { clearTimeout(timer); }
+  }
 }
 export class CursorAgentAdapter extends StructuredCliAdapter {
   constructor() { super({ id: "cursor", label: "Cursor Agent", command: "cursor-agent", parser: parseCursorCliEvent, source: "cursor stream-json", capabilities: structuredCaps({ thinking: false, usage: false, toolLifecycle: "full" }), args: buildCursorArgs }); }

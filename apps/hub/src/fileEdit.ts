@@ -18,7 +18,7 @@ import type { FileSearchOptions, FileSearchResult, FileWriteOptions, FileWriteRe
 
 export interface FileEditRunner { online: boolean; protocolVersion: number }
 export interface FileEditActor { userId?: string | null; deviceId?: string | null }
-export interface FileEditPendingMeta { clientReqId: string; op: "writefile" | "searchfiles"; filePath?: string; bytes?: number; force?: boolean }
+export interface FileEditPendingMeta { clientReqId: string; op: "writefile" | "searchfiles"; filePath?: string; rootId?: string; bytes?: number; force?: boolean }
 
 export interface FileEditDeps<S> {
   localId: string;
@@ -32,8 +32,8 @@ export interface FileEditDeps<S> {
   forward(ws: S, runnerId: string, frame: Record<string, unknown> & { t: string }, meta: FileEditPendingMeta): boolean;
   send(ws: S, frame: Record<string, unknown>): void;
   audit(event: string, info: FileEditActor & { runnerId?: string; detail?: string }): void;
-  writeLocal(path: string, cwd: string | undefined, content: string, opts: FileWriteOptions): Promise<FileWriteResult>;
-  searchLocal(cwd: string, query: string, opts: FileSearchOptions): Promise<FileSearchResult>;
+  writeLocal(path: string, cwd: string | undefined, content: string, opts: FileWriteOptions, rootId?: string): Promise<FileWriteResult>;
+  searchLocal(cwd: string, query: string, opts: FileSearchOptions, rootId?: string): Promise<FileSearchResult>;
 }
 
 export const FILE_EDIT_CLIENT_OPS = new Set(["writefile", "searchfiles"]);
@@ -63,21 +63,22 @@ function cleanHits(v: unknown): unknown[] {
     const x = h as Record<string, unknown>;
     if (typeof x.path !== "string" || typeof x.line !== "number") continue;
     const hl = Array.isArray(x.hl) && x.hl.length === 2 && x.hl.every((n) => typeof n === "number") ? x.hl : [0, 0];
-    out.push({ path: x.path, rel: str(x.rel) ?? x.path, line: x.line, col: num(x.col) ?? 1, preview: (str(x.preview) ?? "").slice(0, 400), hl });
+    out.push({ path: x.path, rel: str(x.rel) ?? x.path, line: x.line, col: num(x.col) ?? 1, preview: (str(x.preview) ?? "").slice(0, 400), hl, rootId: str(x.rootId) });
   }
   return out;
 }
 
 export function createFileEditRouter<S>(deps: FileEditDeps<S>) {
-  function savedFrame(clientReqId: string, runnerId: string, r: Partial<FileWriteResult> & { path?: string }): Record<string, unknown> {
+  function savedFrame(clientReqId: string, runnerId: string, r: Partial<FileWriteResult> & { path?: string; rootId?: string }): Record<string, unknown> {
     return {
-      t: "filesaved", reqId: clientReqId, runnerId, path: r.path ?? "", name: r.name, ok: r.ok === true,
+      t: "filesaved", reqId: clientReqId, runnerId, path: r.path ?? "", rootId: r.rootId, name: r.name, ok: r.ok === true,
       mtimeMs: num(r.mtimeMs), size: num(r.size), created: r.created === true ? true : undefined,
       conflict: cleanConflict(r.conflict), error: str(r.error)?.slice(0, 300),
     };
   }
-  function resultsFrame(clientReqId: string, runnerId: string, cwd: string, query: string, r: Partial<FileSearchResult>): Record<string, unknown> {
-    return { t: "searchresults", reqId: clientReqId, runnerId, cwd, query, results: cleanHits(r.results), truncated: r.truncated === true, engine: r.engine, error: str(r.error)?.slice(0, 300) };
+  function resultsFrame(clientReqId: string, runnerId: string, cwd: string, query: string, r: Partial<FileSearchResult> & { rootId?: string }): Record<string, unknown> {
+    const results = cleanHits(r.results).map((hit) => r.rootId ? { ...(hit as Record<string, unknown>), rootId: r.rootId } : hit);
+    return { t: "searchresults", reqId: clientReqId, runnerId, cwd, rootId: r.rootId, query, results, truncated: r.truncated === true, engine: r.engine, error: str(r.error)?.slice(0, 300) };
   }
   function auditWrite(ws: S, runnerId: string, path: string, bytes: number | undefined, r: { created?: boolean; force?: boolean }): void {
     const tags = (r.force ? " [sobrescrito]" : "") + (r.created ? " [criado]" : "");
@@ -109,23 +110,23 @@ export function createFileEditRouter<S>(deps: FileEditDeps<S>) {
     if (refused) { reply({ ok: false, error: refused }); return; }
     const content = msg.content;
     const opts: FileWriteOptions = { expectedMtimeMs: num(msg.expectedMtimeMs), expectedSize: num(msg.expectedSize), force: msg.force === true, create: msg.create === true };
-    const cwd = str(msg.cwd) || undefined;
+    const cwd = str(msg.cwd) || undefined, rootId = str(msg.rootId);
     if (runnerId === deps.localId) {
-      const r = await deps.writeLocal(path, cwd, content, opts);
+      const r = await deps.writeLocal(path, cwd, content, opts, rootId);
       if (r.ok) auditWrite(ws, runnerId, r.path, r.size, { created: r.created, force: opts.force });
-      deps.send(ws, savedFrame(clientReqId, runnerId, r));
+      deps.send(ws, savedFrame(clientReqId, runnerId, { ...r, rootId }));
       return;
     }
     const bytes = Buffer.byteLength(content, "utf8");
-    const ok = deps.forward(ws, runnerId, { t: "writefile", path, cwd, content, ...opts }, { clientReqId, op: "writefile", filePath: path, bytes, force: opts.force });
+    const ok = deps.forward(ws, runnerId, { t: "writefile", path, cwd, ...(rootId ? { rootId } : {}), content, ...opts }, { clientReqId, op: "writefile", filePath: path, ...(rootId ? { rootId } : {}), bytes, force: opts.force });
     if (!ok) reply({ ok: false, error: "não foi possível enviar o pedido à máquina" });
   }
 
   async function handleSearch(ws: S, msg: Record<string, unknown>): Promise<void> {
     const clientReqId = str(msg.reqId) ?? "";
     const runnerId = str(msg.runnerId) || deps.defaultRunner(ws);
-    const cwd = str(msg.cwd) ?? "", query = str(msg.query) ?? "";
-    const reply = (r: Partial<FileSearchResult>): void => deps.send(ws, resultsFrame(clientReqId, runnerId, cwd, query, r));
+    const cwd = str(msg.cwd) ?? "", query = str(msg.query) ?? "", rootId = str(msg.rootId);
+    const reply = (r: Partial<FileSearchResult>): void => deps.send(ws, resultsFrame(clientReqId, runnerId, cwd, query, { ...r, rootId }));
     if (!deps.isOwner(ws)) {
       deps.audit("file_search_denied", { ...deps.actor(ws), runnerId, detail: `${cwd}: ${query.slice(0, 80)}` });
       reply({ error: "apenas o dono pode buscar no projeto" }); return;
@@ -136,8 +137,8 @@ export function createFileEditRouter<S>(deps: FileEditDeps<S>) {
     if (refused) { reply({ error: refused }); return; }
     const opts: FileSearchOptions = { regex: msg.regex === true, caseSensitive: msg.caseSensitive === true, max: num(msg.max) };
     deps.audit("file_search", { ...deps.actor(ws), runnerId, detail: `${cwd}: ${query.slice(0, 80)}` });
-    if (runnerId === deps.localId) { reply(await deps.searchLocal(cwd, query, opts)); return; }
-    const ok = deps.forward(ws, runnerId, { t: "searchfiles", cwd, query, regex: opts.regex, caseSensitive: opts.caseSensitive, max: opts.max }, { clientReqId, op: "searchfiles" });
+    if (runnerId === deps.localId) { reply(await deps.searchLocal(cwd, query, opts, rootId)); return; }
+    const ok = deps.forward(ws, runnerId, { t: "searchfiles", cwd, ...(rootId ? { rootId } : {}), query, regex: opts.regex, caseSensitive: opts.caseSensitive, max: opts.max }, { clientReqId, op: "searchfiles", ...(rootId ? { rootId } : {}) });
     if (!ok) reply({ error: "não foi possível enviar o pedido à máquina" });
   }
 
@@ -155,11 +156,11 @@ export function createFileEditRouter<S>(deps: FileEditDeps<S>) {
       if (meta.op === "writefile" && frame.t === "filesaved") {
         const r = frame as Partial<FileWriteResult>;
         if (r.ok === true) auditWrite(ws, runnerId, str(r.path) || meta.filePath || "?", num(r.size) ?? meta.bytes, { created: r.created === true, force: meta.force });
-        deps.send(ws, savedFrame(meta.clientReqId, runnerId, { ...r, path: str(r.path) || meta.filePath }));
+        deps.send(ws, savedFrame(meta.clientReqId, runnerId, { ...r, path: str(r.path) || meta.filePath, rootId: meta.rootId }));
         return;
       }
       if (meta.op === "searchfiles" && frame.t === "searchresults") {
-        deps.send(ws, resultsFrame(meta.clientReqId, runnerId, str(frame.cwd) ?? "", str(frame.query) ?? "", frame as Partial<FileSearchResult>));
+        deps.send(ws, resultsFrame(meta.clientReqId, runnerId, str(frame.cwd) ?? "", str(frame.query) ?? "", { ...(frame as Partial<FileSearchResult>), rootId: meta.rootId }));
       }
     },
   };

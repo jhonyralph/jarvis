@@ -1,0 +1,1282 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jarvis · Tour de visualizações v4 · Cockpit</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b11;
+      --surface: #0c121b;
+      --surface-2: #101925;
+      --surface-3: #151f2d;
+      --line: #203044;
+      --line-strong: #2b4563;
+      --text: #e8f0fa;
+      --muted: #8294a9;
+      --muted-2: #60728a;
+      --blue: #6aa9ff;
+      --blue-strong: #3182f6;
+      --cyan: #4de1d0;
+      --green: #55d49d;
+      --amber: #f2bd63;
+      --red: #ff7b83;
+      --shadow: 0 22px 80px #000b;
+      --radius: 18px;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; background: var(--bg); color: var(--text); }
+    body { min-width: 320px; overflow-x: hidden; }
+    button { font: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    .prototype-shell { min-height: 100vh; display: grid; grid-template-columns: 252px minmax(0, 1fr); background:
+      radial-gradient(circle at 82% -8%, #1c4f8730, transparent 30rem),
+      radial-gradient(circle at 45% 100%, #093f4230, transparent 32rem), var(--bg); }
+
+    /* Barra de navegação proposta: contexto primeiro, modos depois, histórico por último. */
+    .rail { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 18px; padding: 22px 16px 16px; border-right: 1px solid #18283b; background: linear-gradient(180deg, #0b131fef, #080d15f5); overflow: auto; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+    .brand-orb { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #75b9ff88; border-radius: 50%; color: #cfe7ff; background: radial-gradient(circle at 36% 30%, #9ed7ff, #2d7ef0 30%, #101e3d 72%); box-shadow: 0 0 22px #2f8cff55; font-size: 13px; font-weight: 800; }
+    .brand strong { font-size: 13px; letter-spacing: .19em; }
+    .brand small { display: block; margin-top: 1px; color: var(--muted); font: 10px var(--mono); letter-spacing: .03em; }
+    .rail-status, .workspace-picker, .rail-context { border: 1px solid var(--line); border-radius: 14px; background: #101a28aa; }
+    .rail-status { display: flex; align-items: center; justify-content: space-between; padding: 10px 11px; color: var(--muted); font-size: 11px; }
+    .status-dot { width: 7px; height: 7px; display: inline-block; margin-right: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .rail-status b { color: #b9c9dc; font-weight: 600; }
+    .workspace-picker { display: flex; align-items: center; gap: 10px; padding: 11px; color: var(--text); text-align: left; cursor: pointer; }
+    .workspace-picker:hover, .rail-action:hover { border-color: var(--line-strong); background: #142236; }
+    .workspace-icon { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 8px; color: #9ed0ff; background: #2563eb28; font-size: 12px; }
+    .workspace-copy { flex: 1; min-width: 0; }
+    .workspace-copy strong { display: block; font-size: 12px; }
+    .workspace-copy small { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; }
+    .chevron { color: var(--muted-2); font-size: 13px; }
+    .rail-label { padding: 0 7px; color: var(--muted-2); font: 10px var(--mono); letter-spacing: .13em; text-transform: uppercase; }
+    .mode-nav { display: flex; flex-direction: column; gap: 4px; }
+    .mode-btn, .rail-action { width: 100%; display: flex; align-items: center; gap: 11px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--muted); padding: 10px 10px; text-align: left; cursor: pointer; }
+    .mode-btn:hover, .rail-action:hover { color: var(--text); border-color: #29415e; background: #132033; }
+    .mode-btn.active { color: #ecf5ff; border-color: #3c78ba88; background: linear-gradient(90deg, #2464bb38, #17314b55); box-shadow: inset 3px 0 #71b4ff; }
+    .mode-icon { width: 20px; flex: none; color: #88b9e9; text-align: center; font-size: 14px; }
+    .mode-btn.active .mode-icon { color: var(--cyan); }
+    .mode-copy { flex: 1; min-width: 0; }
+    .mode-copy strong { display: block; font-size: 12.5px; font-weight: 650; }
+    .mode-copy small { display: block; margin-top: 2px; color: var(--muted-2); font-size: 10.5px; }
+    .badge { display: inline-flex; align-items: center; justify-content: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; color: #08111d; background: var(--cyan); font: 10px var(--mono); font-weight: 800; }
+    .rail-context { padding: 12px; }
+    .rail-context-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font: 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .rail-context-head b { color: var(--green); font-weight: 700; }
+    .rail-project { display: flex; align-items: flex-start; gap: 9px; margin-top: 11px; }
+    .project-mark { width: 28px; height: 28px; display: grid; place-items: center; flex: none; border: 1px solid #4e83bb66; border-radius: 8px; color: #9bcaff; background: #2468af22; font: 11px var(--mono); }
+    .rail-project strong { display: block; font-size: 12px; }
+    .rail-project small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; line-height: 1.35; }
+    .mini-progress { height: 4px; margin-top: 10px; overflow: hidden; border-radius: 99px; background: #1a2a3c; }
+    .mini-progress span { display: block; width: 68%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--blue), var(--cyan)); }
+    .session-stack { display: flex; flex-direction: column; gap: 3px; }
+    .session-row { display: flex; align-items: center; gap: 8px; padding: 8px 7px; border-radius: 9px; color: var(--muted); font-size: 11px; cursor: pointer; }
+    .session-row:hover { color: var(--text); background: #ffffff08; }
+    .session-row .session-icon { color: var(--muted-2); }
+    .session-row span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .session-row time { color: var(--muted-2); font: 9px var(--mono); }
+    .rail-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 4px; }
+    .rail-action { font-size: 11.5px; }
+    .rail-foot { display: flex; align-items: center; gap: 8px; padding: 10px 7px 0; color: var(--muted-2); font-size: 10px; }
+    .avatar { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; color: #d9edff; background: linear-gradient(145deg, #386ea8, #182944); font-size: 9px; font-weight: 800; }
+
+    /* Workspace comum */
+    .workspace { min-width: 0; min-height: 100vh; display: flex; flex-direction: column; }
+    .topbar { min-height: 72px; display: flex; align-items: center; gap: 16px; padding: 16px 34px; border-bottom: 1px solid #18283b; background: #09121de6; backdrop-filter: blur(18px); }
+    .topbar-copy { flex: 1; min-width: 0; }
+    .eyebrow { margin: 0 0 4px; color: var(--cyan); font: 10px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+    .topbar h1 { margin: 0; font-size: 21px; letter-spacing: -.03em; }
+    .topbar-meta { margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+    .ghost-btn, .primary-btn { min-height: 36px; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; color: var(--text); background: #101b29; font-size: 11.5px; cursor: pointer; }
+    .ghost-btn:hover { border-color: #4c759b; background: #16253a; }
+    .primary-btn { border-color: #4388ce; color: #f5fbff; background: linear-gradient(135deg, #2677d9, #1754a6); box-shadow: 0 8px 24px #1b71d432; }
+    .primary-btn:hover { filter: brightness(1.12); }
+    .main-content { width: min(1420px, 100%); flex: 1; margin: 0 auto; padding: 30px 34px 44px; }
+    .view { display: none; animation: view-in .24s ease-out; }
+    .view.active { display: block; }
+    @keyframes view-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+    .view-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
+    .view-head h2 { margin: 0; font-size: 28px; letter-spacing: -.045em; }
+    .view-head p { max-width: 690px; margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .view-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 25px; padding: 5px 9px; border: 1px solid #29435e; border-radius: 99px; color: #abc5df; background: #122034; font-size: 10.5px; }
+    .chip.ok { color: #a5ebca; border-color: #2e8a6e66; background: #1b765a1c; }
+    .chip.warn { color: #f8d496; border-color: #a4742a66; background: #925f151c; }
+    .chip.blue { color: #acd1ff; border-color: #3e82c766; background: #2563eb1b; }
+    .panel { border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(145deg, #111c2aee, #0c141fef); box-shadow: 0 14px 36px #0003; }
+    .panel.pad { padding: 18px; }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .panel-head h3 { margin: 0; font-size: 13px; letter-spacing: -.01em; }
+    .panel-head p { margin: 4px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.45; }
+    .panel-head a, .text-btn { border: 0; padding: 0; color: var(--blue); background: transparent; font-size: 10.5px; cursor: pointer; }
+    .panel-head a:hover, .text-btn:hover { color: #b4d7ff; text-decoration: underline; }
+    .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .metric { padding: 13px 14px; border: 1px solid #21364f; border-radius: 14px; background: #0d1724b8; }
+    .metric small { color: var(--muted); font-size: 10px; }
+    .metric strong { display: block; margin-top: 6px; font-size: 24px; letter-spacing: -.05em; }
+    .metric span { display: block; margin-top: 3px; color: var(--muted-2); font-size: 10px; }
+
+    .panorama-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, .75fr); gap: 14px; }
+    .attention { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, .8fr); gap: 14px; }
+    .attention-list { display: flex; flex-direction: column; gap: 8px; }
+    .attention-item { display: flex; align-items: flex-start; gap: 11px; padding: 12px; border: 1px solid #344766; border-radius: 13px; background: #131f2e; }
+    .attention-item:hover { border-color: #5b7da4; background: #17263a; }
+    .attention-icon { width: 28px; height: 28px; display: grid; place-items: center; flex: none; border-radius: 9px; color: #f8d496; background: #9b681b2e; }
+    .attention-copy { flex: 1; min-width: 0; }
+    .attention-copy strong { display: block; font-size: 11.5px; }
+    .attention-copy p { margin: 4px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.4; }
+    .attention-action { align-self: center; flex: none; }
+    .project-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .project-card { min-width: 0; padding: 12px; border: 1px solid #243c56; border-radius: 13px; background: #0c1622; cursor: pointer; }
+    .project-card:hover { border-color: #5284b2; transform: translateY(-1px); }
+    .project-card-head { display: flex; align-items: flex-start; gap: 9px; }
+    .project-card-head > div:nth-child(2) { flex: 1; min-width: 0; }
+    .project-card strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+    .project-card small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .project-state { margin-left: auto; color: var(--green); font: 9px var(--mono); }
+    .project-card p { min-height: 30px; margin: 10px 0; color: #a1b3c7; font-size: 10.5px; line-height: 1.45; }
+    .project-card .mini-progress { margin-top: 0; }
+    .radar-card { min-width: 0; }
+    .radar-preview { min-height: 154px; position: relative; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; padding: 14px; border-radius: 14px; background: linear-gradient(145deg, #132d4b, #101f34 52%, #0d1826); }
+    .radar-preview::before { content: ''; position: absolute; inset: 20px 24px auto auto; width: 120px; height: 120px; border: 1px solid #61d8db55; border-radius: 50%; box-shadow: 0 0 0 20px #61d8db0d, 0 0 0 40px #61d8db08; }
+    .radar-preview::after { content: ''; position: absolute; right: 79px; top: 24px; width: 1px; height: 112px; transform: rotate(38deg); transform-origin: bottom; background: linear-gradient(transparent, #67e3d2); }
+    .radar-kicker, .radar-preview h4, .radar-preview p { position: relative; z-index: 1; }
+    .radar-kicker { color: #83e8dc; font: 9px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+    .radar-preview h4 { max-width: 80%; margin: 7px 0 5px; font-size: 14px; line-height: 1.25; }
+    .radar-preview p { margin: 0; color: #aec4da; font-size: 10.5px; line-height: 1.4; }
+    .radar-card .panel-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+    .activity-list { display: flex; flex-direction: column; gap: 2px; }
+    .activity-item { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 9px; align-items: start; padding: 9px 0; border-bottom: 1px solid #1d2d40; }
+    .activity-item:last-child { border-bottom: 0; }
+    .activity-dot { width: 8px; height: 8px; margin: 4px 0 0 5px; border: 2px solid #102132; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 1px #4f8bc7; }
+    .activity-item strong { display: block; font-size: 10.8px; }
+    .activity-item small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; line-height: 1.35; }
+    .activity-item time { color: var(--muted-2); font: 9px var(--mono); }
+
+    /* Foco: preserva a metáfora atual, mas tira ruído da navegação. */
+    .focus-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; }
+    .focus-chat { min-height: 560px; display: flex; flex-direction: column; }
+    .focus-chat-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px 18px; border-bottom: 1px solid var(--line); }
+    .focus-chat-head strong { font-size: 13px; }
+    .focus-chat-head small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .focus-log { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+    .focus-msg { max-width: 78%; padding: 12px 14px; border-radius: 14px; color: #c6d7e9; background: #101c2a; font-size: 12px; line-height: 1.55; }
+    .focus-msg.user { align-self: flex-end; color: #eaf4ff; background: #1c5aa3; }
+    .focus-msg small { display: block; margin-top: 7px; color: #718aa5; font: 9px var(--mono); }
+    .focus-msg.user small { color: #b9d7f6; }
+    .focus-composer { display: flex; gap: 8px; padding: 13px; border-top: 1px solid var(--line); }
+    .focus-composer input { min-width: 0; flex: 1; border: 1px solid #2a415c; border-radius: 10px; padding: 10px 12px; color: var(--text); background: #09131f; outline: none; }
+    .focus-composer input:focus { border-color: var(--blue); }
+    .focus-side { display: flex; flex-direction: column; gap: 14px; }
+    .next-list { display: flex; flex-direction: column; gap: 8px; }
+    .next-item { display: flex; gap: 9px; align-items: flex-start; padding: 10px; border: 1px solid #20364e; border-radius: 11px; background: #0d1723; }
+    .next-index { width: 21px; height: 21px; display: grid; place-items: center; flex: none; border-radius: 6px; color: #a8d2ff; background: #2563eb26; font: 10px var(--mono); }
+    .next-item strong { display: block; font-size: 10.8px; }
+    .next-item small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; line-height: 1.35; }
+
+    /* Radar: revisão assistida, com evidência e contexto, sem parecer um mural de manchetes. */
+    .review-layout { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(310px, .72fr); gap: 14px; }
+    .review-media { min-height: 384px; position: relative; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; padding: 19px; background: linear-gradient(145deg, #0b233d, #111b2d 52%, #0e1921); }
+    .review-media::before { content: ''; position: absolute; inset: 0; opacity: .7; background: linear-gradient(112deg, transparent 0 31%, #5ddbd629 31.2% 31.6%, transparent 31.8% 56%, #4498e02e 56.2% 56.6%, transparent 56.8%), radial-gradient(ellipse at 60% 44%, #36a3c04c 0 2%, transparent 2.4% 19%, #3989ba1d 19.3% 19.8%, transparent 20.1% 36%, #3989ba13 36.3% 36.8%, transparent 37%); }
+    .review-media > * { position: relative; z-index: 1; }
+    .review-media-top { display: flex; justify-content: space-between; gap: 12px; }
+    .media-label { color: #9feee4; font: 10px var(--mono); letter-spacing: .13em; text-transform: uppercase; }
+    .media-label span { color: var(--muted); }
+    .media-scene { flex: 1; display: grid; place-items: center; min-height: 205px; }
+    .media-orbit { width: 180px; height: 180px; display: grid; place-items: center; position: relative; border: 1px solid #66d9db88; border-radius: 50%; box-shadow: 0 0 0 20px #4dd1d00a, 0 0 0 40px #4dd1d008, 0 0 40px #49dfdb33; }
+    .media-orbit::before, .media-orbit::after { content: ''; position: absolute; border: 1px solid #59cce655; border-radius: 50%; }
+    .media-orbit::before { inset: 30px; }
+    .media-orbit::after { inset: 64px; }
+    .media-core { width: 52px; height: 52px; display: grid; place-items: center; border: 1px solid #9ef8ec; border-radius: 50%; color: #d6fff9; background: radial-gradient(circle, #52d4c0aa, #0b506678 45%, #0b1b2c); box-shadow: 0 0 30px #3de6d388; font-size: 17px; }
+    .media-caption { max-width: 610px; }
+    .media-caption h3 { margin: 7px 0 6px; font-size: 22px; line-height: 1.12; letter-spacing: -.04em; }
+    .media-caption p { max-width: 610px; margin: 0; color: #b2c8de; font-size: 11.5px; line-height: 1.5; }
+    .media-controls { display: flex; align-items: center; gap: 9px; margin-top: 16px; }
+    .play-btn { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #77e1d788; border-radius: 50%; color: #e8fffb; background: #32baa72e; cursor: pointer; }
+    .play-btn:hover { background: #32baa750; }
+    .media-progress { height: 4px; flex: 1; overflow: hidden; border-radius: 99px; background: #244159; }
+    .media-progress span { display: block; width: 38%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cyan), var(--blue)); transition: width .5s; }
+    .media-time { color: #8eaac5; font: 9px var(--mono); }
+    .review-facts { display: flex; flex-direction: column; gap: 10px; }
+    .fact { padding: 14px; border: 1px solid #243d58; border-radius: 14px; background: #0e1925; }
+    .fact-label { color: var(--muted); font: 9px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+    .fact strong { display: block; margin-top: 7px; color: #ecf5ff; font-size: 14px; line-height: 1.3; }
+    .fact p { margin: 6px 0 0; color: #a8bbcf; font-size: 10.5px; line-height: 1.5; }
+    .confidence { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+    .confidence-bar { height: 5px; flex: 1; overflow: hidden; border-radius: 99px; background: #1d3045; }
+    .confidence-bar span { display: block; width: 87%; height: 100%; background: var(--green); }
+    .confidence small { color: #9debc3; font: 10px var(--mono); }
+    .review-bottom { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px; margin-top: 14px; }
+    .review-section + .review-section { margin-top: 14px; }
+    .review-section h3 { margin: 0 0 9px; font-size: 13px; }
+    .review-section p, .review-section li { color: #b2c2d3; font-size: 11px; line-height: 1.55; }
+    .review-section p { margin: 0; }
+    .review-section ul { margin: 0; padding-left: 17px; }
+    .source-list { display: flex; flex-direction: column; gap: 8px; }
+    .source-row { display: grid; grid-template-columns: 23px minmax(0, 1fr); gap: 9px; align-items: start; padding: 9px; border: 1px solid #1e344b; border-radius: 10px; background: #0b1521; }
+    .source-num { width: 21px; height: 21px; display: grid; place-items: center; border-radius: 6px; color: #9bcaff; background: #2563eb26; font: 10px var(--mono); }
+    .source-row strong { display: block; font-size: 10.5px; }
+    .source-row small { display: block; margin-top: 3px; color: var(--muted); font-size: 9.5px; line-height: 1.35; }
+
+    /* Projetos e notificações */
+    .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .board-col { min-height: 420px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: #0b141fee; }
+    .board-col-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 2px 12px; }
+    .board-col-head strong { font-size: 11px; }
+    .board-col-head span { min-width: 21px; padding: 3px 6px; border-radius: 99px; color: #a9c7e7; background: #1d3651; font: 9px var(--mono); text-align: center; }
+    .board-stack { display: flex; flex-direction: column; gap: 8px; }
+    .board-card { padding: 12px; border: 1px solid #223b55; border-radius: 13px; background: #101c2a; cursor: pointer; }
+    .board-card:hover { border-color: #5a82a8; }
+    .board-card strong { display: block; font-size: 11.5px; }
+    .board-card p { margin: 5px 0 10px; color: var(--muted); font-size: 10.5px; line-height: 1.4; }
+    .board-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted-2); font: 9px var(--mono); }
+    .board-card-foot b { color: var(--blue); font-weight: 600; }
+    .notification-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; }
+    .notification-list { display: flex; flex-direction: column; }
+    .notification { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 11px; align-items: start; padding: 15px 0; border-bottom: 1px solid #1d3045; }
+    .notification:last-child { border-bottom: 0; }
+    .notification-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: #acd0ff; background: #2563eb22; }
+    .notification.unread .notification-icon { color: #c6fff5; background: #26bda32e; }
+    .notification-copy strong { display: block; font-size: 11.5px; }
+    .notification-copy p { margin: 4px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.45; }
+    .notification-copy time { display: block; margin-top: 5px; color: var(--muted-2); font: 9px var(--mono); }
+    .notification .text-btn { align-self: center; }
+    .inbox-summary { display: flex; flex-direction: column; gap: 10px; }
+    .summary-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid #1d3045; color: var(--muted); font-size: 11px; }
+    .summary-row:last-child { border-bottom: 0; }
+    .summary-row strong { color: var(--text); font-size: 17px; }
+    /* V2: briefing, surfaces contextuais e mesa de trabalho */
+    .rail-section { display: flex; flex-direction: column; gap: 4px; }
+    .rail-section + .rail-section { margin-top: -5px; }
+    .rail-divider { height: 1px; margin: 0 5px 2px; background: #1b2c40; }
+    .briefing-card { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(260px, .85fr); gap: 16px; margin-bottom: 14px; padding: 18px; border-color: #397d8a; background: linear-gradient(135deg, #102c38, #102235 58%, #101a29); }
+    .briefing-copy h3 { margin: 0; font-size: 18px; letter-spacing: -.03em; }
+    .briefing-copy p { max-width: 650px; margin: 8px 0 13px; color: #bdd3e4; font-size: 12px; line-height: 1.55; }
+    .briefing-status { display: inline-flex; align-items: center; gap: 6px; color: #91eee1; font: 9px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .briefing-status i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .briefing-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; align-content: center; }
+    .briefing-choice { min-height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid #2b5771; border-radius: 10px; padding: 9px 10px; color: #d7ebf5; background: #0a1825b8; font-size: 10.5px; text-align: left; cursor: pointer; }
+    .briefing-choice:hover { border-color: #6cc9c5; background: #143246; }
+    .briefing-choice small { color: #8cb0c7; font: 9px var(--mono); }
+    .briefing-choice.muted { color: var(--muted); border-color: #26384a; }
+    .briefing-result { grid-column: 1 / -1; margin-top: 4px; padding: 10px 12px; border: 1px dashed #3d7588; border-radius: 10px; color: #a5d5d5; background: #07192380; font-size: 10.5px; line-height: 1.45; }
+    .focus-context { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; padding: 10px 12px; border: 1px solid #2b516b; border-radius: 12px; color: #b5cfe0; background: #0b1c2a; font-size: 10.5px; }
+    .focus-context strong { color: var(--text); }
+    .iteration-bar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding-top: 13px; margin-top: 14px; border-top: 1px solid #20354a; }
+    .iteration-bar .text-btn { min-height: 28px; padding: 5px 8px; border: 1px solid #29455f; border-radius: 8px; color: #acd1ff; background: #0b1826; font-size: 10px; text-decoration: none; }
+    .iteration-bar .text-btn:hover { border-color: #5a91c4; background: #122942; text-decoration: none; }
+    .agenda-layout { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(280px, .88fr); gap: 14px; }
+    .agenda-hero { position: relative; overflow: hidden; min-height: 270px; padding: 23px; border-color: #356d91; background: linear-gradient(135deg, #112b42, #111d31 62%, #0f1926); }
+    .agenda-hero::after { content: ''; position: absolute; width: 270px; height: 270px; right: -80px; top: -115px; border: 1px solid #65d7d855; border-radius: 50%; box-shadow: 0 0 0 26px #65d7d511, 0 0 0 54px #65d7d507; }
+    .agenda-hero > * { position: relative; z-index: 1; }
+    .agenda-kicker { color: #8be6db; font: 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+    .agenda-time { display: flex; align-items: baseline; gap: 10px; margin: 22px 0 2px; }
+    .agenda-time strong { font-size: clamp(42px, 7vw, 68px); line-height: .9; letter-spacing: -.08em; }
+    .agenda-time span { color: #a8c2d9; font-size: 12px; }
+    .agenda-hero h3 { margin: 14px 0 5px; font-size: 19px; letter-spacing: -.03em; }
+    .agenda-hero p { max-width: 530px; margin: 0; color: #a8c2d8; font-size: 11px; line-height: 1.5; }
+    .agenda-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 19px; }
+    .agenda-side { display: flex; flex-direction: column; gap: 14px; }
+    .timeline { display: flex; flex-direction: column; gap: 0; }
+    .timeline-row { display: grid; grid-template-columns: 53px 11px minmax(0, 1fr); gap: 9px; min-height: 63px; }
+    .timeline-time { color: var(--muted); font: 10px var(--mono); }
+    .timeline-track { position: relative; display: flex; justify-content: center; }
+    .timeline-track::before { content: ''; width: 1px; height: 100%; background: #29435e; }
+    .timeline-dot { position: absolute; top: 2px; width: 9px; height: 9px; border: 2px solid #10243a; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 1px #4d89bd; }
+    .timeline-row.current .timeline-dot { background: var(--cyan); box-shadow: 0 0 12px #54dfd2; }
+    .timeline-copy { padding-bottom: 12px; }
+    .timeline-copy strong { display: block; font-size: 11px; }
+    .timeline-copy small { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.35; }
+    .agenda-source { margin-top: 15px; padding-top: 12px; border-top: 1px solid #20354a; color: var(--muted); font: 9px var(--mono); }
+    .ide-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+    .ide-breadcrumb { color: #b9cee1; font: 10px var(--mono); }
+    .ide-breadcrumb b { color: var(--text); }
+    .ide-shell { overflow: hidden; border: 1px solid #28425e; border-radius: 16px; background: #08111b; box-shadow: 0 18px 55px #0005; }
+    .ide-topline { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 13px; border-bottom: 1px solid #1e344b; background: #0d1927; }
+    .ide-topline strong { font: 11px var(--mono); }
+    .ide-topline small { color: var(--muted); font-size: 10px; }
+    .ide-main { display: grid; grid-template-columns: 178px minmax(0, 1fr) 250px; min-height: 385px; }
+    .ide-pane { min-width: 0; border-right: 1px solid #1e344b; background: #0a1420; }
+    .ide-pane:last-child { border-right: 0; }
+    .ide-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 11px; color: #96b4cf; font: 9px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .ide-tree { display: flex; flex-direction: column; gap: 2px; padding: 0 7px 12px; color: #9bb1c7; font: 10px var(--mono); }
+    .ide-tree div { padding: 6px 7px; border-radius: 6px; }
+    .ide-tree div.active { color: #e4f2ff; background: #1c518333; }
+    .ide-tree .indent { padding-left: 20px; }
+    .ide-editor { display: flex; flex-direction: column; background: #09131e; }
+    .ide-tabs { display: flex; align-items: center; gap: 2px; overflow: auto; border-bottom: 1px solid #1e344b; background: #0b1724; }
+    .ide-tab { border: 0; border-right: 1px solid #1e344b; padding: 9px 11px; color: var(--muted); background: transparent; font: 10px var(--mono); cursor: pointer; white-space: nowrap; }
+    .ide-tab.active { color: #e9f5ff; background: #122438; box-shadow: inset 0 -2px var(--cyan); }
+    .code-area { display: grid; grid-template-columns: 37px minmax(0, 1fr); flex: 1; padding: 14px 0; overflow: auto; font: 10.5px/1.7 var(--mono); }
+    .line-nos { padding-right: 10px; color: #4e6a83; text-align: right; user-select: none; }
+    .code { padding-left: 13px; color: #b9d2ea; white-space: pre; }
+    .code .kw { color: #c69cff; }
+    .code .fn { color: #78d8d0; }
+    .code .str { color: #e9c27f; }
+    .code .comment { color: #68869c; }
+    .ide-inspector { padding-bottom: 12px; overflow: auto; }
+    .inspector-tabs { display: flex; border-bottom: 1px solid #1e344b; }
+    .inspector-tab { flex: 1; border: 0; padding: 9px 4px; color: var(--muted); background: transparent; font: 9px var(--mono); cursor: pointer; }
+    .inspector-tab.active { color: #baf7ec; box-shadow: inset 0 -2px var(--cyan); }
+    .inspector-content { padding: 12px; }
+    .inspector-content h4 { margin: 0 0 6px; font-size: 11px; }
+    .inspector-content p { margin: 0 0 11px; color: var(--muted); font-size: 10px; line-height: 1.45; }
+    .check-list { display: flex; flex-direction: column; gap: 7px; }
+    .check-list div { display: flex; align-items: flex-start; gap: 7px; color: #b9cde0; font-size: 10px; line-height: 1.35; }
+    .check-list b { color: var(--green); font-weight: 600; }
+    .ide-bottom { display: grid; grid-template-columns: minmax(0, 1fr) 280px; min-height: 112px; border-top: 1px solid #1e344b; background: #07101a; }
+    .terminal { min-width: 0; padding: 10px 13px; border-right: 1px solid #1e344b; font: 10px/1.55 var(--mono); }
+    .terminal-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; color: #87a7c0; }
+    .terminal-output { color: #8bc7b8; white-space: pre-wrap; }
+    .ide-queue { padding: 10px 12px; }
+    .ide-queue h4 { margin: 0 0 8px; color: #a6c1d7; font-size: 10px; }
+    .queue-row { display: flex; align-items: center; gap: 7px; padding: 6px 0; border-bottom: 1px solid #182a3d; color: var(--muted); font-size: 10px; }
+    .queue-row:last-child { border-bottom: 0; }
+    .queue-state { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    .queue-state.warn { background: var(--amber); }
+    .source-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .source-card { min-width: 0; padding: 13px; border: 1px solid #253f59; border-radius: 13px; background: #0c1724; }
+    .source-card-head { display: flex; align-items: flex-start; gap: 9px; }
+    .source-card-head > div:nth-child(2) { flex: 1; min-width: 0; }
+    .source-card strong { display: block; font-size: 11px; }
+    .source-card small { display: block; margin-top: 3px; color: var(--muted); font-size: 9.5px; line-height: 1.35; }
+    .source-card p { min-height: 29px; margin: 11px 0 9px; color: #9db3c8; font-size: 10px; line-height: 1.45; }
+    .capability-list { display: flex; flex-wrap: wrap; gap: 5px; }
+    .capability { padding: 4px 6px; border: 1px solid #29445e; border-radius: 6px; color: #98c2e5; background: #132336; font: 9px var(--mono); }
+    .capability.ok { color: #a5e9ca; border-color: #2e8a6e66; background: #1b765a1c; }
+    .capability.warn { color: #f7d496; border-color: #a4742a66; background: #925f151c; }
+    .integration-callout { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 13px; padding: 12px; border: 1px solid #2c5268; border-radius: 12px; color: #b5cbdc; background: #0b1b29; font-size: 10.5px; line-height: 1.45; }
+    .integration-callout b { color: #dff8f5; }
+
+    /* Presença: o Panorama vira um palco vivo, com um foco por vez e contexto lateral. */
+    .presence-stage { --presence-accent: var(--cyan); --presence-glow: #4de1d044; position: relative; isolation: isolate; overflow: hidden; margin-bottom: 14px; padding: 18px; border-color: #2b6c8c; background: radial-gradient(circle at 16% 50%, #17c6c01a, transparent 24rem), linear-gradient(135deg, #0c1e30, #101a2d 54%, #101827); box-shadow: 0 22px 60px #0b5e7933; }
+    .presence-stage::before { content: ''; position: absolute; inset: -45% 35% auto -12%; z-index: -1; height: 180%; border: 1px solid #5de2e01a; border-radius: 50%; transform: rotate(-18deg); box-shadow: 0 0 0 22px #5de2e00a, 0 0 0 44px #5de2e006; pointer-events: none; }
+    .presence-stage::after { content: ''; position: absolute; right: -90px; bottom: -155px; z-index: -1; width: 360px; height: 360px; border: 1px solid var(--presence-glow); border-radius: 50%; box-shadow: 0 0 0 25px #4de1d00a, 0 0 0 52px #4de1d006; pointer-events: none; }
+    .presence-stage[data-voice-state="thinking"] { --presence-accent: var(--amber); --presence-glow: #f2bd6344; }
+    .presence-stage[data-voice-state="speaking"] { --presence-accent: #a992ff; --presence-glow: #a992ff4a; }
+    .presence-stage[data-voice-state="waiting"] { --presence-accent: #f1a65f; --presence-glow: #f1a65f4a; }
+    .presence-shell { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(210px, .72fr) minmax(320px, 1.28fr) minmax(225px, .82fr); gap: 18px; align-items: stretch; }
+    .presence-visual-column { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 8px 5px; border: 1px solid #31516b; border-radius: 15px; background: #07131f75; }
+    .presence-visual { position: relative; width: min(245px, 100%); aspect-ratio: 1; display: grid; place-items: center; }
+    .presence-visual::before, .presence-visual::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
+    .presence-visual::before { inset: 13%; border: 1px dashed #70e9df55; animation: presence-spin 22s linear infinite; }
+    .presence-visual::after { inset: 4%; border: 1px solid #59dce044; box-shadow: 0 0 0 15px #4de1d00a, 0 0 0 30px #4de1d006, 0 0 42px var(--presence-glow); animation: presence-spin-reverse 28s linear infinite; }
+    .presence-ring { position: absolute; border: 1px solid var(--presence-accent); border-radius: 50%; opacity: .75; pointer-events: none; }
+    .presence-ring-a { inset: 23%; box-shadow: 0 0 18px var(--presence-glow); animation: presence-breathe 3.8s ease-in-out infinite; }
+    .presence-ring-b { inset: 31%; border-style: dashed; opacity: .55; animation: presence-spin-reverse 12s linear infinite; }
+    .presence-ring-c { inset: 39%; border-color: #b9f9f255; opacity: .42; animation: presence-pulse 2.6s ease-in-out infinite; }
+    .presence-core { position: relative; z-index: 2; width: 82px; height: 82px; display: grid; place-items: center; border: 2px solid var(--presence-accent); border-radius: 50%; color: #f1fffe; background: radial-gradient(circle at 36% 28%, #e9fffd, var(--presence-accent) 13%, #173b64 45%, #08132c 75%); box-shadow: 0 0 0 8px #0c263eaa, 0 0 28px var(--presence-glow), inset 0 0 20px #d7fffb66; transition: border-color .25s ease, box-shadow .25s ease, background .25s ease; }
+    .presence-core::before { content: ''; position: absolute; inset: -11px; border: 1px solid var(--presence-accent); border-radius: 50%; opacity: .36; }
+    .presence-glyph { position: relative; font: 800 23px var(--mono); letter-spacing: .12em; text-shadow: 0 0 16px #fff; }
+    .presence-wave { position: absolute; right: 17%; bottom: 18%; z-index: 3; display: flex; align-items: center; gap: 3px; height: 27px; opacity: .3; transition: opacity .25s ease; }
+    .presence-wave span { width: 3px; height: 9px; border-radius: 99px; background: var(--presence-accent); box-shadow: 0 0 7px var(--presence-glow); transform-origin: center; }
+    .presence-wave span:nth-child(2), .presence-wave span:nth-child(6) { height: 16px; }
+    .presence-wave span:nth-child(3), .presence-wave span:nth-child(5) { height: 23px; }
+    .presence-wave span:nth-child(4) { height: 12px; }
+    .presence-stage[data-voice-state="speaking"] .presence-wave, .presence-stage[data-voice-state="listening"] .presence-wave { opacity: 1; }
+    .presence-stage[data-voice-state="speaking"] .presence-wave span { animation: presence-wave .78s ease-in-out infinite alternate; }
+    .presence-stage[data-voice-state="speaking"] .presence-wave span:nth-child(2), .presence-stage[data-voice-state="listening"] .presence-wave span:nth-child(2) { animation-delay: .08s; }
+    .presence-stage[data-voice-state="speaking"] .presence-wave span:nth-child(3), .presence-stage[data-voice-state="listening"] .presence-wave span:nth-child(3) { animation-delay: .16s; }
+    .presence-stage[data-voice-state="speaking"] .presence-wave span:nth-child(4), .presence-stage[data-voice-state="listening"] .presence-wave span:nth-child(4) { animation-delay: .24s; }
+    .presence-stage[data-voice-state="thinking"] .presence-ring-a { animation-duration: 1.7s; }
+    .presence-stage[data-voice-state="listening"] .presence-ring-a { animation-duration: 1.3s; }
+    .presence-stage[data-voice-state="speaking"] .presence-ring-a { animation-duration: 1.9s; }
+    .presence-stage[data-voice-state="waiting"] .presence-ring-a { animation-duration: 2.2s; }
+    .presence-state-line { width: 100%; display: flex; align-items: center; justify-content: center; gap: 5px; margin: 2px 0 9px; color: #c4d5e7; font-size: 10.5px; text-align: center; }
+    .presence-state-line .status-dot { background: var(--presence-accent); box-shadow: 0 0 10px var(--presence-accent); }
+    .presence-state-code { color: var(--muted-2); font: 9px var(--mono); }
+    .presence-controls { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+    .presence-state-button { min-height: 29px; flex: 1 1 82px; border: 1px solid #29445e; border-radius: 8px; padding: 5px 7px; color: #a8bfd3; background: #0d1b2a; font: 9.5px var(--mono); cursor: pointer; }
+    .presence-state-button:hover, .presence-state-button.active { border-color: var(--presence-accent); color: #f0fffe; background: #17334a; box-shadow: 0 0 14px var(--presence-glow); }
+    .presence-copy { min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 5px 2px; }
+    .presence-copy h2 { max-width: 580px; margin: 0; font-size: clamp(25px, 3vw, 39px); line-height: 1.04; letter-spacing: -.06em; }
+    .presence-copy > p:not(.eyebrow) { max-width: 580px; margin: 11px 0 15px; color: #b5cbe0; font-size: 12.5px; line-height: 1.55; }
+    .presence-focus-card { margin-top: auto; padding: 13px 14px; border: 1px solid #42657c; border-radius: 13px; background: linear-gradient(135deg, #112b3dce, #101e31e8); box-shadow: inset 3px 0 var(--presence-accent); }
+    .presence-focus-top, .presence-focus-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .presence-focus-kind { color: var(--presence-accent); font: 9px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+    .presence-focus-card h3 { margin: 8px 0 5px; font-size: 14px; line-height: 1.3; }
+    .presence-focus-card p { margin: 0; color: #abc2d6; font-size: 10.5px; line-height: 1.45; }
+    .presence-focus-meta { margin-top: 11px; color: var(--muted); font: 9px var(--mono); }
+    .presence-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 13px; }
+    .presence-actions .primary-btn, .presence-actions .ghost-btn { flex: 1 1 145px; justify-content: center; }
+    .presence-side { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+    .focus-queue { min-width: 0; padding: 13px; border: 1px solid #29445e; border-radius: 15px; background: #081522b8; }
+    .focus-queue-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+    .focus-queue-head strong { font-size: 11px; }
+    .focus-queue-head span { color: var(--muted-2); font: 9px var(--mono); text-transform: uppercase; }
+    .focus-queue-list { display: flex; flex-direction: column; gap: 4px; }
+    .focus-queue-item { width: 100%; min-width: 0; display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 8px; align-items: center; border: 1px solid transparent; border-radius: 10px; padding: 8px 7px; color: var(--muted); background: transparent; text-align: left; cursor: pointer; }
+    .focus-queue-item:hover, .focus-queue-item.active { border-color: #3a6b87; color: var(--text); background: #143047; }
+    .focus-queue-item.active .queue-rail { background: var(--presence-accent); box-shadow: 0 0 8px var(--presence-accent); }
+    .queue-rail { width: 5px; height: 28px; border-radius: 99px; background: #29435b; }
+    .focus-queue-copy { min-width: 0; }
+    .focus-queue-copy b { display: block; color: inherit; font-size: 10.5px; }
+    .focus-queue-copy small { display: block; overflow: hidden; margin-top: 3px; color: var(--muted-2); font-size: 9.5px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+    .focus-queue-item.active .focus-queue-copy small { color: #9fc4d6; }
+    .queue-next { color: var(--muted-2); font: 9px var(--mono); white-space: nowrap; }
+    .floating-context { min-width: 0; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 9px; align-items: start; padding: 12px; border: 1px solid #4a5973; border-radius: 13px; background: #151c2bc7; box-shadow: 0 12px 28px #0004; }
+    .context-spark { width: 27px; height: 27px; display: grid; place-items: center; border: 1px solid #7771c7; border-radius: 9px; color: #d6cfff; background: #776bd32a; }
+    .presence-context-label { display: block; color: var(--muted-2); font: 9px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+    .floating-context strong { display: block; margin-top: 4px; font-size: 10.5px; }
+    .floating-context small { display: block; margin-top: 4px; color: var(--muted); font-size: 9.5px; line-height: 1.4; }
+    @keyframes presence-spin { to { transform: rotate(360deg); } }
+    @keyframes presence-spin-reverse { to { transform: rotate(-360deg); } }
+    @keyframes presence-breathe { 0%, 100% { transform: scale(.93); opacity: .45; } 50% { transform: scale(1.07); opacity: 1; } }
+    @keyframes presence-pulse { 0%, 100% { transform: scale(.9); opacity: .2; } 50% { transform: scale(1.15); opacity: .7; } }
+    @keyframes presence-wave { from { transform: scaleY(.55); opacity: .55; } to { transform: scaleY(1.25); opacity: 1; } }
+
+    @media (max-width: 1080px) {
+      .briefing-card, .agenda-layout { grid-template-columns: minmax(0, 1fr); }
+      .presence-shell { grid-template-columns: minmax(205px, .72fr) minmax(0, 1.28fr); }
+      .presence-side { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, .7fr); }
+      .ide-main { grid-template-columns: 160px minmax(0, 1fr); }
+      .ide-inspector { grid-column: 1 / -1; border-top: 1px solid #1e344b; border-right: 0; }
+      .ide-inspector .inspector-content { display: none; }
+      .ide-inspector .inspector-content:first-of-type { display: block; }
+      .ide-bottom { grid-template-columns: minmax(0, 1fr); }
+      .ide-queue { border-top: 1px solid #1e344b; }
+      .terminal { border-right: 0; }
+    }
+    @media (max-width: 760px) {
+      .briefing-card { padding: 15px; }
+      .presence-stage { padding: 13px; }
+      .presence-shell { display: block; }
+      .presence-visual-column { margin-bottom: 13px; padding: 8px 8px 10px; }
+      .presence-visual { width: min(214px, 76vw); }
+      .presence-copy { padding: 4px 2px 0; }
+      .presence-copy h2 { font-size: clamp(25px, 8vw, 34px); }
+      .presence-side { display: grid; grid-template-columns: 1fr; margin-top: 13px; }
+      .focus-queue-item { padding-block: 9px; }
+      .briefing-choices, .source-grid { grid-template-columns: 1fr; }
+      .briefing-result { grid-column: auto; }
+      .agenda-hero { min-height: 245px; padding: 19px; }
+      .ide-toolbar { align-items: flex-start; }
+      .ide-main { display: block; min-height: 0; }
+      .ide-pane { border-right: 0; border-bottom: 1px solid #1e344b; }
+      .ide-explorer { max-height: 142px; overflow: auto; }
+      .ide-editor { min-height: 280px; }
+      .ide-inspector { border-bottom: 0; }
+      .ide-inspector .inspector-content { display: block; }
+      .ide-bottom { display: block; }
+      .terminal { min-height: 125px; border-right: 0; }
+      .ide-queue { border-top: 1px solid #1e344b; }
+      .iteration-bar { gap: 5px; }
+      .iteration-bar .text-btn { flex: 1 0 auto; }
+    }
+    .prototype-note { margin-top: 30px; color: var(--muted-2); font: 10px var(--mono); line-height: 1.5; }
+
+    /* v4 · cockpit híbrido: visão global, acompanhamento e construção compartilham o mesmo palco. */
+    .prototype-shell[data-density="compact"] .panel.pad { padding: 14px; }
+    .prototype-shell[data-density="compact"] .main-content { padding-top: 22px; }
+    .prototype-shell[data-density="relaxed"] .panel.pad { padding: 22px; }
+    .prototype-shell[data-density="relaxed"] .main-content { padding-top: 38px; }
+    .prototype-shell[data-ui-scale="large"] { --text-boost: 1.08; }
+    .prototype-shell[data-ui-scale="xlarge"] { --text-boost: 1.16; }
+    .prototype-shell[data-ui-scale="large"] .view-head h2, .prototype-shell[data-ui-scale="xlarge"] .view-head h2 { font-size: calc(28px * var(--text-boost)); }
+    .prototype-shell[data-ui-scale="large"] .topbar h1, .prototype-shell[data-ui-scale="xlarge"] .topbar h1 { font-size: calc(21px * var(--text-boost)); }
+    .prototype-shell[data-ui-scale="large"] .panel-head h3, .prototype-shell[data-ui-scale="xlarge"] .panel-head h3,
+    .prototype-shell[data-ui-scale="large"] .mode-copy strong, .prototype-shell[data-ui-scale="xlarge"] .mode-copy strong { font-size: calc(13px * var(--text-boost)); }
+    .prototype-shell[data-motion="reduced"] *, .prototype-shell[data-motion="reduced"] *::before, .prototype-shell[data-motion="reduced"] *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+    .prototype-shell.rail-collapsed { grid-template-columns: 78px minmax(0, 1fr); }
+    .prototype-shell.rail-collapsed .rail { padding-inline: 12px; }
+    .prototype-shell.rail-collapsed .brand { justify-content: center; }
+    .prototype-shell.rail-collapsed .brand > div:last-child, .prototype-shell.rail-collapsed .rail-status,
+    .prototype-shell.rail-collapsed .workspace-picker .workspace-copy, .prototype-shell.rail-collapsed .workspace-picker .chevron,
+    .prototype-shell.rail-collapsed .rail-label, .prototype-shell.rail-collapsed .mode-copy, .prototype-shell.rail-collapsed .badge,
+    .prototype-shell.rail-collapsed .rail-context, .prototype-shell.rail-collapsed .session-stack, .prototype-shell.rail-collapsed .rail-action > span:last-child,
+    .prototype-shell.rail-collapsed .rail-foot > span:last-child { display: none; }
+    .prototype-shell.rail-collapsed .workspace-picker, .prototype-shell.rail-collapsed .mode-btn, .prototype-shell.rail-collapsed .rail-action { justify-content: center; padding-inline: 7px; }
+    .prototype-shell.rail-collapsed .rail-foot { justify-content: center; }
+    .cockpit-dock { position: fixed; left: 50%; bottom: 18px; z-index: 20; display: flex; align-items: center; gap: 4px; transform: translateX(-50%); padding: 6px; border: 1px solid #315071; border-radius: 16px; background: #0b1725e8; box-shadow: 0 18px 46px #0009; backdrop-filter: blur(16px); }
+    .dock-btn { min-width: 72px; display: grid; gap: 2px; place-items: center; border: 0; border-radius: 11px; padding: 7px 9px; color: var(--muted); background: transparent; font-size: 10px; cursor: pointer; }
+    .dock-btn span:first-child { color: #8fbee8; font-size: 14px; }
+    .dock-btn:hover, .dock-btn.active { color: var(--text); background: #1b3955; }
+    .dock-btn.active span:first-child { color: var(--cyan); }
+    .dock-btn small { font-size: 9px; }
+    .settings-sheet { position: fixed; inset: 0; z-index: 28; display: grid; place-items: center; padding: 24px; background: #02060bb8; }
+    .settings-card { width: min(560px, 100%); max-height: min(700px, calc(100vh - 48px)); overflow: auto; padding: 22px; border: 1px solid #426789; border-radius: 20px; background: linear-gradient(145deg, #122235, #0a121d); box-shadow: 0 28px 90px #000d; }
+    .settings-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
+    .settings-card-head h2 { margin: 0; font-size: 22px; letter-spacing: -.04em; }
+    .settings-card-head p { margin: 6px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+    .settings-close { width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); background: #0e1b2a; cursor: pointer; }
+    .settings-group { padding: 15px 0; border-top: 1px solid #20344a; }
+    .settings-group:first-of-type { border-top: 0; padding-top: 0; }
+    .settings-group h3 { margin: 0 0 5px; font-size: 12px; }
+    .settings-group p { margin: 0 0 11px; color: var(--muted); font-size: 10.5px; line-height: 1.45; }
+    .settings-options { display: flex; flex-wrap: wrap; gap: 7px; }
+    .settings-option { min-width: 104px; border: 1px solid #2b4661; border-radius: 10px; padding: 9px 11px; color: #a9c1d7; background: #0c1826; text-align: left; cursor: pointer; }
+    .settings-option:hover, .settings-option.active { border-color: #58b9bb; color: #e5fffb; background: #163240; }
+    .settings-option strong, .settings-option small { display: block; }
+    .settings-option strong { font-size: 10.5px; }
+    .settings-option small { margin-top: 3px; color: var(--muted-2); font-size: 9px; }
+    .settings-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 17px; padding-top: 16px; border-top: 1px solid #20344a; }
+    .settings-card-foot span { color: var(--muted-2); font: 9px var(--mono); }
+    .status-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 5px 9px; border: 1px solid #2e8a6e66; border-radius: 99px; color: #a5ebca; background: #1b765a1c; font-size: 10px; }
+
+    .center-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; padding: 11px; border: 1px solid var(--line); border-radius: 14px; background: #0d1826b8; }
+    .toolbar-search { min-width: 210px; flex: 1; border: 1px solid #2a415c; border-radius: 9px; padding: 9px 11px; color: var(--text); background: #09131f; outline: none; font-size: 11px; }
+    .toolbar-search:focus { border-color: var(--blue); }
+    .filter-set { display: flex; flex-wrap: wrap; gap: 5px; }
+    .filter-btn { border: 1px solid #2a435c; border-radius: 99px; padding: 7px 9px; color: var(--muted); background: #102032; font-size: 10px; cursor: pointer; }
+    .filter-btn:hover, .filter-btn.active { border-color: #5ccac3; color: #e6fffb; background: #18383c; }
+    .center-layout { display: grid; grid-template-columns: minmax(0, .92fr) minmax(340px, 1.08fr); gap: 14px; }
+    .collection-list { display: flex; flex-direction: column; gap: 6px; }
+    .collection-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: start; gap: 10px; width: 100%; border: 1px solid #213b55; border-radius: 12px; padding: 12px; color: var(--text); background: #0c1724; text-align: left; cursor: pointer; }
+    .collection-row:hover, .collection-row.active { border-color: #5590bd; background: #12253a; }
+    .collection-row[hidden] { display: none; }
+    .collection-icon { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: #a9d3ff; background: #2468af2b; font: 11px var(--mono); }
+    .collection-copy { min-width: 0; }
+    .collection-copy strong { display: block; overflow-wrap: anywhere; font-size: 11.5px; }
+    .collection-copy p { margin: 4px 0 0; color: var(--muted); font-size: 10px; line-height: 1.4; }
+    .collection-meta { color: var(--muted-2); font: 9px var(--mono); white-space: nowrap; }
+    .detail-stack { display: flex; flex-direction: column; gap: 12px; }
+    .detail-hero { padding: 17px; border: 1px solid #315374; border-radius: 16px; background: linear-gradient(145deg, #142a40, #0d1b2b); }
+    .detail-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .detail-hero h3 { margin: 12px 0 6px; font-size: 20px; letter-spacing: -.035em; overflow-wrap: anywhere; }
+    .detail-hero p { margin: 0; color: #adc2d7; font-size: 11px; line-height: 1.5; }
+    .detail-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+    .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .detail-stat { padding: 11px; border: 1px solid #20374f; border-radius: 11px; background: #0c1724; }
+    .detail-stat small { display: block; color: var(--muted-2); font: 9px var(--mono); }
+    .detail-stat strong { display: block; margin-top: 5px; font-size: 12px; overflow-wrap: anywhere; }
+    .timeline { display: flex; flex-direction: column; gap: 0; }
+    .timeline-row { display: grid; grid-template-columns: 54px 12px minmax(0, 1fr); gap: 8px; align-items: start; padding: 9px 0; border-bottom: 1px solid #1d2d40; }
+    .timeline-row:last-child { border-bottom: 0; }
+    .timeline-row time { color: var(--muted-2); font: 9px var(--mono); }
+    .timeline-mark { width: 9px; height: 9px; margin-top: 3px; border: 2px solid #14283b; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 0 1px #4d9e9d; }
+    .timeline-row strong { display: block; font-size: 10.5px; }
+    .timeline-row small { display: block; margin-top: 3px; color: var(--muted); font-size: 9.5px; line-height: 1.35; }
+    .activity-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(300px, .88fr); gap: 14px; }
+    .activity-table { display: flex; flex-direction: column; gap: 6px; }
+    .activity-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px; border: 1px solid #213b55; border-radius: 12px; background: #0c1724; cursor: pointer; }
+    .activity-row:hover, .activity-row.active { border-color: #5590bd; background: #12253a; }
+    .activity-row[hidden] { display: none; }
+    .activity-row strong { display: block; font-size: 11px; overflow-wrap: anywhere; }
+    .activity-row small { display: block; margin-top: 4px; color: var(--muted); font-size: 9.5px; }
+    .activity-state { color: var(--muted-2); font: 9px var(--mono); white-space: nowrap; }
+    .state-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 2px #2b5575; }
+    .state-dot.waiting { background: var(--amber); box-shadow: 0 0 0 2px #8d672e; }
+    .state-dot.done { background: var(--green); box-shadow: 0 0 0 2px #2d8762; }
+    .state-dot.failed { background: var(--red); box-shadow: 0 0 0 2px #9c4650; }
+    .queue-card { padding: 15px; border: 1px solid #2a4560; border-radius: 15px; background: #0d1826; }
+    .queue-card h3 { margin: 0; font-size: 12px; }
+    .queue-card p { margin: 5px 0 13px; color: var(--muted); font-size: 10px; line-height: 1.4; }
+    .queue-card .queue-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid #1d3045; color: #a8bdd1; font-size: 10.5px; }
+    .queue-card .queue-row:first-of-type { border-top: 0; }
+    .queue-card .queue-row b { margin-left: auto; color: var(--green); font: 9px var(--mono); }
+    .ide-preset-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; padding: 9px 11px; border: 1px solid #25435e; border-radius: 12px; background: #0e1b2a; }
+    .ide-preset-bar > span { color: var(--muted-2); font: 9px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .ide-preset { border: 1px solid #294863; border-radius: 8px; padding: 6px 9px; color: #abc5df; background: #102238; font-size: 10px; cursor: pointer; }
+    .ide-preset:hover, .ide-preset.active { border-color: #59d2c7; color: #e2fffb; background: #16383d; }
+    .ide-return { margin-left: auto; }
+    .screen-reader-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; clip-path: inset(50%); }
+
+    @media (max-width: 1080px) {
+      .center-layout, .activity-grid { grid-template-columns: minmax(0, 1fr); }
+      .detail-stack { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    }
+    @media (max-width: 760px) {
+      .cockpit-dock { right: 10px; left: 10px; bottom: 10px; justify-content: space-between; transform: none; }
+      .dock-btn { min-width: 0; flex: 1; padding-inline: 5px; }
+      .dock-btn small { font-size: 8px; }
+      .settings-sheet { padding: 12px; }
+      .settings-card { max-height: calc(100vh - 24px); padding: 17px; }
+      .detail-stack { display: flex; }
+      .detail-grid { grid-template-columns: 1fr; }
+      .toolbar-search { min-width: 100%; }
+      .ide-return { margin-left: 0; }
+      .activity-row { grid-template-columns: 12px minmax(0, 1fr); }
+      .activity-state { grid-column: 2; }
+      .prototype-shell.rail-collapsed { display: block; }
+      .prototype-shell.rail-collapsed .rail { display: flex; }
+    }
+
+    /* Tour guiado */
+    .tour-shade { position: fixed; inset: 0; z-index: 30; pointer-events: none; background: #02060bb8; }
+    .tour-card { position: fixed; right: 28px; bottom: 28px; z-index: 32; width: min(380px, calc(100vw - 32px)); padding: 18px; border: 1px solid #4d86bb; border-radius: 16px; background: #0d1a29f5; box-shadow: 0 24px 70px #000c; }
+    .tour-card .eyebrow { color: var(--cyan); }
+    .tour-card h3 { margin: 0; font-size: 16px; }
+    .tour-card p { margin: 8px 0 14px; color: #aec1d6; font-size: 11.5px; line-height: 1.55; }
+    .tour-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
+    .tour-count { color: var(--muted); font: 10px var(--mono); }
+    .tour-actions { display: flex; gap: 7px; }
+    .tour-focus { position: relative !important; z-index: 31 !important; outline: 3px solid #6edfd0 !important; outline-offset: 5px; box-shadow: 0 0 0 7px #0b1828, 0 0 32px #6edfd066 !important; }
+    .toast { position: fixed; right: 24px; bottom: 24px; z-index: 40; padding: 11px 14px; border: 1px solid #4a7ca4; border-radius: 11px; color: #d9f9f4; background: #102537f2; box-shadow: var(--shadow); font-size: 11px; }
+    [hidden] { display: none !important; }
+
+    @media (max-width: 1080px) {
+      .prototype-shell { grid-template-columns: 214px minmax(0, 1fr); }
+      .rail { padding-inline: 12px; }
+      .main-content { padding-inline: 22px; }
+      .panorama-grid, .focus-layout, .review-layout, .review-bottom, .notification-layout { grid-template-columns: minmax(0, 1fr); }
+      .attention { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
+      .review-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 760px) {
+      .prototype-shell { display: block; }
+      .rail { position: relative; height: auto; max-height: none; padding: 14px; border-right: 0; border-bottom: 1px solid #18283b; overflow: visible; }
+      .rail-status, .workspace-picker, .rail-context, .rail-label, .session-stack { display: none; }
+      .brand { margin-bottom: 3px; }
+      .mode-nav { flex-direction: row; gap: 5px; overflow-x: auto; padding-bottom: 2px; }
+      .mode-btn { width: auto; min-width: 105px; flex: 1 0 auto; padding: 8px 9px; }
+      .mode-copy small { display: none; }
+      .mode-icon { width: auto; }
+      .rail-bottom { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+      .rail-bottom .rail-action { width: auto; flex: 1 1 145px; justify-content: center; padding: 8px; border-color: #20364d; background: #0c1724; }
+      .rail-bottom .rail-foot { display: none; }
+      .topbar { min-height: 64px; flex-wrap: wrap; gap: 10px; padding: 13px 16px; }
+      .topbar-copy { flex: 1 1 100%; }
+      .topbar-actions { width: 100%; justify-content: flex-start; }
+      .topbar-actions .ghost-btn:first-child { display: none; }
+      .topbar-actions .ghost-btn[data-tour-start] { display: inline-flex; }
+      .topbar-actions .ghost-btn[data-action="voice"] { display: none; }
+      .topbar-actions .primary-btn { margin-left: auto; }
+      .main-content { padding: 21px 14px 32px; }
+      .view-head { align-items: flex-start; flex-direction: column; margin-bottom: 17px; }
+      .view-head h2 { font-size: 24px; }
+      .view-actions { justify-content: flex-start; }
+      .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .project-card-grid { grid-template-columns: 1fr; }
+      .review-facts { display: flex; }
+      .board { grid-template-columns: 1fr; }
+      .board-col { min-height: auto; }
+      .focus-msg { max-width: 92%; }
+      .tour-card { right: 16px; bottom: 16px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="prototype-shell">
+    <aside class="rail" data-tour="rail" aria-label="Navegação de visualizações">
+      <div class="brand">
+        <div class="brand-orb">J</div>
+        <div><strong>JARVIS</strong><small>control plane · protótipo</small></div>
+      </div>
+      <div class="rail-status"><span><i class="status-dot"></i>Hub conectado</span><b>3 ativos</b></div>
+      <button class="workspace-picker" type="button" data-action="workspace">
+        <span class="workspace-icon">⌘</span><span class="workspace-copy"><strong>Casa / Engenharia</strong><small>Contexto atual · local</small></span><span class="chevron">⌄</span>
+      </button>
+      <div class="rail-label">Acompanhar</div>
+      <nav class="mode-nav rail-section" aria-label="Acompanhar">
+        <button class="mode-btn active" type="button" data-view-link="panorama" data-tour="modes"><span class="mode-icon">◈</span><span class="mode-copy"><strong>Panorama</strong><small>o que merece atenção</small></span></button>
+        <button class="mode-btn" type="button" data-view-link="foco"><span class="mode-icon">↗</span><span class="mode-copy"><strong>Foco</strong><small>voz e execução</small></span></button>
+        <button class="mode-btn" type="button" data-view-link="agenda"><span class="mode-icon">◷</span><span class="mode-copy"><strong>Agenda</strong><small>próxima janela do dia</small></span></button>
+      </nav>
+      <div class="rail-label">Operar</div>
+      <nav class="mode-nav rail-section" aria-label="Operar">
+        <button class="mode-btn" type="button" data-view-link="sessoes"><span class="mode-icon">☷</span><span class="mode-copy"><strong>Sessões</strong><small>histórico e filtros</small></span></button>
+        <button class="mode-btn" type="button" data-view-link="atividade"><span class="mode-icon">◒</span><span class="mode-copy"><strong>Atividade</strong><small>o que está rolando</small></span><span class="badge">3</span></button>
+      </nav>
+      <div class="rail-label">Investigar</div>
+      <nav class="mode-nav rail-section" aria-label="Investigar">
+        <button class="mode-btn" type="button" data-view-link="radar"><span class="mode-icon">◎</span><span class="mode-copy"><strong>Radar</strong><small>notícias apuradas</small></span><span class="badge">2</span></button>
+        <button class="mode-btn" type="button" data-view-link="notificacoes"><span class="mode-icon">◌</span><span class="mode-copy"><strong>Notificações</strong><small>decisões e alertas</small></span><span class="badge">4</span></button>
+      </nav>
+      <div class="rail-label">Construir</div>
+      <nav class="mode-nav rail-section" aria-label="Construir">
+        <button class="mode-btn" type="button" data-view-link="projetos"><span class="mode-icon">▦</span><span class="mode-copy"><strong>Projetos</strong><small>trabalho em andamento</small></span></button>
+        <button class="mode-btn" type="button" data-view-link="ide"><span class="mode-icon">&lt;/&gt;</span><span class="mode-copy"><strong>IDE</strong><small>código e agentes</small></span><span class="badge">1</span></button>
+      </nav>
+      <div class="rail-label">Agora</div>
+      <div class="rail-context" data-tour="context">
+        <div class="rail-context-head"><span>Projeto ativo</span><b>online</b></div>
+        <div class="rail-project"><span class="project-mark">JV</span><div><strong>jarvis / hub</strong><small>Revisão da experiência de configurações</small></div></div>
+        <div class="mini-progress"><span></span></div>
+      </div>
+      <div class="rail-label">Sessões recentes</div>
+      <div class="session-stack">
+        <div class="session-row"><span class="session-icon">●</span><span>Configurações de voz</span><time>agora</time></div>
+        <div class="session-row"><span class="session-icon">●</span><span>Pesquisa sobre agentes</span><time>12m</time></div>
+        <div class="session-row"><span class="session-icon">●</span><span>Plano de release</span><time>1h</time></div>
+      </div>
+      <div class="rail-bottom">
+        <button class="rail-action" type="button" data-action="search"><span class="mode-icon">⌕</span><span>Buscar em tudo</span></button>
+        <button class="rail-action" type="button" data-action="new"><span class="mode-icon">＋</span><span>Nova sessão</span></button>
+        <button class="rail-action" type="button" data-view-link="integracoes"><span class="mode-icon">⌘</span><span>Conexões e fontes</span></button>
+        <button class="rail-action" type="button" data-action="settings"><span class="mode-icon">⚙</span><span>Aparência e preferências</span></button>
+        <button class="rail-action" type="button" data-action="collapse-rail"><span class="mode-icon">«</span><span data-collapse-label>Recolher barra</span></button>
+        <div class="rail-foot"><span class="avatar">JS</span><span>Jonathan · proprietário</span></div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <div class="topbar-copy">
+          <p class="eyebrow" id="topbarEyebrow">Panorama · visão de atenção</p>
+          <h1 id="topbarTitle">Bom dia, Jonathan</h1>
+          <div class="topbar-meta" id="topbarMeta">Terça-feira, 03 de dezembro · 3 projetos ativos · 2 itens aguardando você</div>
+        </div>
+        <div class="topbar-actions">
+          <button class="ghost-btn" type="button" data-tour-start>▣ Ver tour</button>
+          <button class="ghost-btn" type="button" data-action="briefing">◉ Hey Jarvis</button>
+          <button class="ghost-btn" type="button" data-action="voice">Ouvir foco</button>
+          <button class="ghost-btn" type="button" data-action="fullscreen">⛶ Tela inteira</button>
+          <button class="primary-btn" type="button" data-view-link="foco">＋ Nova sessão</button>
+        </div>
+      </header>
+
+      <div class="main-content">
+        <section class="view active" data-view="panorama" aria-labelledby="panoramaTitle">
+          <section class="panel presence-stage" data-tour="presence" data-presence-stage data-voice-state="idle" aria-label="Presença do Jarvis: pronto para você">
+            <div class="presence-shell">
+              <div class="presence-visual-column">
+                <div class="presence-visual" data-presence-visual role="img" aria-label="Núcleo visual do Jarvis">
+                  <span class="presence-ring presence-ring-a"></span><span class="presence-ring presence-ring-b"></span><span class="presence-ring presence-ring-c"></span>
+                  <span class="presence-core"><span class="presence-glyph" data-presence-glyph>J</span></span>
+                  <span class="presence-wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></span>
+                </div>
+                <div class="presence-state-line"><i class="status-dot" data-presence-dot></i><span data-presence-state>Pronto para você</span><span class="presence-state-code" data-presence-code>idle</span><span class="presence-state-code" data-presence-caption>em espera</span></div>
+                <div class="presence-controls" role="group" aria-label="Simular estado da voz">
+                  <button class="presence-state-button active" type="button" data-voice-state-button="idle" aria-pressed="true">Pronto</button>
+                  <button class="presence-state-button" type="button" data-voice-state-button="listening" aria-pressed="false">Escutando</button>
+                  <button class="presence-state-button" type="button" data-voice-state-button="thinking" aria-pressed="false">Entendendo</button>
+                  <button class="presence-state-button" type="button" data-voice-state-button="speaking" aria-pressed="false">Falando</button>
+                  <button class="presence-state-button" type="button" data-voice-state-button="waiting" aria-pressed="false">Aguardando</button>
+                </div>
+              </div>
+
+              <div class="presence-copy">
+                <p class="eyebrow">Jarvis · presença ativa</p>
+                <h2 data-presence-title>Estou aqui. Diga por onde começamos.</h2>
+                <p data-presence-copy>A presença fica calma até você falar. Quando o assunto aparecer, o núcleo cresce e o contexto escolhido ocupa o centro.</p>
+                <div class="presence-focus-card" data-tour="focus-card">
+                  <div class="presence-focus-top"><span class="presence-focus-kind" data-focus-kind>Agenda</span><span class="chip ok" data-focus-freshness>próxima janela</span></div>
+                  <h3 data-focus-title>Revisão da sprint às 10h30</h3>
+                  <p data-focus-copy>Em 42 min · a agenda fica pequena quando a conversa é o assunto principal.</p>
+                  <div class="presence-focus-meta"><span data-focus-meta>busy/free · origem demonstrativa</span><span data-focus-progress>01 / 04</span></div>
+                </div>
+                <div class="presence-actions"><button class="primary-btn" type="button" data-action="focus-open">Trazer para frente ↗</button><button class="ghost-btn" type="button" data-action="next-focus">Próximo item →</button></div>
+              </div>
+
+              <aside class="presence-side" aria-label="Fila e contexto do foco">
+                <div class="focus-queue" data-tour="focus-queue">
+                  <div class="focus-queue-head"><strong>Fila de foco</strong><span>um item por vez</span></div>
+                  <div class="focus-queue-list">
+                    <button class="focus-queue-item active" type="button" data-focus-item="0" aria-current="true"><i class="queue-rail"></i><span class="focus-queue-copy"><b>Agenda</b><small>Revisão da sprint · 10h30</small></span><span class="queue-next">agora</span></button>
+                    <button class="focus-queue-item" type="button" data-focus-item="1" aria-current="false"><i class="queue-rail"></i><span class="focus-queue-copy"><b>Radar</b><small>3 novidades · review assistido</small></span><span class="queue-next">depois</span></button>
+                    <button class="focus-queue-item" type="button" data-focus-item="2" aria-current="false"><i class="queue-rail"></i><span class="focus-queue-copy"><b>Projeto</b><small>jarvis / hub · 1 aprovação</small></span><span class="queue-next">depois</span></button>
+                    <button class="focus-queue-item" type="button" data-focus-item="3" aria-current="false"><i class="queue-rail"></i><span class="focus-queue-copy"><b>Decisão</b><small>estratégia de cache · bloqueio</small></span><span class="queue-next">depois</span></button>
+                  </div>
+                </div>
+                <div class="floating-context" data-tour="side-context"><span class="context-spark">↗</span><div><span class="presence-context-label">Contexto lateral</span><strong data-context-title>Agenda do dia</strong><small data-context-copy>Próxima reunião em 42 min. Toque para trazer os detalhes para frente.</small></div></div>
+              </aside>
+            </div>
+          </section>
+
+          <section class="panel briefing-card" data-tour="briefing">
+            <div class="briefing-copy">
+              <span class="briefing-status"><i></i> Hey Jarvis · briefing pronto</span>
+              <h3>Bom dia. O que você quer trazer para o primeiro plano?</h3>
+              <p>Tenho uma reunião às 10h30, três novidades no Radar, duas decisões esperando e dois projetos ativos. Você escolhe o ritmo; o Jarvis mantém a conversa e a visão sincronizadas.</p>
+              <div class="chip-row"><span class="chip ok">voz + visual</span><span class="chip blue">contexto autorizado</span><span class="chip warn">2 decisões</span></div>
+              <div class="briefing-result" data-briefing-result>Escolha uma opção para ver como a superfície muda. Os dados desta tela são fictícios.</div>
+            </div>
+            <div class="briefing-choices" aria-label="Escolha do briefing">
+              <button class="briefing-choice" type="button" data-briefing="panorama"><span>Tudo em 60s</span><small>resumo</small></button>
+              <button class="briefing-choice" type="button" data-briefing="agenda"><span>Só agenda</span><small>próxima</small></button>
+              <button class="briefing-choice" type="button" data-briefing="radar"><span>Notícias</span><small>review</small></button>
+              <button class="briefing-choice" type="button" data-briefing="projetos"><span>Projetos</span><small>andamento</small></button>
+              <button class="briefing-choice muted" type="button" data-briefing="dismiss"><span>Agora não</span><small>sem repetir</small></button>
+            </div>
+          </section>
+
+          <div class="metric-grid" data-tour="metrics">
+            <div class="metric"><small>Projetos ativos</small><strong>3</strong><span>1 requer sua atenção</span></div>
+            <div class="metric"><small>Notificações</small><strong>4</strong><span>2 são decisões</span></div>
+            <div class="metric"><small>Radar</small><strong>5</strong><span>novos fatos apurados</span></div>
+            <div class="metric"><small>Economia de contexto</small><strong>32%</strong><span>desde ontem</span></div>
+          </div>
+
+          <div class="panorama-grid">
+            <section class="panel pad attention" data-tour="attention">
+              <div>
+                <div class="panel-head"><div><h3>Aguardando sua decisão</h3><p>O Jarvis pode continuar depois que você escolher uma direção.</p></div><button class="text-btn" type="button" data-view-link="notificacoes">Ver fila completa →</button></div>
+                <div class="attention-list">
+                  <div class="attention-item"><span class="attention-icon">?</span><div class="attention-copy"><strong>Escolher estratégia de cache do Hub</strong><p>Há duas opções válidas. A recomendação reduz leituras, mas aumenta o trabalho de migração.</p></div><button class="ghost-btn attention-action" type="button" data-action="decision">Decidir</button></div>
+                  <div class="attention-item"><span class="attention-icon">!</span><div class="attention-copy"><strong>Uma fonte do radar perdeu atualização</strong><p>O relatório segue legível, mas 1 das 5 fontes está atrasada desde 08:40.</p></div><button class="ghost-btn attention-action" type="button" data-view-link="radar">Revisar</button></div>
+                </div>
+              </div>
+              <div class="panel" style="padding:15px;background:#0b1623;border-color:#29415c"><div class="panel-head"><div><h3>Próxima janela</h3><p>O que muda se você não fizer nada.</p></div><span class="chip warn">15 min</span></div><p style="margin:0;color:#a8bdd1;font-size:11px;line-height:1.55">O Jarvis continua o levantamento do release em modo somente leitura e retoma a implementação assim que a decisão chegar.</p><div class="mini-progress" style="margin-top:14px"><span style="width:42%"></span></div><small style="display:block;margin-top:7px;color:#6f879f;font-size:10px">42% do trabalho pode avançar sem confirmação</small></div>
+            </section>
+
+            <section class="panel pad" data-tour="projects">
+              <div class="panel-head"><div><h3>Projetos ativos</h3><p>O trabalho agrupado por intenção.</p></div><button class="text-btn" type="button" data-view-link="projetos">Abrir projetos →</button></div>
+              <div class="project-card-grid">
+                <article class="project-card" data-view-link="projetos"><div class="project-card-head"><span class="project-mark">JV</span><div><strong>jarvis / hub</strong><small>UX e configurações</small></div><span class="project-state">ativo</span></div><p>Auditoria visual concluída; próximo passo é validar os modos.</p><div class="mini-progress"><span style="width:68%"></span></div></article>
+                <article class="project-card" data-view-link="projetos"><div class="project-card-head"><span class="project-mark" style="color:#c9b5ff;background:#6846a322">R</span><div><strong>research / agents</strong><small>Pesquisa e síntese</small></div><span class="project-state" style="color:var(--amber)">pausado</span></div><p>3 fontes novas aguardam consolidação em um briefing.</p><div class="mini-progress"><span style="width:41%;background:linear-gradient(90deg,#a986ff,#d1baff)"></span></div></article>
+              </div>
+            </section>
+
+            <section class="panel pad radar-card" data-tour="radar-card">
+              <div class="panel-head"><div><h3>Radar de notícias</h3><p>Um fato, suas fontes e o que importa.</p></div><span class="chip blue">5 novos</span></div>
+              <div class="radar-preview"><span class="radar-kicker">Review assistido · tecnologia</span><h4>O que mudou no ecossistema de agentes esta semana?</h4><p>Resumo conferido em 5 fontes · 2 min de leitura · 1 trecho em vídeo</p></div>
+              <div class="panel-foot"><span class="chip ok">87% conferido</span><button class="primary-btn" type="button" data-view-link="radar">Abrir review →</button></div>
+            </section>
+
+            <section class="panel pad"><div class="panel-head"><div><h3>Atividade recente</h3><p>O que o Jarvis fez sem interromper você.</p></div><button class="text-btn" type="button" data-view-link="foco">Ver histórico →</button></div>
+              <div class="activity-list"><div class="activity-item"><span class="activity-dot"></span><div><strong>Consolidou 5 fontes do radar</strong><small>Separou fato, opinião e pontos ainda incertos.</small></div><time>08:42</time></div><div class="activity-item"><span class="activity-dot" style="background:var(--green)"></span><div><strong>Reabriu o projeto jarvis / hub</strong><small>Retomou a fila de validação visual.</small></div><time>08:31</time></div><div class="activity-item"><span class="activity-dot" style="background:var(--amber)"></span><div><strong>Preservou uma decisão pendente</strong><small>Não executou a migração sem sua escolha.</small></div><time>08:12</time></div></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" data-view="foco" aria-labelledby="focoTitle">
+          <div class="view-head"><div><p class="eyebrow">Modo de acompanhamento · baixa distração</p><h2 id="focoTitle">Foco / direção</h2><p>Uma fila curta para acompanhar o que está acontecendo sem abrir um dashboard. A conversa continua sendo o controle; a tela confirma quem está falando e qual é o próximo passo.</p></div><div class="view-actions"><span class="chip ok">● jarvis / hub conectado</span><button class="ghost-btn" type="button" data-action="voice">◉ Ouvir status</button></div></div>
+          <div class="focus-context" data-tour="focus"><strong>Foco atual:</strong><span>configurações de voz</span><span class="chip blue">sessão local</span><span class="chip ok">janela de resposta aberta</span><span style="margin-left:auto;color:var(--muted-2);font:9px var(--mono)">fila · 1 de 3</span></div>
+          <div class="focus-layout">
+            <section class="panel focus-chat"><div class="focus-chat-head"><div><strong>Configurações de voz</strong><small>jarvis / hub · sessão local · atualização agora</small></div><div class="chip-row"><span class="chip blue">driver: G933</span><span class="chip ok">sem bloqueios</span></div></div><div class="focus-log"><div class="focus-msg user">Quero validar se a barra lateral ficou mais útil para acompanhar os projetos.<small>você · agora</small></div><div class="focus-msg">Separei a proposta em três modos: Panorama para triagem, Foco para acompanhar o trabalho e Radar para revisar informação apurada. A sessão atual continua intacta; o contexto só fica mais visível.<small>Jarvis · agora</small></div><div class="focus-msg">Posso transformar a revisão do radar em um brief, abrir as fontes lado a lado ou criar uma tarefa para o projeto ativo.<small>Jarvis · aguardando próxima ação</small></div></div><form class="focus-composer" data-demo-form><input aria-label="Mensagem para Jarvis" placeholder="Fale ou digite…"><button class="primary-btn" type="submit">Enviar</button></form><div class="iteration-bar" data-tour="iteration"><span class="chip ok">estado visível</span><button class="text-btn" type="button" data-iterate="aprofundar">Aprofundar</button><button class="text-btn" type="button" data-iterate="resumir">Resumir 30s</button><button class="text-btn" type="button" data-iterate="proxima">Próxima</button><button class="text-btn" type="button" data-iterate="parar">Parar áudio</button></div></section>
+            <aside class="focus-side"><section class="panel pad"><div class="panel-head"><div><h3>Próximas ações</h3><p>O que pode ser feito sem perder o fio.</p></div></div><div class="next-list"><div class="next-item"><span class="next-index">01</span><div><strong>Revisar escolha de cache</strong><small>2 opções · impacto médio · 4 min</small></div></div><div class="next-item"><span class="next-index">02</span><div><strong>Abrir review do radar</strong><small>5 fontes · 1 vídeo · 87% conferido</small></div></div><div class="next-item"><span class="next-index">03</span><div><strong>Retomar a validação mobile</strong><small>3 telas restantes · sem bloqueios</small></div></div></div></section><section class="panel pad"><div class="panel-head"><div><h3>Projeto desta sessão</h3><p>Contexto que o Jarvis mantém aquecido.</p></div><button class="text-btn" type="button" data-view-link="projetos">Abrir →</button></div><div class="rail-project" style="margin-top:0"><span class="project-mark">JV</span><div><strong>jarvis / hub</strong><small>UX e configurações · 68% do recorte atual</small></div></div><div class="mini-progress"><span></span></div></section></aside>
+          </div>
+        </section>
+
+        <section class="view" data-view="agenda" aria-labelledby="agendaTitle">
+          <div class="view-head"><div><p class="eyebrow">Modo de acompanhamento · contexto do dia</p><h2 id="agendaTitle">Agenda que ajuda a decidir</h2><p>A agenda aparece como uma próxima janela útil, não como uma tabela infinita. O Jarvis mostra o que vem agora e oferece contexto somente quando fizer diferença.</p></div><div class="view-actions"><span class="chip ok">● sincronização fictícia</span><button class="ghost-btn" type="button" data-view-link="panorama">← Panorama</button></div></div>
+          <div class="agenda-layout">
+            <section class="panel agenda-hero" data-tour="agenda">
+              <span class="agenda-kicker">Próximo compromisso · hoje</span>
+              <div class="agenda-time"><strong>10:30</strong><span>em 42 min · BRT</span></div>
+              <h3>Revisão da sprint do Jarvis</h3>
+              <p>Reunião relacionada ao projeto <b>jarvis / hub</b>. O contexto autorizado sugere revisar a fila de decisões e a validação mobile antes de entrar.</p>
+              <div class="agenda-actions"><button class="primary-btn" type="button" data-action="agenda-details">Ouvir detalhes</button><button class="ghost-btn" type="button" data-action="reminder">Lembrar-me</button><button class="ghost-btn" type="button" data-view-link="projetos">Abrir projeto</button></div>
+              <div class="agenda-source">Fonte demonstrativa · agenda do dispositivo · atualizada há 2 min · detalhes dependem de consentimento</div>
+            </section>
+            <aside class="agenda-side">
+              <section class="panel pad"><div class="panel-head"><div><h3>Linha do dia</h3><p>Somente o que ajuda a planejar a próxima janela.</p></div><span class="chip blue">hoje</span></div><div class="timeline"><div class="timeline-row"><div class="timeline-time">09:00</div><div class="timeline-track"><span class="timeline-dot"></span></div><div class="timeline-copy"><strong>Bloco de foco</strong><small>janela livre · 1h30 disponível</small></div></div><div class="timeline-row current"><div class="timeline-time">10:30</div><div class="timeline-track"><span class="timeline-dot"></span></div><div class="timeline-copy"><strong>Revisão da sprint do Jarvis</strong><small>projeto jarvis / hub · próxima</small></div></div><div class="timeline-row"><div class="timeline-time">13:00</div><div class="timeline-track"><span class="timeline-dot"></span></div><div class="timeline-copy"><strong>Almoço</strong><small>compromisso pessoal · título minimizado</small></div></div><div class="timeline-row"><div class="timeline-time">15:30</div><div class="timeline-track"><span class="timeline-dot"></span></div><div class="timeline-copy"><strong>Janela de implementação</strong><small>sem detalhes sincronizados</small></div></div></div></section>
+              <section class="panel pad"><div class="panel-head"><div><h3>O que o Jarvis pode fazer</h3><p>Leitura primeiro; ações externas com preview.</p></div></div><div class="next-list"><div class="next-item"><span class="next-index">01</span><div><strong>Preparar pauta</strong><small>usar decisões e atividade do projeto</small></div></div><div class="next-item"><span class="next-index">02</span><div><strong>Avisar 10 minutos antes</strong><small>lembrete demonstrativo · reversível</small></div></div></div><div class="agenda-source">Estado da fonte: <b style="color:var(--green)">fresh</b> · sem localização ou detalhe extra exposto</div></section>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view" data-view="radar" aria-labelledby="radarTitle">
+          <div class="view-head"><div><p class="eyebrow">Modo de investigação</p><h2 id="radarTitle">Review assistido</h2><p>Notícia não como uma lista de manchetes, mas como um pequeno dossiê: o que é, o que mudou, por que importa, o que ainda é incerto e de onde cada parte veio.</p></div><div class="view-actions"><span class="chip ok">● fontes verificadas</span><button class="ghost-btn" type="button" data-view-link="panorama">← Panorama</button></div></div>
+          <div class="review-layout">
+            <section class="panel review-media" data-tour="review-media"><div class="review-media-top"><span class="media-label">REVIEW ASSISTIDO <span>· 02:14</span></span><span class="chip blue">proposta</span></div><div class="media-scene"><div class="media-orbit"><div class="media-core">▶</div></div></div><div class="media-caption"><span class="media-label">Radar · tecnologia / agentes</span><h3>O que mudou no ecossistema de agentes esta semana?</h3><p>Um trecho visual pode explicar a mudança; o Jarvis mantém o resumo, as fontes e a transcrição no mesmo lugar para você decidir se vale aprofundar.</p><div class="media-controls"><button class="play-btn" type="button" data-play aria-label="Reproduzir trecho">▶</button><div class="media-progress"><span data-progress></span></div><span class="media-time" data-time>00:48 / 02:14</span></div></div></section>
+            <aside class="review-facts" data-tour="review-facts"><div class="fact"><span class="fact-label">Em uma frase</span><strong>Ferramentas estão migrando de “chat” para execução supervisionada.</strong><p>O ponto relevante não é o anúncio isolado, e sim a mudança de controle: tarefas, fontes e aprovações no mesmo fluxo.</p></div><div class="fact"><span class="fact-label">O que mudou</span><strong>Mais agentes podem operar em sequência, com limites e rastreabilidade.</strong><p>Há sinais convergentes em três fontes, mas as implementações ainda variam bastante.</p></div><div class="fact"><span class="fact-label">Confiança do resumo</span><strong>Alto · 87% das afirmações conferidas</strong><div class="confidence"><div class="confidence-bar"><span></span></div><small>5 / 5 fontes</small></div></div></aside>
+          </div>
+          <div class="review-bottom"><section class="panel pad"><div class="panel-head"><div><h3>Leitura guiada</h3><p>O Jarvis separa síntese de evidência para não transformar opinião em fato.</p></div><button class="primary-btn" type="button" data-action="brief">Gerar brief</button></div><div class="review-section"><h3>O que é</h3><p>Um movimento de produto que combina modelos, ferramentas e filas de trabalho para executar tarefas longas sem exigir que você acompanhe cada passo.</p></div><div class="review-section"><h3>Por que importa</h3><ul><li>Você passa a acompanhar decisões e exceções, não cada chamada de ferramenta.</li><li>Projetos ativos precisam de estados claros: em andamento, aguardando você, concluído ou incerto.</li><li>Fontes e vídeos deixam de ser abas separadas e viram evidência ligada à conclusão.</li></ul></div><div class="review-section"><h3>O que ainda não está provado</h3><p>Os ganhos dependem de limites, permissões e recuperação de falhas. O relatório não recomenda adoção automática.</p></div><div class="iteration-bar" data-tour="iteration"><span class="chip ok">contexto preservado</span><button class="text-btn" type="button" data-iterate="aprofundar">Aprofundar</button><button class="text-btn" type="button" data-iterate="comparar">Comparar fontes</button><button class="text-btn" type="button" data-iterate="salvar">Salvar no projeto</button><button class="text-btn" type="button" data-iterate="lembrar">Lembrar-me</button></div></section><aside class="panel pad"><div class="panel-head"><div><h3>Fontes do fato</h3><p>Clique para abrir a origem.</p></div><span class="chip ok">5 conferidas</span></div><div class="source-list"><div class="source-row"><span class="source-num">01</span><div><strong>Release técnico · Agent Systems</strong><small>Publicado hoje · afirmação principal</small></div></div><div class="source-row"><span class="source-num">02</span><div><strong>Vídeo · entrevista de produto</strong><small>Trecho 00:48 · contexto visual</small></div></div><div class="source-row"><span class="source-num">03</span><div><strong>Análise independente</strong><small>Publicado ontem · contraponto</small></div></div><div class="source-row"><span class="source-num">04–05</span><div><strong>Documentação e histórico</strong><small>Comparação de versões · evidência auxiliar</small></div></div></div></aside></div>
+          <div class="focus-context" data-tour="news-context"><strong>Contexto relacionado:</strong><span>próxima agenda às 10h30</span><button class="text-btn" type="button" data-view-link="agenda">Abrir agenda →</button><span>projeto jarvis / hub</span><button class="text-btn" type="button" data-view-link="projetos">Ver projeto →</button></div>
+        </section>
+
+        <section class="view" data-view="projetos" aria-labelledby="projetosTitle">
+          <div class="view-head"><div><p class="eyebrow">Modo de coordenação</p><h2 id="projetosTitle">Projetos em andamento</h2><p>Uma visão de trabalho, não de arquivos: cada cartão mostra a intenção, o estado e a próxima ação possível.</p></div><div class="view-actions"><button class="ghost-btn" type="button" data-action="new">＋ Novo projeto</button><button class="primary-btn" type="button" data-view-link="foco">Abrir foco</button></div></div>
+          <div class="board"><section class="board-col"><div class="board-col-head"><strong>Em andamento</strong><span>2</span></div><div class="board-stack"><article class="board-card"><strong>jarvis / hub</strong><p>Validar barra lateral, modos de visualização e revisão assistida.</p><div class="board-card-foot"><b>68% · hoje</b><span>3 sessões</span></div></article><article class="board-card"><strong>mobile / voz</strong><p>Confirmar permissões e comportamento do listener em segundo plano.</p><div class="board-card-foot"><b>44% · hoje</b><span>1 bloqueio</span></div></article></div></section><section class="board-col"><div class="board-col-head"><strong>Aguardando você</strong><span>2</span></div><div class="board-stack"><article class="board-card"><strong>cache do Hub</strong><p>Escolher entre menor latência ou migração mais simples.</p><div class="board-card-foot"><b style="color:var(--amber)">decisão</b><span>4 min</span></div></article><article class="board-card"><strong>radar / fontes</strong><p>Uma fonte atrasada precisa de revisão antes do próximo relatório.</p><div class="board-card-foot"><b style="color:var(--amber)">revisar</b><span>2 min</span></div></article></div></section><section class="board-col"><div class="board-col-head"><strong>Concluídos hoje</strong><span>3</span></div><div class="board-stack"><article class="board-card"><strong>configurações</strong><p>Footer de salvamento e auditoria responsiva concluídos.</p><div class="board-card-foot"><b style="color:var(--green)">feito</b><span>09:12</span></div></article><article class="board-card"><strong>fontes pessoais</strong><p>Consentimentos e descoberta visual revisados.</p><div class="board-card-foot"><b style="color:var(--green)">feito</b><span>08:47</span></div></article></div></section></div>
+        </section>
+
+        <section class="view" data-view="ide" aria-labelledby="ideTitle">
+          <div class="view-head"><div><p class="eyebrow">Modo de construção · workspace</p><h2 id="ideTitle">IDE do Jarvis</h2><p>A área que estava pobre passa a ser uma mesa de trabalho: código, terminal, agente, contexto, diff e preview no mesmo espaço. O code-server completo continua disponível quando a tarefa exigir.</p></div><div class="view-actions"><span class="chip ok">● runner local</span><button class="ghost-btn" type="button" data-action="ide-open">Abrir VS Code</button><button class="primary-btn" type="button" data-action="ide-run">▶ Executar</button></div></div>
+          <div class="ide-toolbar"><span class="ide-breadcrumb">Workspace / <b>jarvis</b> / <b>apps/hub/web</b> · branch <b>ux/attention-center</b></span><div class="chip-row"><span class="chip blue">rascunho salvo</span><span class="chip warn">1 aprovação</span><button class="ghost-btn" type="button" data-action="ide-preview">Abrir preview</button></div></div>
+          <div class="ide-preset-bar" data-tour="ide-presets"><span>Layout</span><button class="ide-preset active" type="button" data-ide-preset="build">Construir</button><button class="ide-preset" type="button" data-ide-preset="review">Revisar diff</button><button class="ide-preset" type="button" data-ide-preset="preview">Preview</button><button class="ide-preset" type="button" data-ide-preset="agent">Agente</button><button class="text-btn ide-return" type="button" data-view-link="atividade">Acompanhar execução →</button></div>
+          <div class="ide-shell" data-tour="ide">
+            <div class="ide-topline"><div><strong>jarvis / hub</strong><small> · local · Node 22 · última execução há 2 min</small></div><div class="chip-row"><span class="chip ok">sem conflito</span><span class="chip blue">contexto 68%</span></div></div>
+            <div class="ide-main">
+              <aside class="ide-pane ide-explorer"><div class="ide-pane-head"><span>Explorer</span><span>⌕ ⋯</span></div><div class="ide-tree"><div>⌄ apps</div><div class="indent">⌄ hub</div><div class="indent" style="padding-left:33px">⌄ web</div><div class="indent" style="padding-left:46px">index.html</div><div class="indent active" style="padding-left:46px">app.js</div><div class="indent" style="padding-left:46px">conversation.js</div><div class="indent" style="padding-left:46px">news.js</div><div>⌄ packages</div><div class="indent">⌄ core</div><div class="indent">⌄ protocol</div><div>◇ docs</div></div></aside>
+              <section class="ide-pane ide-editor"><div class="ide-tabs"><button class="ide-tab" type="button">index.html</button><button class="ide-tab active" type="button">app.js</button><button class="ide-tab" type="button">conversation.js</button></div><div class="code-area"><div class="line-nos">01<br>02<br>03<br>04<br>05<br>06<br>07<br>08<br>09<br>10<br>11<br>12<br>13<br>14</div><div class="code"><span class="kw">const</span> <span class="fn">focusSurface</span> = {<br>  kind: <span class="str">'briefing'</span>,<br>  status: <span class="str">'waiting_user'</span>,<br>  spokenSummary: <span class="str">'Há uma reunião e 3 novidades.'</span>,<br>  actions: [<br>    <span class="str">'agenda'</span>, <span class="str">'news-review'</span>, <span class="str">'projects'</span><br>  ],<br>  sourceRefs: context.sources,<br>};<br><br><span class="comment">// A superfície mantém o foco entre ações.</span><br><span class="kw">await</span> <span class="fn">renderFocus</span>(focusSurface);<br><span class="kw">await</span> <span class="fn">speak</span>(focusSurface.spokenSummary);</div></div></section>
+              <aside class="ide-pane ide-inspector"><div class="inspector-tabs"><button class="inspector-tab active" type="button" data-ide-tab="context">Contexto</button><button class="inspector-tab" type="button" data-ide-tab="diff">Diff</button><button class="inspector-tab" type="button" data-ide-tab="preview">Preview</button></div><div class="inspector-content" data-ide-content="context"><h4>Contexto do agente</h4><p>O agente recebeu o contrato de superfície e 3 fontes autorizadas. Nenhum segredo entra no prompt.</p><div class="check-list"><div><b>✓</b><span>apps/hub/web/app.js · linha 2880</span></div><div><b>✓</b><span>NEWS-00 · ancoragem por fonte</span></div><div><b>✓</b><span>APC-08 · política efetiva</span></div><div><b>!</b><span style="color:var(--amber)">aguardando sua aprovação</span></div></div></div><div class="inspector-content" data-ide-content="diff" hidden><h4>Diff pendente</h4><p>2 arquivos · 41 adições · 8 remoções. A mudança cria o estado visual da superfície sem alterar conectores.</p><div class="check-list"><div><b style="color:var(--green)">+41</b><span>briefing e ações iterativas</span></div><div><b style="color:var(--red)">−8</b><span>atalhos duplicados</span></div></div><div class="iteration-bar"><button class="text-btn" type="button" data-action="ide-approve">Aprovar diff</button><button class="text-btn" type="button" data-action="ide-reject">Revisar depois</button></div></div><div class="inspector-content" data-ide-content="preview" hidden><h4>Preview conectado</h4><p>O runner encontrou uma prévia em :5173. O Design Mode pode enviar feedback visual para esta sessão.</p><span class="chip ok">preview disponível</span></div></aside>
+            </div>
+            <div class="ide-bottom"><div class="terminal"><div class="terminal-head"><span>Terminal · powershell</span><span>⌃</span></div><div class="terminal-output">PS C:\Workspace\jarvis&gt; npm run test:ui:personal
+18 passed · 0 failed · visual audit desktop/mobile ok
+PS C:\Workspace\jarvis&gt; <span style="color:#d8e9f8">_</span></div></div><div class="ide-queue"><h4>Atividade da execução</h4><div class="queue-row"><span class="queue-state"></span><span style="flex:1">Validação visual</span><b>concluída</b></div><div class="queue-row"><span class="queue-state warn"></span><span style="flex:1">Aprovação do diff</span><b style="color:var(--amber)">sua vez</b></div><div class="queue-row"><span class="queue-state"></span><span style="flex:1">Preview</span><b>pronto</b></div></div></div>
+          </div>
+        </section>
+
+        <section class="view" data-view="sessoes" aria-labelledby="sessoesTitle">
+          <div class="view-head"><div><p class="eyebrow">Modo de operação · histórico recuperável</p><h2 id="sessoesTitle">Sessões</h2><p>O histórico completo continua acessível, mas agora tem uma superfície própria para buscar, filtrar, agrupar e reabrir uma conversa sem perder o cenário atual.</p></div><div class="view-actions"><span class="status-pill"><i class="status-dot"></i> 12 sessões no contexto</span><button class="primary-btn" type="button" data-action="new">＋ Nova sessão</button></div></div>
+          <div class="center-toolbar" data-tour="sessions-toolbar">
+            <label class="screen-reader-only" for="sessionSearch">Buscar sessões</label><input class="toolbar-search" id="sessionSearch" data-session-search placeholder="Buscar por título, projeto, agente ou máquina…">
+            <div class="filter-set" role="group" aria-label="Filtros de sessões"><button class="filter-btn active" type="button" data-session-filter="all">Todas</button><button class="filter-btn" type="button" data-session-filter="active">Ativas</button><button class="filter-btn" type="button" data-session-filter="archived">Arquivadas</button></div>
+            <button class="filter-btn" type="button" data-action="session-options">Agrupar: projeto⌄</button><button class="filter-btn" type="button" data-action="session-sort">Mais recentes⌄</button>
+          </div>
+          <div class="center-layout">
+            <section class="panel pad" data-tour="sessions-list"><div class="panel-head"><div><h3>Histórico do contexto</h3><p><span data-session-count>5</span> sessões encontradas · seleção permanece recuperável</p></div><span class="chip blue">local + remoto</span></div><div class="collection-list">
+              <button class="collection-row active" type="button" data-session-row data-session-id="voice" data-session-status="active" data-session-search-text="configurações de voz jarvis hub Jonathan local"><span class="collection-icon">◉</span><span class="collection-copy"><strong>Configurações de voz</strong><p>jarvis / hub · G933 · validação visual e dispositivos</p></span><span class="collection-meta">agora</span></button>
+              <button class="collection-row" type="button" data-session-row data-session-id="cockpit" data-session-status="active" data-session-search-text="cockpit visualizacao jarvis hub Jonathan local"><span class="collection-icon">◈</span><span class="collection-copy"><strong>Cockpit de visualizações</strong><p>jarvis / hub · protótipo v4 · breakdown F1–F11</p></span><span class="collection-meta">12m</span></button>
+              <button class="collection-row" type="button" data-session-row data-session-id="research" data-session-status="active" data-session-search-text="pesquisa agentes research remote claude"><span class="collection-icon">◎</span><span class="collection-copy"><strong>Pesquisa sobre agentes</strong><p>research / agents · review assistido · 5 fontes</p></span><span class="collection-meta">1h</span></button>
+              <button class="collection-row" type="button" data-session-row data-session-id="release" data-session-status="archived" data-session-search-text="plano release jarvis hub local"><span class="collection-icon">✓</span><span class="collection-copy"><strong>Plano de release</strong><p>jarvis / hub · encerrada após validação · 3 decisões</p></span><span class="collection-meta">ontem</span></button>
+              <button class="collection-row" type="button" data-session-row data-session-id="mobile" data-session-status="archived" data-session-search-text="mobile listener voz remote node"><span class="collection-icon">⌁</span><span class="collection-copy"><strong>Listener mobile</strong><p>mobile / voz · arquivada · permissões e segundo plano</p></span><span class="collection-meta">02 dez</span></button>
+            </div></section>
+            <aside class="detail-stack" data-tour="session-detail">
+              <section class="detail-hero"><div class="detail-hero-top"><span class="chip ok" data-session-detail-status>ativa agora</span><span class="collection-meta" data-session-detail-time>última mensagem há 2 min</span></div><h3 data-session-detail-title>Configurações de voz</h3><p data-session-detail-copy>Conversa sobre dispositivos, diagnóstico e a revisão visual do fluxo de áudio. O contexto permanece ligado ao projeto jarvis / hub.</p><div class="detail-actions"><button class="primary-btn" type="button" data-action="session-open">Abrir conversa</button><button class="ghost-btn" type="button" data-action="session-files">Ver arquivos</button><button class="ghost-btn" type="button" data-action="session-archive">Arquivar</button></div></section>
+              <section class="panel pad"><div class="panel-head"><div><h3>Estado recuperado</h3><p>O histórico não é uma lista morta.</p></div></div><div class="detail-grid"><div class="detail-stat"><small>Projeto</small><strong data-session-detail-project>jarvis / hub</strong></div><div class="detail-stat"><small>Agente</small><strong data-session-detail-agent>local · Jarvis</strong></div><div class="detail-stat"><small>Mensagens</small><strong data-session-detail-messages>28</strong></div><div class="detail-stat"><small>Próximo estado</small><strong data-session-detail-next>aguardando você</strong></div></div></section>
+              <section class="panel pad"><div class="panel-head"><div><h3>Linha do tempo</h3><p>O que aconteceu nessa sessão.</p></div></div><div class="timeline"><div class="timeline-row"><time>agora</time><i class="timeline-mark"></i><div><strong>Superfície visual atualizada</strong><small>O cockpit ficou disponível sem encerrar a conversa.</small></div></div><div class="timeline-row"><time>−2 min</time><i class="timeline-mark"></i><div><strong>Dispositivo diagnosticado</strong><small>Rótulos repetidos foram agrupados para o G933.</small></div></div><div class="timeline-row"><time>−8 min</time><i class="timeline-mark"></i><div><strong>Decisão aguardando</strong><small>O próximo passo foi mantido explícito.</small></div></div></div></section>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view" data-view="atividade" aria-labelledby="atividadeTitle">
+          <div class="view-head"><div><p class="eyebrow">Modo de operação · acompanhamento ao vivo</p><h2 id="atividadeTitle">Atividade</h2><p>Uma central para saber o que está rolando: execuções, agentes, fila, estados de espera, decisões e arquivos alterados. O modo Foco continua melhor para dirigir por voz.</p></div><div class="view-actions"><span class="status-pill"><i class="status-dot"></i> 3 ativos agora</span><button class="ghost-btn" type="button" data-view-link="foco">Voltar ao foco ↗</button></div></div>
+          <div class="center-toolbar" data-tour="activity-toolbar"><div class="filter-set" role="group" aria-label="Filtros de atividade"><button class="filter-btn active" type="button" data-activity-filter="all">Tudo</button><button class="filter-btn" type="button" data-activity-filter="running">Executando</button><button class="filter-btn" type="button" data-activity-filter="waiting">Aguardando você</button><button class="filter-btn" type="button" data-activity-filter="done">Concluído</button><button class="filter-btn" type="button" data-activity-filter="failed">Com erro</button></div><button class="filter-btn" type="button" data-action="activity-scope">Escopo: todas as sessões⌄</button></div>
+          <div class="activity-grid">
+            <section class="panel pad" data-tour="activity-list"><div class="panel-head"><div><h3>Execuções e agentes</h3><p><span data-activity-count>5</span> itens · atualiza por estado</p></div><span class="chip blue">últimos 30 min</span></div><div class="activity-table">
+              <button class="activity-row active" type="button" data-activity-row data-activity-id="visual" data-activity-state="running"><i class="state-dot"></i><span><strong>Validação visual do cockpit</strong><small>jarvis / hub · desktop + mobile · Playwright</small></span><span class="activity-state">executando</span></button>
+              <button class="activity-row" type="button" data-activity-row data-activity-id="decision" data-activity-state="waiting"><i class="state-dot waiting"></i><span><strong>Escolha da estratégia de cache</strong><small>jarvis / hub · bloqueio seguro · aguarda sua resposta</small></span><span class="activity-state">sua vez</span></button>
+              <button class="activity-row" type="button" data-activity-row data-activity-id="radar" data-activity-state="done"><i class="state-dot done"></i><span><strong>Consolidação do Radar</strong><small>research / agents · 5 fontes · review preparado</small></span><span class="activity-state">concluído</span></button>
+              <button class="activity-row" type="button" data-activity-row data-activity-id="preview" data-activity-state="running"><i class="state-dot"></i><span><strong>Preview do runner</strong><small>jarvis / hub · :5173 · Design Mode disponível</small></span><span class="activity-state">executando</span></button>
+              <button class="activity-row" type="button" data-activity-row data-activity-id="source" data-activity-state="failed"><i class="state-dot failed"></i><span><strong>Atualização de fonte externa</strong><small>Radar · timeout controlado · conteúdo anterior preservado</small></span><span class="activity-state">degradado</span></button>
+            </div></section>
+            <aside class="detail-stack" data-tour="activity-detail"><section class="detail-hero"><div class="detail-hero-top"><span class="chip blue" data-activity-detail-status>executando</span><span class="collection-meta" data-activity-detail-time>há 34s</span></div><h3 data-activity-detail-title>Validação visual do cockpit</h3><p data-activity-detail-copy>O runner está conferindo overflow, foco de teclado, estados de presença e navegação entre superfícies.</p><div class="detail-actions"><button class="primary-btn" type="button" data-action="activity-open">Abrir contexto</button><button class="ghost-btn" type="button" data-action="activity-pause">Pausar</button><button class="ghost-btn" type="button" data-action="activity-cancel">Cancelar</button></div></section><section class="queue-card"><h3>Fila desta execução</h3><p>O que ainda precisa acontecer para fechar o ciclo.</p><div class="queue-row"><i class="state-dot done"></i><span style="flex:1">Shell e presença</span><b>feito</b></div><div class="queue-row"><i class="state-dot"></i><span style="flex:1">Sessões e filtros</span><b style="color:var(--blue)">agora</b></div><div class="queue-row"><i class="state-dot waiting"></i><span style="flex:1">Revisão de acessibilidade</span><b style="color:var(--amber)">depois</b></div><div class="queue-row"><i class="state-dot"></i><span style="flex:1">Aprovação do usuário</span><b style="color:var(--muted)">pendente</b></div></section><section class="panel pad"><div class="panel-head"><div><h3>Eventos recentes</h3><p>Estado visível sem abrir o terminal.</p></div></div><div class="timeline"><div class="timeline-row"><time>09:18</time><i class="timeline-mark"></i><div><strong>Captura desktop concluída</strong><small>Sem overflow horizontal.</small></div></div><div class="timeline-row"><time>09:17</time><i class="timeline-mark"></i><div><strong>Presença mudou para falando</strong><small>O foco atual foi mantido visível.</small></div></div><div class="timeline-row"><time>09:16</time><i class="timeline-mark"></i><div><strong>Filtro de atividade aplicado</strong><small>Escopo reduzido à sessão atual.</small></div></div></div></section></aside>
+          </div>
+        </section>
+
+        <section class="view" data-view="integracoes" aria-labelledby="integrationsTitle">
+          <div class="view-head"><div><p class="eyebrow">Configuração de contexto</p><h2 id="integrationsTitle">Conexões e fontes</h2><p>Uma fonte só participa do dia a dia quando sua finalidade, estado, frescor e limite estão claros. O Jarvis não esconde uma integração quebrada atrás de um cartão bonito.</p></div><div class="view-actions"><span class="chip blue">owner-only</span><button class="primary-btn" type="button" data-action="add-source">＋ Adicionar fonte</button></div></div>
+          <div class="integration-callout"><span class="attention-icon">⌘</span><span><b>Como ler esta área:</b> “conectado” significa que a capacidade está disponível; “consentimento” significa que falta uma escolha do usuário; “degradado” significa que o Jarvis continua honesto e mostra o que não pôde consultar.</span></div>
+          <div class="source-grid" data-tour="integrations">
+            <article class="source-card"><div class="source-card-head"><span class="project-mark">◉</span><div><strong>Radar de notícias</strong><small>temas, relatórios e fontes ancoradas</small></div><span class="chip ok">ativo</span></div><p>Resumo por tema, histórico e perguntas de acompanhamento. Mídia só aparece quando a origem oferecer.</p><div class="capability-list"><span class="capability ok">ler</span><span class="capability ok">citar fonte</span><span class="capability">review visual</span></div></article>
+            <article class="source-card"><div class="source-card-head"><span class="project-mark">◷</span><div><strong>Agenda do dispositivo</strong><small>busy/free primeiro · detalhes por finalidade</small></div><span class="chip warn">consentimento</span></div><p>Permite responder “qual é minha próxima reunião?” sem expor participantes ou local antes da escolha.</p><div class="capability-list"><span class="capability warn">ler agenda</span><span class="capability">próxima janela</span></div></article>
+            <article class="source-card"><div class="source-card-head"><span class="project-mark">⌁</span><div><strong>Agenda CalDAV</strong><small>sincronização opcional · TTL e revogação</small></div><span class="chip warn">não conectado</span></div><p>Fonte para background somente depois de configurar endpoint, calendário e referência de segredo.</p><div class="capability-list"><span class="capability warn">configurar</span><span class="capability">somente leitura</span></div></article>
+            <article class="source-card"><div class="source-card-head"><span class="project-mark">JV</span><div><strong>Projetos e execução</strong><small>sessões, filas, tarefas e decisões</small></div><span class="chip ok">ativo</span></div><p>Estado vem do Hub: em andamento, aguardando você, concluído, interrompido ou com erro.</p><div class="capability-list"><span class="capability ok">ler estado</span><span class="capability ok">aprovar</span><span class="capability">acompanhar</span></div></article>
+            <article class="source-card"><div class="source-card-head"><span class="project-mark">&lt;/&gt;</span><div><strong>Browser e preview</strong><small>owner-only · feature-detect</small></div><span class="chip blue">capacidade</span></div><p>Browser remoto, Design Mode e preview integram contexto visual ao projeto sem transportar cookies.</p><div class="capability-list"><span class="capability ok">ver</span><span class="capability warn">dirigir com opt-in</span></div></article>
+            <article class="source-card"><div class="source-card-head"><span class="project-mark">!</span><div><strong>Lembretes externos</strong><small>não inventado neste protótipo</small></div><span class="chip">futuro</span></div><p>O cartão fica explícito como futura integração. Enquanto isso, notificações e decisões do Hub continuam recuperáveis.</p><div class="capability-list"><span class="capability">aguarda adapter</span><span class="capability">sem acesso</span></div></article>
+          </div>
+        </section>
+
+        <section class="view" data-view="notificacoes" aria-labelledby="notificationsTitle">
+          <div class="view-head"><div><p class="eyebrow">Modo de atenção</p><h2 id="notificationsTitle">Notificações que pedem contexto</h2><p>O objetivo não é mostrar tudo: é explicar por que apareceu, qual o risco e qual ação está disponível.</p></div><div class="view-actions"><button class="ghost-btn" type="button" data-action="mark-all">Marcar tudo como visto</button><button class="primary-btn" type="button" data-view-link="panorama">Voltar ao panorama</button></div></div>
+          <div class="notification-layout"><section class="panel pad"><div class="panel-head"><div><h3>Caixa de atenção</h3><p>Ordenada por impacto e não apenas por horário.</p></div><span class="chip warn">4 abertas</span></div><div class="notification-list"><article class="notification unread"><span class="notification-icon">?</span><div class="notification-copy"><strong>Uma decisão bloqueia a migração do cache</strong><p>O Jarvis tem uma recomendação, mas precisa da sua escolha para executar a alteração.</p><time>há 4 minutos · projeto jarvis / hub</time></div><button class="text-btn" type="button" data-action="decision">Abrir</button></article><article class="notification unread"><span class="notification-icon">◎</span><div class="notification-copy"><strong>Novo review disponível no Radar</strong><p>5 fontes foram comparadas e um trecho de vídeo foi separado para contexto.</p><time>há 18 minutos · tecnologia / agentes</time></div><button class="text-btn" type="button" data-view-link="radar">Abrir</button></article><article class="notification"><span class="notification-icon">↗</span><div class="notification-copy"><strong>Validação visual concluída</strong><p>Desktop e mobile não apresentaram overflow nas configurações.</p><time>hoje, 09:12 · projeto jarvis / hub</time></div><button class="text-btn" type="button" data-view-link="projetos">Ver</button></article><article class="notification"><span class="notification-icon">◌</span><div class="notification-copy"><strong>Fonte de notícias atrasada</strong><p>O relatório segue disponível com uma ressalva sobre a última atualização.</p><time>hoje, 08:40 · radar</time></div><button class="text-btn" type="button" data-view-link="radar">Revisar</button></article></div></section><aside class="panel pad"><div class="panel-head"><div><h3>Resumo da caixa</h3><p>Para você saber se está em dia.</p></div></div><div class="inbox-summary"><div class="summary-row"><span>Decisões suas</span><strong>2</strong></div><div class="summary-row"><span>Informativos</span><strong>2</strong></div><div class="summary-row"><span>Projetos afetados</span><strong>3</strong></div><div class="summary-row"><span>Próxima revisão automática</span><strong style="font-size:13px">08:30</strong></div></div></aside></div>
+        </section>
+
+        <p class="prototype-note">Protótipo navegável v4 · dados fictícios · cockpit híbrido para validação. Presença, sessões, atividade, agenda, Radar, conexões e IDE simulam intenção; não alteram o Hub nem conectam serviços reais.</p>
+      </div>
+    </main>
+  </div>
+
+  <nav class="cockpit-dock" data-tour="dock" aria-label="Atalhos do cockpit">
+    <button class="dock-btn active" type="button" data-view-link="panorama"><span>◈</span><small>Cockpit</small></button>
+    <button class="dock-btn" type="button" data-view-link="sessoes"><span>☷</span><small>Sessões</small></button>
+    <button class="dock-btn" type="button" data-view-link="atividade"><span>◒</span><small>Atividade</small></button>
+    <button class="dock-btn" type="button" data-view-link="ide"><span>&lt;/&gt;</span><small>IDE</small></button>
+    <button class="dock-btn" type="button" data-action="settings"><span>⚙</span><small>Aparência</small></button>
+  </nav>
+
+  <section class="settings-sheet" data-settings-sheet hidden aria-modal="true" role="dialog" aria-labelledby="settingsTitle">
+    <div class="settings-card">
+      <div class="settings-card-head"><div><p class="eyebrow">Cockpit · preferências visuais</p><h2 id="settingsTitle">Ajuste a tela ao seu dia</h2><p>Estas preferências mudam a leitura do cockpit no dispositivo. O conteúdo e os fluxos continuam os mesmos.</p></div><button class="settings-close" type="button" data-action="settings-close" aria-label="Fechar preferências">×</button></div>
+      <div class="settings-group"><h3>Escala de leitura</h3><p>Use textos maiores quando estiver acompanhando de longe ou em uma tela grande.</p><div class="settings-options" data-setting-group="ui-scale"><button class="settings-option active" type="button" data-setting="ui-scale" data-value="normal"><strong>Normal</strong><small>densidade atual</small></button><button class="settings-option" type="button" data-setting="ui-scale" data-value="large"><strong>Grande</strong><small>+8% nos títulos</small></button><button class="settings-option" type="button" data-setting="ui-scale" data-value="xlarge"><strong>Muito grande</strong><small>+16% nos títulos</small></button></div></div>
+      <div class="settings-group"><h3>Densidade do cockpit</h3><p>Escolha entre leitura compacta ou mais espaço entre as áreas.</p><div class="settings-options" data-setting-group="density"><button class="settings-option" type="button" data-setting="density" data-value="compact"><strong>Compacta</strong><small>mais informação</small></button><button class="settings-option active" type="button" data-setting="density" data-value="comfortable"><strong>Confortável</strong><small>equilíbrio</small></button><button class="settings-option" type="button" data-setting="density" data-value="relaxed"><strong>Espaçada</strong><small>mais respiro</small></button></div></div>
+      <div class="settings-group"><h3>Movimento</h3><p>A presença continua legível sem depender da animação.</p><div class="settings-options" data-setting-group="motion"><button class="settings-option active" type="button" data-setting="motion" data-value="full"><strong>Completo</strong><small>presença viva</small></button><button class="settings-option" type="button" data-setting="motion" data-value="reduced"><strong>Reduzido</strong><small>menos movimento</small></button></div></div>
+      <div class="settings-group"><h3>Navegação</h3><p>O rail pode ficar aberto para contexto ou reduzido para ganhar espaço.</p><div class="settings-options" data-setting-group="rail"><button class="settings-option active" type="button" data-setting="rail" data-value="expanded"><strong>Barra aberta</strong><small>rótulos visíveis</small></button><button class="settings-option" type="button" data-setting="rail" data-value="collapsed"><strong>Barra reduzida</strong><small>só ícones</small></button></div></div>
+      <div class="settings-card-foot"><span data-settings-status>Preferências locais · ainda não salvas</span><button class="primary-btn" type="button" data-action="settings-save">Aplicar preferências</button></div>
+    </div>
+  </section>
+
+  <div class="tour-shade" data-tour-ui hidden></div>
+  <section class="tour-card" data-tour-card hidden aria-live="polite">
+    <p class="eyebrow">Tour de visão · <span data-tour-count>1 / 11</span></p>
+    <h3 data-tour-title>Uma barra lateral orientada a intenção</h3>
+    <p data-tour-copy>O primeiro nível não são dezenas de ferramentas. São modos mentais: ver o todo, acompanhar uma execução, investigar informação e responder ao que pede atenção.</p>
+    <div class="tour-card-foot"><span class="tour-count">Você pode sair a qualquer momento</span><div class="tour-actions"><button class="ghost-btn" type="button" data-tour-close>Sair</button><button class="primary-btn" type="button" data-tour-next>Próximo →</button></div></div>
+  </section>
+  <div class="toast" data-toast hidden></div>
+
+  <script>
+    (() => {
+      const state = { view: 'panorama', tour: 0, play: false, voice: 'idle', focusIndex: 0, sessionId: 'voice', activityId: 'visual', settings: { scale: 'normal', density: 'comfortable', motion: 'full', rail: 'expanded' } };
+      const meta = {
+        panorama: ['Panorama · visão de atenção', 'Bom dia, Jonathan', 'Terça-feira, 03 de dezembro · 3 projetos ativos · 2 itens aguardando você'],
+        foco: ['Foco · conversa e execução', 'Foco / direção', 'jarvis / hub · sessão local · fila por sessão e estado visível'],
+        agenda: ['Agenda · contexto do dia', 'Agenda que ajuda a decidir', 'Próxima reunião às 10h30 · fonte demonstrativa · detalhes sob consentimento'],
+        radar: ['Radar · revisão assistida', 'Review assistido', '5 fontes comparadas · 87% das afirmações conferidas · 1 trecho em vídeo'],
+        projetos: ['Projetos · coordenação', 'Projetos em andamento', '3 projetos ativos · 2 aguardando sua decisão · 3 concluídos hoje'],
+        ide: ['IDE · workspace', 'IDE do Jarvis', 'Editor, terminal, agente e preview · 1 aprovação pendente'],
+        sessoes: ['Sessões · histórico recuperável', 'Sessões', '12 sessões no contexto · busca, filtros, agrupamento e retomada'],
+        atividade: ['Atividade · acompanhamento ao vivo', 'O que está rolando', '3 ativos agora · estados, fila, eventos e decisões visíveis'],
+        notificacoes: ['Notificações · atenção', 'Notificações que pedem contexto', '4 abertas · 2 decisões · ordenadas por impacto'],
+        integracoes: ['Conexões · contexto', 'Conexões e fontes', 'Capacidades, consentimentos, frescor e degradação explícitos']
+      };
+      const focusItems = [
+        { kind: 'Agenda', freshness: 'próxima janela', title: 'Revisão da sprint às 10h30', copy: 'Em 42 min · a agenda fica pequena quando a conversa é o assunto principal.', meta: 'busy/free · origem demonstrativa', contextTitle: 'Agenda do dia', contextCopy: 'Próxima reunião em 42 min. Toque para trazer os detalhes para frente.', view: 'agenda' },
+        { kind: 'Radar', freshness: '5 fontes conferidas', title: '3 novidades no Radar', copy: 'O review entra na frente; fontes, vídeo e contrapontos ficam disponíveis sem disputar atenção.', meta: '5 fontes · 1 mídia disponível', contextTitle: 'Vídeo + fontes', contextCopy: 'Um trecho de 00:48 pode acompanhar a síntese, sem substituir a origem.', view: 'radar' },
+        { kind: 'Projeto', freshness: '1 aprovação', title: 'jarvis / hub em validação', copy: 'O projeto está ativo; a próxima ação é confirmar o modo de visualização antes de continuar.', meta: '68% · 1 aprovação', contextTitle: 'Fila do projeto', contextCopy: 'A IDE e a aprovação ficam a um toque de distância, sem sair do contexto.', view: 'projetos' },
+        { kind: 'Decisão', freshness: 'pede você', title: 'Escolher estratégia de cache', copy: 'O Jarvis não avança sem sua escolha; o item pulsa apenas quando realmente pede atenção.', meta: 'bloqueia · 2 opções', contextTitle: 'Atenção necessária', contextCopy: 'A decisão continua recuperável na caixa de notificações até ser resolvida.', view: 'notificacoes' }
+      ];
+      const voiceStates = {
+        idle: { label: 'Pronto para você', code: 'idle', glyph: 'J', title: 'Estou aqui. Diga por onde começamos.', copy: 'A presença fica calma até você falar. Quando o assunto aparecer, o núcleo cresce e o contexto escolhido ocupa o centro.', caption: 'em espera' },
+        listening: { label: 'Estou escutando', code: 'listening', glyph: '◉', title: 'Pode falar. Estou acompanhando.', copy: 'O microfone está ativo e a interface mostra que sua fala foi recebida, sem transformar escuta em execução.', caption: 'microfone ativo' },
+        thinking: { label: 'Estou entendendo', code: 'thinking', glyph: '…', title: 'Estou organizando o seu pedido.', copy: 'O Jarvis separa intenção, fontes e contexto antes de trazer uma área para frente.', caption: 'contexto em análise' },
+        speaking: { label: 'Estou falando', code: 'speaking', glyph: '▶', title: 'Estou falando sobre o foco atual.', copy: 'A presença ocupa o centro enquanto a resposta é entregue. O próximo item continua visível ao lado.', caption: 'fala em andamento' },
+        waiting: { label: 'Aguardando você', code: 'waiting_user', glyph: '?', title: 'Escolha o próximo passo.', copy: 'O Jarvis terminou a parte informativa e deixa a decisão explícita, sem avançar sozinho.', caption: 'sua decisão' }
+      };
+      const tourSteps = [
+        { view: 'panorama', target: '[data-tour="rail"]', title: 'A barra lateral vira um mapa de intenções', copy: 'A navegação separa acompanhar, operar, investigar e construir. O rail não tenta ser uma lista infinita de ferramentas: ele responde à pergunta “o que estou tentando fazer agora?”.' },
+        { view: 'panorama', target: '[data-tour="dock"]', title: 'O dock mantém as áreas importantes sempre à mão', copy: 'Cockpit, Sessões, Atividade, IDE e Aparência ficam acessíveis sem sacrificar o rail. Em telas menores, o dock vira uma navegação compacta e tocável.' },
+        { view: 'panorama', target: '[data-tour="presence"]', title: 'A presença ocupa o espaço quando Jarvis fala', copy: 'O núcleo reage a escuta, entendimento, fala e espera. O controle de voz deste protótipo simula a transição para validar a linguagem visual antes de ligar voz real.' },
+        { view: 'panorama', target: '[data-tour="briefing"]', title: 'Hey Jarvis começa com uma escolha útil', copy: 'Em vez de despejar tudo, o Jarvis anuncia sinais relevantes e pergunta o que você quer trazer para o primeiro plano. A escolha funciona por voz ou toque.' },
+        { view: 'sessoes', target: '[data-tour="sessions-list"]', title: 'Sessões deixam de ser um detalhe escondido', copy: 'O histórico tem busca, status, seleção persistente e linha do tempo. Reabrir uma conversa não significa perder o projeto, o agente ou a decisão que estava em andamento.' },
+        { view: 'atividade', target: '[data-tour="activity-list"]', title: 'Atividade mostra o que está rolando', copy: 'Execuções, agentes, estados de espera, degradação e fila ficam juntos. O painel é para acompanhar; o Foco continua sendo o lugar para dirigir por voz.' },
+        { view: 'foco', target: '[data-tour="focus"]', title: 'Foco é o modo de dirigir a execução', copy: 'A tela reduz densidade e deixa grande o estado da sessão, quem está falando e o próximo passo. Parar áudio, cancelar tarefa e passar para a próxima continuam sendo ações distintas.' },
+        { view: 'agenda', target: '[data-tour="agenda"]', title: 'Agenda aparece como próxima decisão', copy: 'O Jarvis traz a próxima janela, o tempo restante e o projeto relacionado. Fonte, timezone, consentimento e frescor ficam visíveis antes de qualquer promessa.' },
+        { view: 'radar', target: '[data-tour="news-context"]', title: 'Notícia ganha contexto, mídia e iteração', copy: 'O review separa o que é fato, o que mudou, por que importa e o que não está provado. A agenda e o projeto relacionado ficam disponíveis sem roubar o foco.' },
+        { view: 'ide', target: '[data-tour="ide"]', title: 'A IDE vira uma mesa de trabalho', copy: 'Explorer, editor, terminal, agente, diff, preview e aprovação aparecem como um workspace. Presets mudam a prioridade sem apagar ferramentas.' },
+        { view: 'integracoes', target: '[data-tour="integrations"]', title: 'Integrações mostram capacidade e limite', copy: 'Cada fonte declara finalidade, estado, frescor e o que depende de consentimento. O protótipo não disfarça conectores futuros como se já estivessem ativos.' }
+      ];
+      const qs = (s, root = document) => root.querySelector(s);
+      const qsa = (s, root = document) => [...root.querySelectorAll(s)];
+      function showToast(message) { const t = qs('[data-toast]'); t.textContent = message; t.hidden = false; clearTimeout(showToast.timer); showToast.timer = setTimeout(() => { t.hidden = true; }, 2200); }
+      function renderPresenceText() {
+        const spec = voiceStates[state.voice] || voiceStates.idle;
+        const item = focusItems[state.focusIndex];
+        qs('[data-presence-state]').textContent = spec.label;
+        qs('[data-presence-code]').textContent = spec.code;
+        qs('[data-presence-glyph]').textContent = spec.glyph;
+        qs('[data-presence-title]').textContent = state.voice === 'speaking' ? `Estou falando sobre ${item.kind.toLowerCase()}.` : spec.title;
+        qs('[data-presence-copy]').textContent = state.voice === 'speaking' ? `${spec.copy} Agora: ${item.title}.` : spec.copy;
+        qs('[data-presence-caption]').textContent = spec.caption;
+      }
+      function renderVoiceState(voice) {
+        if (!voiceStates[voice]) return;
+        state.voice = voice;
+        const stage = qs('[data-presence-stage]');
+        if (!stage) return;
+        stage.dataset.voiceState = voice;
+        stage.setAttribute('aria-label', `Presença do Jarvis: ${voiceStates[voice].label}`);
+        renderPresenceText();
+        qsa('[data-voice-state-button]').forEach((button) => {
+          const active = button.dataset.voiceStateButton === voice;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
+      }
+      function renderFocus(index = state.focusIndex) {
+        state.focusIndex = (index + focusItems.length) % focusItems.length;
+        const item = focusItems[state.focusIndex];
+        qs('[data-focus-kind]').textContent = item.kind;
+        qs('[data-focus-freshness]').textContent = item.freshness;
+        qs('[data-focus-title]').textContent = item.title;
+        qs('[data-focus-copy]').textContent = item.copy;
+        qs('[data-focus-meta]').textContent = item.meta;
+        qs('[data-focus-progress]').textContent = `${String(state.focusIndex + 1).padStart(2, '0')} / ${String(focusItems.length).padStart(2, '0')}`;
+        qs('[data-context-title]').textContent = item.contextTitle;
+        qs('[data-context-copy]').textContent = item.contextCopy;
+        qsa('[data-focus-item]').forEach((button, buttonIndex) => {
+          const active = buttonIndex === state.focusIndex;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-current', String(active));
+        });
+        renderPresenceText();
+      }
+      function focusIndexForView(view) { return focusItems.findIndex((item) => item.view === view); }
+      function advanceFocus() { renderFocus(state.focusIndex + 1); showToast(`Demonstração: foco avançou para ${focusItems[state.focusIndex].kind}.`); }
+      function setView(view) {
+        if (!meta[view]) return;
+        state.view = view;
+        qsa('[data-view]').forEach((el) => el.classList.toggle('active', el.dataset.view === view));
+        qsa('[data-view-link]').forEach((el) => el.classList.toggle('active', el.dataset.viewLink === view));
+        const [eyebrow, title, sub] = meta[view];
+        qs('#topbarEyebrow').textContent = eyebrow; qs('#topbarTitle').textContent = title; qs('#topbarMeta').textContent = sub;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      const preferenceKey = 'jarvis-cockpit-preferences-v4';
+      function applySettings() {
+        const shell = qs('.prototype-shell');
+        if (!shell) return;
+        shell.dataset.uiScale = state.settings.scale;
+        shell.dataset.density = state.settings.density;
+        shell.dataset.motion = state.settings.motion;
+        shell.classList.toggle('rail-collapsed', state.settings.rail === 'collapsed');
+        qsa('[data-setting]').forEach((button) => {
+          const group = button.dataset.setting;
+          const value = button.dataset.value;
+          const current = group === 'ui-scale' ? state.settings.scale : group === 'density' ? state.settings.density : group === 'motion' ? state.settings.motion : state.settings.rail;
+          button.classList.toggle('active', value === current);
+        });
+        const collapseLabel = qs('[data-collapse-label]');
+        if (collapseLabel) collapseLabel.textContent = state.settings.rail === 'collapsed' ? 'Expandir barra' : 'Recolher barra';
+      }
+      function loadSettings() {
+        try {
+          const stored = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
+          state.settings = { ...state.settings, ...stored };
+        } catch (error) {
+          state.settings = { scale: 'normal', density: 'comfortable', motion: 'full', rail: 'expanded' };
+        }
+        applySettings();
+      }
+      function openSettings() { qs('[data-settings-sheet]').hidden = false; applySettings(); }
+      function closeSettings() { qs('[data-settings-sheet]').hidden = true; }
+      function saveSettings() {
+        localStorage.setItem(preferenceKey, JSON.stringify(state.settings));
+        const status = qs('[data-settings-status]');
+        if (status) status.textContent = 'Preferências locais · aplicadas agora';
+        showToast('Preferências do cockpit aplicadas neste dispositivo.');
+      }
+      const sessionDetails = {
+        voice: { status: 'ativa agora', time: 'última mensagem há 2 min', title: 'Configurações de voz', copy: 'Conversa sobre dispositivos, diagnóstico e a revisão visual do fluxo de áudio. O contexto permanece ligado ao projeto jarvis / hub.', project: 'jarvis / hub', agent: 'local · Jarvis', messages: '28', next: 'aguardando você' },
+        cockpit: { status: 'ativa', time: 'última mensagem há 12 min', title: 'Cockpit de visualizações', copy: 'Sessão que acompanha a evolução do cockpit híbrido, com decisões de hierarquia, presença, sessões, atividade e IDE.', project: 'jarvis / hub', agent: 'local · Codex', messages: '46', next: 'validação visual' },
+        research: { status: 'ativa', time: 'última mensagem há 1h', title: 'Pesquisa sobre agentes', copy: 'Review assistido com fontes ancoradas, contrapontos e um trecho de vídeo preparado para acompanhamento.', project: 'research / agents', agent: 'remoto · Claude', messages: '19', next: 'comparar fontes' },
+        release: { status: 'arquivada', time: 'encerrada ontem', title: 'Plano de release', copy: 'Sessão encerrada depois que o plano foi revisado. O histórico continua disponível para auditoria e retomada.', project: 'jarvis / hub', agent: 'local · Jarvis', messages: '37', next: 'retomar quando quiser' },
+        mobile: { status: 'arquivada', time: 'encerrada em 02 dez', title: 'Listener mobile', copy: 'Discussão sobre permissões, listener em segundo plano e limites de notificações no dispositivo móvel.', project: 'mobile / voz', agent: 'remoto · Node', messages: '22', next: 'sem pendências' }
+      };
+      function renderSessionDetail(id = state.sessionId) {
+        const detail = sessionDetails[id] || sessionDetails.voice;
+        state.sessionId = id;
+        const mapping = { status: '[data-session-detail-status]', time: '[data-session-detail-time]', title: '[data-session-detail-title]', copy: '[data-session-detail-copy]', project: '[data-session-detail-project]', agent: '[data-session-detail-agent]', messages: '[data-session-detail-messages]', next: '[data-session-detail-next]' };
+        Object.entries(mapping).forEach(([key, selector]) => { const target = qs(selector); if (target) target.textContent = detail[key]; });
+        qsa('[data-session-row]').forEach((row) => row.classList.toggle('active', row.dataset.sessionId === id));
+      }
+      function renderSessions() {
+        const query = (qs('[data-session-search]')?.value || '').trim().toLowerCase();
+        const filter = state.sessionFilter || 'all';
+        let visible = 0;
+        qsa('[data-session-row]').forEach((row) => {
+          const matchesStatus = filter === 'all' || row.dataset.sessionStatus === filter;
+          const matchesQuery = !query || row.dataset.sessionSearchText.includes(query);
+          const show = matchesStatus && matchesQuery;
+          row.hidden = !show;
+          if (show) visible += 1;
+        });
+        const count = qs('[data-session-count]');
+        if (count) count.textContent = String(visible);
+      }
+      const activityDetails = {
+        visual: { status: 'executando', time: 'há 34s', title: 'Validação visual do cockpit', copy: 'O runner está conferindo overflow, foco de teclado, estados de presença e navegação entre superfícies.' },
+        decision: { status: 'aguardando você', time: 'há 4 min', title: 'Escolha da estratégia de cache', copy: 'A execução parou em um ponto seguro. Há duas opções válidas e o Jarvis não avança sem sua escolha.' },
+        radar: { status: 'concluído', time: 'há 18 min', title: 'Consolidação do Radar', copy: 'Cinco fontes foram comparadas e o review está pronto para ser lido, ouvido ou salvo no projeto.' },
+        preview: { status: 'executando', time: 'há 2 min', title: 'Preview do runner', copy: 'O preview está disponível em uma superfície separada e pode receber anotações do Design Mode.' },
+        source: { status: 'degradado', time: 'há 31 min', title: 'Atualização de fonte externa', copy: 'A fonte expirou por timeout, então o conteúdo anterior continua visível com a ressalva de frescor.' }
+      };
+      function renderActivityDetail(id = state.activityId) {
+        const detail = activityDetails[id] || activityDetails.visual;
+        state.activityId = id;
+        const mapping = { status: '[data-activity-detail-status]', time: '[data-activity-detail-time]', title: '[data-activity-detail-title]', copy: '[data-activity-detail-copy]' };
+        Object.entries(mapping).forEach(([key, selector]) => { const target = qs(selector); if (target) target.textContent = detail[key]; });
+        qsa('[data-activity-row]').forEach((row) => row.classList.toggle('active', row.dataset.activityId === id));
+      }
+      function renderActivity() {
+        const filter = state.activityFilter || 'all';
+        let visible = 0;
+        qsa('[data-activity-row]').forEach((row) => {
+          const show = filter === 'all' || row.dataset.activityState === filter;
+          row.hidden = !show;
+          if (show) visible += 1;
+        });
+        const count = qs('[data-activity-count]');
+        if (count) count.textContent = String(visible);
+      }
+      function finishTour() { qsa('.tour-focus').forEach((el) => el.classList.remove('tour-focus')); qs('[data-tour-ui]').hidden = true; qs('[data-tour-card]').hidden = true; state.tour = 0; }
+      function renderTour() {
+        const step = tourSteps[state.tour]; if (!step) return finishTour();
+        if (step.view && state.view !== step.view) setView(step.view);
+        qsa('.tour-focus').forEach((el) => el.classList.remove('tour-focus'));
+        const target = qs(step.target); if (target) { target.classList.add('tour-focus'); target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+        qs('[data-tour-count]').textContent = `${state.tour + 1} / ${tourSteps.length}`;
+        qs('[data-tour-title]').textContent = step.title; qs('[data-tour-copy]').textContent = step.copy;
+        qs('[data-tour-next]').textContent = state.tour === tourSteps.length - 1 ? 'Concluir ✓' : 'Próximo →';
+      }
+      function startTour() { setView('panorama'); state.tour = 0; qs('[data-tour-ui]').hidden = false; qs('[data-tour-card]').hidden = false; renderTour(); }
+      qsa('[data-view-link]').forEach((el) => el.addEventListener('click', () => setView(el.dataset.viewLink)));
+      qsa('[data-session-row]').forEach((el) => el.addEventListener('click', () => { renderSessionDetail(el.dataset.sessionId); showToast(`Sessão selecionada: ${sessionDetails[el.dataset.sessionId].title}.`); }));
+      qsa('[data-session-filter]').forEach((el) => el.addEventListener('click', () => { state.sessionFilter = el.dataset.sessionFilter; qsa('[data-session-filter]').forEach((button) => button.classList.toggle('active', button === el)); renderSessions(); }));
+      qs('[data-session-search]')?.addEventListener('input', renderSessions);
+      qsa('[data-activity-row]').forEach((el) => el.addEventListener('click', () => { renderActivityDetail(el.dataset.activityId); showToast(`Atividade selecionada: ${activityDetails[el.dataset.activityId].title}.`); }));
+      qsa('[data-activity-filter]').forEach((el) => el.addEventListener('click', () => { state.activityFilter = el.dataset.activityFilter; qsa('[data-activity-filter]').forEach((button) => button.classList.toggle('active', button === el)); renderActivity(); }));
+      qsa('[data-setting]').forEach((el) => el.addEventListener('click', () => {
+        const group = el.dataset.setting;
+        const value = el.dataset.value;
+        if (group === 'ui-scale') state.settings.scale = value;
+        else if (group === 'density') state.settings.density = value;
+        else if (group === 'motion') state.settings.motion = value;
+        else if (group === 'rail') state.settings.rail = value;
+        applySettings();
+        const status = qs('[data-settings-status]');
+        if (status) status.textContent = 'Preferências locais · alterações pendentes';
+      }));
+      qsa('[data-ide-preset]').forEach((el) => el.addEventListener('click', () => {
+        qsa('[data-ide-preset]').forEach((button) => button.classList.toggle('active', button === el));
+        showToast(`Layout da IDE: ${el.textContent.trim()}.`);
+      }));
+      qsa('[data-tour-start]').forEach((el) => el.addEventListener('click', startTour));
+      qs('[data-tour-close]').addEventListener('click', finishTour);
+      qs('[data-tour-next]').addEventListener('click', () => { if (state.tour >= tourSteps.length - 1) finishTour(); else { state.tour += 1; renderTour(); } });
+      qsa('[data-voice-state-button]').forEach((el) => el.addEventListener('click', () => { renderVoiceState(el.dataset.voiceStateButton); showToast(`Demonstração: estado visual “${voiceStates[el.dataset.voiceStateButton].label}”.`); }));
+      qsa('[data-focus-item]').forEach((el) => el.addEventListener('click', () => { renderFocus(Number(el.dataset.focusItem)); showToast(`Demonstração: ${focusItems[state.focusIndex].kind} trouxe o foco para frente.`); }));
+      qsa('[data-briefing]').forEach((el) => el.addEventListener('click', () => {
+        const choice = el.dataset.briefing;
+        const result = qs('[data-briefing-result]');
+        const messages = {
+          panorama: 'Demonstração: o Jarvis falaria um resumo de 60s e manteria esta superfície aberta para você escolher o próximo foco.',
+          agenda: 'Demonstração: agenda virou o foco — próxima reunião às 10h30, com contexto e ações seguras.',
+          radar: 'Demonstração: Radar virou o foco — review assistido com mídia opcional, fontes e contrapontos.',
+          projetos: 'Demonstração: projetos viraram o foco — execução, decisão pendente e próxima ação.',
+          dismiss: 'Demonstração: briefing dispensado. O Jarvis não repetiria esta oferta neste ciclo.'
+        };
+        result.textContent = messages[choice] || '';
+        if (choice !== 'dismiss') {
+          const focusIndex = focusIndexForView(choice);
+          if (focusIndex >= 0) renderFocus(focusIndex);
+          renderVoiceState('speaking');
+          setView(choice);
+        }
+        else showToast(messages.dismiss);
+      }));
+      qsa('[data-iterate]').forEach((el) => el.addEventListener('click', () => {
+        const labels = { aprofundar: 'Aprofundar a história mantendo as mesmas fontes.', resumir: 'Preparar um resumo falado de 30 segundos.', comparar: 'Comparar as fontes e destacar divergências.', salvar: 'Abrir preview para salvar no projeto ativo.', lembrar: 'Abrir preview para criar um lembrete.', proxima: 'Avançar para o próximo item da fila.', parar: 'Parar somente o áudio; a tarefa continua no estado atual.' };
+        showToast(`Demonstração: ${labels[el.dataset.iterate] || 'ação iterativa preparada.'}`);
+      }));
+      qsa('[data-ide-tab]').forEach((el) => el.addEventListener('click', () => {
+        const tab = el.dataset.ideTab;
+        qsa('[data-ide-tab]').forEach((item) => item.classList.toggle('active', item === el));
+        qsa('[data-ide-content]').forEach((content) => { content.hidden = content.dataset.ideContent !== tab; });
+      }));
+      qsa('[data-action]').forEach((el) => el.addEventListener('click', () => {
+        const action = el.dataset.action;
+        if (action === 'voice') { setView('panorama'); renderVoiceState('speaking'); qs('[data-tour="presence"]').scrollIntoView({ block: 'start', behavior: 'smooth' }); showToast('Demonstração: o Jarvis está falando sobre o foco atual.'); }
+        else if (action === 'briefing') { setView('panorama'); renderVoiceState('listening'); qs('[data-tour="briefing"]').scrollIntoView({ block: 'start', behavior: 'smooth' }); showToast('Demonstração: briefing de atenção aberto.'); }
+        else if (action === 'next-focus') advanceFocus();
+        else if (action === 'focus-open') { const item = focusItems[state.focusIndex]; setView(item.view); showToast(`Demonstração: ${item.kind} aberto como superfície principal.`); }
+        else if (action === 'decision') showToast('Demonstração: abriria a decisão com prévia, impacto e opções.');
+        else if (action === 'brief') showToast('Demonstração: brief criado e anexado ao projeto ativo.');
+        else if (action === 'agenda-details') showToast('Demonstração: detalhes falados preparados; participantes e local continuam protegidos por consentimento.');
+        else if (action === 'reminder') showToast('Demonstração: lembrete preparado com horário, origem e opção de cancelar.');
+        else if (action === 'ide-open') showToast('Demonstração: o code-server abriria em uma aba própria, owner-only.');
+        else if (action === 'ide-run') showToast('Demonstração: execução iniciada; o estado apareceria no workspace e na fila de voz.');
+        else if (action === 'ide-preview') showToast('Demonstração: preview do runner aberto; Design Mode poderia enviar feedback visual.');
+        else if (action === 'ide-approve') showToast('Demonstração: diff aprovado com auditoria e execução condicionada à política.');
+        else if (action === 'ide-reject') showToast('Demonstração: diff mantido pendente para revisar depois.');
+        else if (action === 'add-source') showToast('Demonstração: fluxo de adicionar fonte mostraria finalidade, permissões e teste de saúde.');
+        else if (action === 'mark-all') { qsa('.notification.unread').forEach((n) => n.classList.remove('unread')); showToast('Demonstração: notificações marcadas como vistas.'); }
+        else if (action === 'search') showToast('Demonstração: busca global por sessões, fontes, arquivos e decisões.');
+        else if (action === 'new') showToast('Demonstração: nova sessão criada no contexto atual.');
+        else if (action === 'settings') openSettings();
+        else if (action === 'settings-close') closeSettings();
+        else if (action === 'settings-save') { saveSettings(); closeSettings(); }
+        else if (action === 'collapse-rail') { state.settings.rail = state.settings.rail === 'collapsed' ? 'expanded' : 'collapsed'; applySettings(); showToast(state.settings.rail === 'collapsed' ? 'Barra lateral reduzida. Abra Aparência para expandir.' : 'Barra lateral expandida.'); }
+        else if (action === 'fullscreen') {
+          if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => showToast('Cockpit em tela inteira.')).catch(() => showToast('Tela inteira não disponível neste navegador.'));
+          else if (document.exitFullscreen) document.exitFullscreen().then(() => showToast('Tela inteira encerrada.'));
+          else showToast('Tela inteira não disponível neste navegador.');
+        }
+        else if (action === 'session-options') showToast('Demonstração: agrupamento por projeto, máquina, agente ou data.');
+        else if (action === 'session-sort') showToast('Demonstração: ordenação por mais recentes, nome ou custo.');
+        else if (action === 'session-open') showToast(`Demonstração: a sessão “${sessionDetails[state.sessionId].title}” seria reaberta no Foco.`);
+        else if (action === 'session-files') showToast('Demonstração: arquivos e diff desta sessão abertos no workspace.');
+        else if (action === 'session-archive') showToast('Demonstração: a sessão seria arquivada sem apagar o histórico.');
+        else if (action === 'activity-scope') showToast('Demonstração: escopo por máquina, sessão ou agente.');
+        else if (action === 'activity-open') { setView('foco'); showToast('Demonstração: contexto da atividade aberto no modo Foco.'); }
+        else if (action === 'activity-pause') showToast('Demonstração: execução pausada; o estado permanece recuperável.');
+        else if (action === 'activity-cancel') showToast('Demonstração: cancelamento pediria confirmação e preservaria o log.');
+        else if (action === 'workspace') showToast('Demonstração: seletor de contexto Casa / Engenharia.');
+      }));
+      qs('[data-play]').addEventListener('click', () => { state.play = !state.play; qs('[data-play]').textContent = state.play ? 'Ⅱ' : '▶'; qs('[data-time]').textContent = state.play ? '01:12 / 02:14' : '00:48 / 02:14'; qs('[data-progress] ').style.width = state.play ? '57%' : '38%'; showToast(state.play ? 'Trecho reproduzido até 01:12.' : 'Trecho pausado.'); });
+      qs('[data-demo-form]').addEventListener('submit', (event) => { event.preventDefault(); const input = qs('input', event.currentTarget); if (!input.value.trim()) { showToast('Digite uma mensagem para continuar.'); return; } showToast('Demonstração: mensagem enviada ao Jarvis.'); input.value = ''; });
+      document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { if (!qs('[data-settings-sheet]').hidden) closeSettings(); else if (!qs('[data-tour-card]').hidden) finishTour(); } });
+      loadSettings();
+      setView('panorama');
+      renderFocus(0);
+      renderVoiceState('idle');
+      renderSessionDetail('voice');
+      renderSessions();
+      renderActivityDetail('visual');
+      renderActivity();
+    })();
+  </script>
+</body>
+</html>

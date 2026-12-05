@@ -9,6 +9,8 @@ export type ModelSource = "cli" | "api" | "config" | "cache" | "fallback";
 export type ModelVisibility = "public" | "preview" | "hidden" | "deprecated" | "unavailable";
 export type ModelCatalogKind = "runtime" | "configured" | "provider_dynamic" | "none";
 export type ModelControl = "per_turn" | "configuration_only" | "provider_default" | "none";
+/** Evidence source used when a provider-specific model was explicitly checked. */
+export type ModelValidationSource = "cli_probe" | "api_catalog" | "unavailable" | "unknown";
 export type SessionContinuity = "native_id" | "jarvis_history" | "cwd_global" | "none";
 export type ToolLifecycle = "full" | "start_only" | "unobservable" | "none";
 export type Modality = "text" | "image" | "audio" | "file";
@@ -65,6 +67,17 @@ export interface ModelDescriptor {
   modalities: Modality[];
   deprecated?: boolean;
   discoveredAt: number;
+}
+
+/** Result of an explicit, short model canary run on the selected machine. */
+export interface ModelValidationResult {
+  ok: boolean;
+  agent: string;
+  model: string;
+  activeModel?: string;
+  source: ModelValidationSource;
+  message: string;
+  checkedAt: number;
 }
 
 export interface AgentDescriptor {
