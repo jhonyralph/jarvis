@@ -602,9 +602,7 @@ class ProfileBrowser {
   private lastActivity = Date.now();
   private lastReason: string | undefined;
   private stderrTail = "";
-  /** este processo já subiu um Chrome neste perfil (a varredura pós-kill só faz sentido então) */
-  private launchedHere = false;
-  /** kill em andamento: um launch novo espera, senão a varredura pós-kill mataria o Chrome NOVO */
+  /** kill em andamento: um launch novo espera o término da árvore anterior. */
   private killing: Promise<void> | null = null;
   readonly dir: string;
   readonly pidfile: string;
@@ -638,6 +636,15 @@ class ProfileBrowser {
     if (this.stateTimer) { clearTimeout(this.stateTimer); this.stateTimer = null; }
     try { this.o.onState?.(this.state()); } catch { /* host com bug não derruba o browser */ }
   }
+  private pidfilePid(): number {
+    try { return Number(JSON.parse(readFileSync(this.pidfile, "utf8")).pid) || 0; } catch { return 0; }
+  }
+  private unlinkPidfileIfOwned(pid: number | undefined): void {
+    // Um host antigo pode receber o evento de saída depois que outro host já
+    // abriu o mesmo perfil. Nunca remova o pidfile do novo dono.
+    if (!(pid && this.pidfilePid() === pid)) return;
+    try { unlinkSync(this.pidfile); } catch { /* ok */ }
+  }
 
   async ensureRunning(): Promise<void> {
     this.touch();
@@ -662,7 +669,6 @@ class ProfileBrowser {
     const args = buildChromeArgs({ userDataDir: this.dir, width: this.o.window.width, height: this.o.window.height, isRoot: typeof process.getuid === "function" && process.getuid() === 0, extraArgs: this.o.extraArgs });
     const child = spawn(this.exe, args, { stdio: ["ignore", "ignore", "pipe"], detached: osPlatform() !== "win32", windowsHide: true });
     this.child = child;
-    this.launchedHere = true;
     this.stderrTail = "";
     child.stderr?.on("data", (d: Buffer) => { this.stderrTail = (this.stderrTail + d.toString()).slice(-2000); });
     child.on("error", (e) => this.log("browser_spawn_error", { error: String(e?.message ?? e) }));
@@ -704,7 +710,7 @@ class ProfileBrowser {
   private onChildExit(child: ChildProcess, code: number | null, signal: NodeJS.Signals | null): void {
     if (this.child !== child) return;
     this.child = null;
-    try { unlinkSync(this.pidfile); } catch { /* ok */ }
+    this.unlinkPidfileIfOwned(child.pid);
     if (!this.stopping) {
       this.log("browser_exited", { code, signal });
       this.lastReason = "o Chrome encerrou";
@@ -747,11 +753,11 @@ class ProfileBrowser {
       await waitExit(child, 3000);
     }
     this.child = null;
-    // Varredura final pela linha de comando: um auxiliar que o Chrome cria no meio do taskkill escapa
-    // da árvore (medido: o utilitário "quarantine" sobreviveu ao kill do Hub). Ninguém mais usa este
-    // perfil agora, então tudo que ainda o carrega é órfão.
-    if (this.launchedHere) await reapProfileProcesses(this.dir, { exeName: basename(this.exe), platform: osPlatform() }).catch(() => []);
-    try { unlinkSync(this.pidfile); } catch { /* ok */ }
+    // Não faça uma varredura final por linha de comando aqui: outro host pode
+    // ter recolhido este Chrome e aberto o mesmo perfil enquanto o evento de
+    // saída chegava. A árvore do processo é encerrada acima; a próxima abertura
+    // fará a varredura de órfãos sem risco de matar o novo dono.
+    this.unlinkPidfileIfOwned(child?.pid);
   }
 
   /** No boot do host: recolhe Chrome órfão deste perfil (host anterior morto à força) SEM esperar o
@@ -764,7 +770,10 @@ class ProfileBrowser {
       if (host && host !== process.pid && pidAlive(host)) return [];
     } catch { /* sem pidfile: segue para a varredura */ }
     const pids = await reapProfileProcesses(this.dir, { exeName: basename(this.exe), pidfile: this.pidfile });
-    try { unlinkSync(this.pidfile); } catch { /* ok */ }
+    const hinted = this.pidfilePid();
+    if (!hinted || pids.includes(hinted)) {
+      try { unlinkSync(this.pidfile); } catch { /* ok */ }
+    }
     if (pids.length) this.log("browser_reaped", { pids, at: "boot" });
     return pids;
   }
@@ -794,7 +803,7 @@ class ProfileBrowser {
     this.cdp = null;
     if (pid && this.child?.exitCode === null) killProcessTreeSync(pid);
     this.child = null;
-    try { unlinkSync(this.pidfile); } catch { /* ok */ }
+    this.unlinkPidfileIfOwned(pid);
   }
 
   private startIdleTimer(): void {
