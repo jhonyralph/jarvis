@@ -2075,9 +2075,9 @@
         E.filesMore.classList.toggle('hidden', resta<=0); }
       scheduleAutoPager(maybeAutoMoreFiles); }
     function loadMoreFiles(){ const n=filteredFiles().length; if(n<=filesShown)return; filesShown=Math.min(n,filesShown+30); renderFiles(); }
-    function maybeAutoMoreFiles(){ if(!E.filesPane||E.filesPane.classList.contains('hidden')||filteredFiles().length<=filesShown)return; if(nearPaneBottom(E.filesPane)||E.filesPane.scrollHeight<=E.filesPane.clientHeight+40)loadMoreFiles(); }
+    function maybeAutoMoreFiles(){ if(!E.files||!E.filesPane||E.filesPane.classList.contains('hidden')||filteredFiles().length<=filesShown)return; if(nearPaneBottom(E.files)||E.files.scrollHeight<=E.files.clientHeight+40)loadMoreFiles(); }
     E.filesMore.onclick=loadMoreFiles;
-    if(E.filesPane)E.filesPane.addEventListener('scroll',maybeAutoMoreFiles);
+    if(E.files)E.files.addEventListener('scroll',maybeAutoMoreFiles);
     // Upsert a file touched during a LIVE turn (from the stream tool events).
     function touchFile(path,action,adds,dels){ if(!path)return; let f=curFiles.find(x=>x.path===path);
       if(!f){ f={path,action:action||'read',adds:adds||0,dels:dels||0}; curFiles.unshift(f); }
@@ -2709,9 +2709,9 @@
       const paged=org.groupBy==='none';
       E.moreBtn.classList.toggle('hidden', !paged || org.total<=shown); if(paged) scheduleAutoPager(maybeAutoMoreRecents); }
     function loadMoreRecents(){ if(recFilteredTotal<=shown)return; shown=Math.min(recFilteredTotal,shown+20); renderRecents(); }
-    function maybeAutoMoreRecents(){ if(recPrefs.groupBy!=='none')return; if(!E.recPane||E.recPane.classList.contains('hidden')||recFilteredTotal<=shown)return; if(nearPaneBottom(E.recPane)||E.recPane.scrollHeight<=E.recPane.clientHeight+40)loadMoreRecents(); }
+    function maybeAutoMoreRecents(){ if(recPrefs.groupBy!=='none')return; if(!E.recents||!E.recPane||E.recPane.classList.contains('hidden')||recFilteredTotal<=shown)return; if(nearPaneBottom(E.recents)||E.recents.scrollHeight<=E.recents.clientHeight+40)loadMoreRecents(); }
     E.moreBtn.onclick=loadMoreRecents;
-    if(E.recPane)E.recPane.addEventListener('scroll',maybeAutoMoreRecents);
+    if(E.recents)E.recents.addEventListener('scroll',maybeAutoMoreRecents);
     // Popover de opções da lista: Agrupar / Ordenar / Status. Cada escolha persiste e re-renderiza.
     function buildRecOptsPop(p){ p.appendChild(ph('Organizar conversas'));
       const seg=(title,options,labels,cur,pick)=>{ p.appendChild(ph(title)); const row=document.createElement('div'); row.className='optseg';
