@@ -79,7 +79,7 @@ test("git file inspection reports status, touched history and a non-empty select
     const first = execFileSync("git", ["-C", dir, "rev-parse", "HEAD"], { encoding: "utf8", windowsHide: true }).trim();
     writeFileSync(file, "one\ntwo\n");
     const status = await gitFileStatus(file, dir);
-    assert.equal(status.ok, true); assert.equal(status.state, "modified");
+    assert.equal(status.ok, true, JSON.stringify(status)); assert.equal(status.state, "modified");
     const working = await gitFileDiff({ path: file, cwd: dir, comparison: "working-tree" });
     assert.equal(working.ok, true); assert.equal(working.changed, true); assert.match(working.diff || "", /\+two/);
     execFileSync("git", ["-C", dir, "add", "--", "file.txt"], { windowsHide: true });

@@ -20,13 +20,9 @@ test("stopChild encerra um filho vivo com pipes abertos", { timeout: 20_000 }, a
 test("stopChild sem taskkill (não deu para CRIAR o processo — evento 2004) cai no TerminateProcess", { timeout: 20_000, skip: process.platform !== "win32" && "o taskkill só existe no Windows" }, async () => {
   const p = teimoso();
   await new Promise((r) => p.once("spawn", r));
-  // PATH vazio faz o spawnSync("taskkill") falhar com ENOENT — o mesmo caminho de código de quando a
-  // memória virtual acabou e o processo não pôde ser criado. Antes isso era engolido e o filho vivia.
-  const salvo = { PATH: process.env.PATH, Path: process.env.Path };
-  process.env.PATH = ""; delete process.env.Path;
-  try { await stopChild(p, 500); } finally {
-    process.env.PATH = salvo.PATH; if (salvo.Path !== undefined) process.env.Path = salvo.Path;
-  }
+  // Injeta a falha de criação em vez de zerar PATH globalmente: o runner executa testes em paralelo,
+  // e outro teste (por exemplo o Git do Workspace) não pode perder a resolução do próprio executável.
+  await stopChild(p, 500, { spawnSync: (() => ({ error: new Error("spawn taskkill ENOENT") })) as any });
   assert.ok(saiu(p), "o plano B (kill pelo handle) tinha que ter matado o filho");
 });
 
