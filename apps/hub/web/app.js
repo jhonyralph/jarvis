@@ -1264,7 +1264,7 @@
       E.termEmpty.classList.remove('hidden');
       E.termEmpty.innerHTML='<b></b><span></span>';
       E.termEmpty.querySelector('b').textContent=title||'Nenhum terminal aberto';
-      E.termEmpty.querySelector('span').textContent=text||'Abra uma aba para executar comandos diretamente na máquina selecionada.';
+      E.termEmpty.querySelector('span').textContent=text||'Use “＋ Novo” para abrir uma aba na máquina atual.';
     }
     function termFit(rec){
       if(!rec||!rec.term||!rec.fit)return;
@@ -1308,16 +1308,13 @@
       term.onResize(size=>tx({t:'terminal_resize',runnerId:runner,terminalId:terminal.id,cols:size.cols,rows:size.rows}));
       termOrder.push(k); if(E.termPanel){ E.termPanel.classList.remove('hidden'); E.termPanel.setAttribute('aria-hidden','false'); } selectTerm(k); setTimeout(()=>termFit(rec),50); return rec;
     }
-    function openTermPanel(create){
+    function openTermPanel(){
       if(!E.termPanel)return; E.termPanel.classList.remove('hidden'); E.termPanel.setAttribute('aria-hidden','false'); renderTermTabs();
-      if(create!==false) newTerminal(); else tx({t:'terminal_list',runnerId:selectedRunner()});
+      tx({t:'terminal_list',runnerId:selectedRunner()});
     }
     function closeTermPanel(){ if(!E.termPanel)return; E.termPanel.classList.add('hidden'); E.termPanel.setAttribute('aria-hidden','true'); }
-    async function newTerminal(){
-      let runnerId=selectedRunner(), cwd=termCwd();
-      // Escolher a máquina onde o terminal abre (paridade com "nova sessão"). Só pergunta quando há
-      // mais de uma máquina; ao trocar de máquina, deixa o cwd em branco (a máquina remota usa o dela).
-      if(machines.length>1){ const mid=await pickMachine('Abrir terminal','Escolha a máquina onde o terminal vai rodar.'); if(!mid)return; if(mid!==runnerId){ runnerId=mid; cwd=''; if(currentMachine==='all')routedMachine=mid; } }
+    function newTerminal(){
+      const runnerId=selectedRunner(), cwd=termCwd();
       const reqId='term-'+uid(); tx({t:'terminal_open',reqId,runnerId,cwd,cols:100,rows:30,title:machineLabel(runnerId)});
       if(E.termMeta)E.termMeta.textContent='Abrindo terminal em '+machineLabel(runnerId)+'…';
       setTermEmpty('Abrindo terminal…','Aguardando resposta de '+machineLabel(runnerId)+'.');
@@ -4078,8 +4075,8 @@
     if(E.treeUp) E.treeUp.onclick=explorerUp;
     if(E.treeHome||E.treeHomeNav){ const goHome=()=>explorerHome(); if(E.treeHome)E.treeHome.onclick=goHome; if(E.treeHomeNav)E.treeHomeNav.onclick=goHome; }
     if(E.treeAddressForm) E.treeAddressForm.onsubmit=(ev)=>{ ev.preventDefault(); if(E.treeAddress)explorerNavigate(E.treeAddress.value,{push:true}); };
-    if(E.termBtn) E.termBtn.onclick=()=>openTermPanel(true);
-    if(E.termMenuBtn) E.termMenuBtn.onclick=()=>{ closeSide(); openTermPanel(true); };
+    if(E.termBtn) E.termBtn.onclick=()=>openTermPanel();
+    if(E.termMenuBtn) E.termMenuBtn.onclick=()=>{ closeSide(); openTermPanel(); };
     if(E.termNew) E.termNew.onclick=newTerminal;
     if(E.termClose) E.termClose.onclick=closeTermPanel;
     if(E.termMax) E.termMax.onclick=()=>{ E.termPanel.classList.toggle('max'); setTimeout(()=>{ const rec=termMap[termActive]; if(rec)termFit(rec); },50); };
@@ -5945,7 +5942,7 @@
       const editor=$('edBtn');
       if(editor&&!editor.classList.contains('hidden')&&typeof edOpenEditor==='function'){edOpenEditor();return;}
       if(E.treeBtn&&typeof openTree==='function'){openTree();return;}
-      if(E.termPanel&&typeof openTermPanel==='function'){openTermPanel(false);return;}
+      if(E.termPanel&&typeof openTermPanel==='function'){openTermPanel();return;}
       toast('As ferramentas da IDE continuam disponíveis na barra lateral.');
     }
     function cockpitNavigate(action){
