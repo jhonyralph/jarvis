@@ -1,3 +1,10 @@
+## [0.60.2](https://github.com/jhonyralph/jarvis/compare/v0.60.1...v0.60.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **mobile:** restore native bridge for remote Hub ([ae215ef](https://github.com/jhonyralph/jarvis/commit/ae215eff43b9d99d4daf00bb07543eae703d2518))
+
 ## [0.60.1](https://github.com/jhonyralph/jarvis/compare/v0.60.0...v0.60.1) (2026-12-05)
 
 
