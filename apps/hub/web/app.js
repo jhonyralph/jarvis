@@ -3840,7 +3840,7 @@
     if(E.aiBtn) E.aiBtn.onclick=()=>togglePop(E.aiBtn,buildAiPop);
     E.cwdBtn.onclick=()=>{ if(curStarted||curNative)return; togglePop(E.cwdBtn,buildFolderPop); };
     // ---------- Explorer de workspace: raízes explícitas, eventos, operações e Git ----------
-    let treeMode=false, treeRootId='', treePath='', treeClipboard=null, treeReloadTimer=0;
+    let treeMode=false, treeRootId='', treePath='', treeClipboard=null, treeReloadTimer=0, treeCandidates=[];
     const treePending=new Map(), workspaceStates=new Map(), workspacePending=new Map(), workspaceSeq=new Map(), gitPending=new Map();
     function treeJoin(base,name){ const sep=String(base).includes('\\')?'\\':'/'; return String(base).replace(/[\\/]$/,'')+sep+String(name).replace(/^[\\/]+/,''); }
     function treeRunner(){ return routedMachine||sessionRunner()||'local'; }
@@ -3857,12 +3857,28 @@
       return null;
     }
     function rootForPath(state,path){ const p=String(path||'').replace(/\\/g,'/').toLowerCase(); return (state&&state.roots||[]).slice().sort((a,b)=>b.path.length-a.path.length).find(r=>{const rp=String(r.path||'').replace(/\\/g,'/').toLowerCase().replace(/\/$/,''); return p===rp||p.startsWith(rp+'/');}); }
+    function workspaceProjectCandidates(runner,state){
+      const out=[],seen=new Set(),add=(path,title)=>{ const p=String(path||'').trim(),key=treePathKey(p); if(!p||seen.has(key)||rootForPath(state,p))return; seen.add(key); out.push({path:p,label:treeRootName(p),title:String(title||p).trim()}); };
+      const defaultRunner=currentMachine==='all'?'local':(currentMachine||'local');
+      (sessions||[]).forEach(s=>{ if((s.runnerId||defaultRunner)===runner)add(s.cwd,s.title); });
+      if(currentMachine!=='all'&&defaultRunner===runner)(recentDirs||[]).forEach(path=>add(path));
+      if((sessionRunner()||'local')===runner)add(curCwd,E.title&&E.title.textContent);
+      return out.sort((a,b)=>a.label.localeCompare(b.label)||a.path.localeCompare(b.path));
+    }
     function renderWorkspaceHeader(){
       const state=workspaceState(); if(!state)return;
       const roots=(state.roots||[]).slice().sort((a,b)=>(a.id===state.activeRootId?-1:0)-(b.id===state.activeRootId?-1:0)||String(a.label).localeCompare(String(b.label)));
       const root=(state.roots||[]).find(r=>r.id===treeRootId)||state.roots?.find(r=>r.id===state.activeRootId)||state.roots?.[0];
-      if(root&&!treeRootId){ treeRootId=root.id; treePath=root.path; }
-      if(E.treeRootSelect){ E.treeRootSelect.innerHTML=''; roots.forEach(r=>{ const o=document.createElement('option'); o.value=r.id; o.textContent=r.label; o.title=r.path; if(r.id===treeRootId)o.selected=true; E.treeRootSelect.appendChild(o); }); E.treeRootSelect.disabled=!roots.length; }
+      if(root&&root.id!==treeRootId){ treeRootId=root.id; treePath=treePath&&rootForPath(state,treePath)?treePath:root.path; }
+      if(!root){ treeRootId=''; treePath=''; }
+      treeCandidates=workspaceProjectCandidates(treeRunner(),state);
+      if(E.treeRootSelect){
+        E.treeRootSelect.innerHTML='';
+        const hint=document.createElement('option'); hint.value=''; hint.textContent=roots.length?'Projetos':'Selecione um projeto'; hint.disabled=!!roots.length; hint.selected=!treeRootId; E.treeRootSelect.appendChild(hint);
+        roots.forEach(r=>{ const o=document.createElement('option'); o.value=r.id; o.textContent=r.label; o.title=r.path; if(r.id===treeRootId)o.selected=true; E.treeRootSelect.appendChild(o); });
+        if(treeCandidates.length){ const group=document.createElement('optgroup'); group.label='Projetos encontrados nas sessões'; treeCandidates.forEach((candidate,index)=>{ const o=document.createElement('option'); o.value='candidate:'+index; o.textContent='＋ '+candidate.label; o.title=candidate.path+(candidate.title&&candidate.title!==candidate.path?' · '+candidate.title:''); group.appendChild(o); }); E.treeRootSelect.appendChild(group); }
+        E.treeRootSelect.disabled=!roots.length&&!treeCandidates.length;
+      }
       if(E.treeQuickLinks){ E.treeQuickLinks.innerHTML=''; (state.quickLinks||[]).slice(0,12).forEach(link=>{ const b=document.createElement('button'); b.type='button'; b.textContent='↗ '+link.label; b.title=link.path+' · '+link.useCount+' uso(s)'; b.onclick=()=>{ const root=rootForPath(state,link.path); if(!root){toast('Este link não pertence mais a uma raiz adicionada.');return;} treeRootId=root.id; treePath=link.path; workspaceReq('workspace_link_set',{path:link.path,label:link.label,rootId:root.id}); openTreeRoot(root.id,link.path); }; E.treeQuickLinks.appendChild(b); }); }
       if(root&&E.treeRootPath){ E.treeRootPath.textContent=treePath||root.path; E.treeRootPath.title=treePath||root.path; }
     }
@@ -3918,7 +3934,7 @@
     function openTree(){ if(!E.treePanel.classList.contains('hidden')){closeTree();return;} treeMode=true; treePending.clear(); E.treePanel.classList.remove('hidden'); E.treeBody.innerHTML='<div class="tempty">Carregando raízes autorizadas…</div>'; cfg.treeOpen=true; saveCfg(); requestWorkspaceState(treeRunner()); const state=workspaceState(); if(state&&state.roots.length){const r=state.roots.find(x=>x.id===state.activeRootId)||state.roots[0];openTreeRoot(r.id,r.path);} else { const machine=machines.find(x=>x.id===treeRunner()); if(machine&&treeRunner()!=='local'&&machine.workspace!==true)E.treeBody.innerHTML='<div class="tempty">Esta máquina não oferece o Explorer. Atualize o Runner.</div>'; } edRenderSearchBox(); }
     if(E.treeBtn) E.treeBtn.onclick=openTree;
     if(E.treeClose) E.treeClose.onclick=closeTree;
-    if(E.treeRootSelect) E.treeRootSelect.onchange=()=>{ const id=E.treeRootSelect.value,st=workspaceState(),r=(st&&st.roots||[]).find(x=>x.id===id); if(r){treeRootId=id;treePath=r.path;workspaceReq('workspace_activate',{rootId:id});openTreeRoot(id,r.path);} };
+    if(E.treeRootSelect) E.treeRootSelect.onchange=()=>{ const value=E.treeRootSelect.value,st=workspaceState(); if(value.startsWith('candidate:')){ const candidate=treeCandidates[Number(value.slice(10))]; E.treeRootSelect.value=treeRootId||''; if(candidate)workspaceReq('workspace_add',{path:candidate.path,label:candidate.label}); return; } const r=(st&&st.roots||[]).find(x=>x.id===value); if(r){treeRootId=value;treePath=r.path;workspaceReq('workspace_activate',{rootId:value});openTreeRoot(value,r.path);} };
     if(E.treeRefresh) E.treeRefresh.onclick=()=>{requestWorkspaceState(treeRunner());reloadTreeRoot();};
     if(E.treeRemoveRoot) E.treeRemoveRoot.onclick=()=>{ const st=workspaceState(),r=(st&&st.roots||[]).find(x=>x.id===treeRootId); if(r&&confirm('Remover “'+r.label+'” da lista do Explorer? Os arquivos não serão apagados.'))workspaceReq('workspace_remove',{rootId:r.id}); };
     if(E.treeAddRoot) E.treeAddRoot.onclick=async()=>{ let path=''; try{ if(window.jarvis&&window.jarvis.files&&window.jarvis.files.chooseDirectory)path=await window.jarvis.files.chooseDirectory(); }catch(e){} if(!path)path=await dialog({title:'Adicionar pasta ao Explorer',input:true,placeholder:'Caminho absoluto da pasta',okText:'Adicionar'}); if(path&&String(path).trim())workspaceReq('workspace_add',{path:String(path).trim(),label:treeRootName(String(path).trim())}); };
@@ -6162,16 +6178,15 @@
         else if(m.t==='terminal_list'){ (m.terminals||[]).forEach(ti=>ensureTerm(ti,m.runnerId||selectedRunner())); renderTermTabs(); }
         else if(m.t==='terminal_error'){ const msg=m.message||'erro'; toast('⚠ Terminal: '+msg); const rec=termMap[termKey(m.runnerId||selectedRunner(),m.terminalId)]; if(rec&&rec.term)rec.term.writeln('\r\n[erro] '+msg); else { if(E.termPanel){ E.termPanel.classList.remove('hidden'); E.termPanel.setAttribute('aria-hidden','false'); } setTermEmpty('Terminal não abriu',msg); } }
         else if(m.t==='workspace_state'){
-          const runner=m.runnerId||treeRunner(), pending=m.reqId?workspacePending.get(m.reqId):null; if(m.state)workspaceStates.set(runner,m.state); workspaceSeq.set(runner,0); if(m.reqId)workspacePending.delete(m.reqId); if(pending&&pending.kind==='workspace_add'&&m.state&&m.state.activeRootId){treeRootId=m.state.activeRootId;treePath='';} renderWorkspaceHeader();
-          if(treeMode&&runner===treeRunner()){ const st=workspaceStates.get(runner); const root=(st&&st.roots||[]).find(r=>r.id===treeRootId)||((st&&st.roots||[]).find(r=>r.id===st.activeRootId)||st&&st.roots&&st.roots[0]); if(root)openTreeRoot(root.id,treePath&&rootForPath(st,treePath)?treePath:root.path); else E.treeBody.innerHTML='<div class="tempty">Nenhuma pasta foi adicionada. Use ＋ para adicionar uma raiz.</div>'; }
+          const runner=m.runnerId||treeRunner(), pending=m.reqId?workspacePending.get(m.reqId):null; if(m.state)workspaceStates.set(runner,m.state); workspaceSeq.set(runner,0); if(m.reqId)workspacePending.delete(m.reqId); if(m.error){toast('⚠ '+m.error); if(treeMode&&runner===treeRunner())E.treeBody.innerHTML='<div class="tempty">⚠ '+esc(String(m.error))+'</div>'; return;} if(pending&&pending.kind==='workspace_add'&&m.state&&m.state.activeRootId){treeRootId=m.state.activeRootId;treePath='';} renderWorkspaceHeader();
+          if(treeMode&&runner===treeRunner()){ const st=workspaceStates.get(runner); const root=(st&&st.roots||[]).find(r=>r.id===treeRootId)||((st&&st.roots||[]).find(r=>r.id===st.activeRootId)||st&&st.roots&&st.roots[0]); if(root)openTreeRoot(root.id,treePath&&rootForPath(st,treePath)?treePath:root.path); else E.treeBody.innerHTML='<div class="tempty">Nenhuma pasta autorizada. Escolha um projeto no seletor ou use ＋ para adicionar uma raiz.</div>'; }
         }
         else if(m.t==='workspace_event'){
-          const runner=m.runnerId||treeRunner(), event=m.event||{}, seq=Number(event.seq)||0, previous=workspaceSeq.get(runner)||0; if(seq&&previous&&seq!==previous+1)requestWorkspaceState(runner); if(seq)workspaceSeq.set(runner,seq); if(runner===treeRunner()&&treeMode){ clearTimeout(treeReloadTimer); treeReloadTimer=setTimeout(()=>reloadTreeRoot(),event.kind==='resync'?0:120); }
+          const runner=m.runnerId||treeRunner(), event=m.event||{}, seq=Number(event.seq)||0, previous=workspaceSeq.get(runner)||0; if(seq&&previous&&seq!==previous+1)requestWorkspaceState(runner); if(seq)workspaceSeq.set(runner,seq); if(runner===treeRunner()&&treeMode){ const base=treePathKey(treePath), touched=[event.path,event.oldPath].filter(Boolean).map(treePathKey).some(p=>p===base||p.replace(/\/[^\/]*$/,'')===base); if(event.kind==='resync'||touched){ clearTimeout(treeReloadTimer); treeReloadTimer=setTimeout(()=>reloadTreeRoot(),event.kind==='resync'?0:350); } }
         }
         else if(m.t==='workspace_listdir_result'){
-          const runner=m.runnerId||treeRunner(); let hitKey=[runner,m.rootId||'',m.path||''].join('|'), node=treePending.get(hitKey);
-          if(!node){ for(const [key,value] of treePending){ if(key.startsWith(runner+'|'+String(m.rootId||'')+'|')&&String(key.split('|').slice(2).join('|')).toLowerCase()===String(m.path||'').toLowerCase()){hitKey=key;node=value;break;} } }
-          if(node){treePending.delete(hitKey);renderTreeChildren(node,m);}
+          const runner=m.runnerId||treeRunner(), pending=findPendingTreeNode(runner,m.rootId||'',m.path||''); if(m.reqId)workspacePending.delete(m.reqId);
+          if(pending){ const [key,node]=pending; treePending.delete(key); renderTreeChildren(node,m); }
         }
         else if(m.t==='workspace_op_result'){
           const p=workspacePending.get(m.reqId); if(p)workspacePending.delete(m.reqId); const r=m.result||{}; if(r.ok){toast('✓ '+({copy:'Copiado',move:'Movido',rename:'Renomeado',mkdir:'Pasta criada',create:'Arquivo criado',delete:'Excluído'}[r.op]||'Operação concluída')); if(p&&typeof p.after==='function')p.after(r); else workspaceAfterMutation();} else toast('⚠ '+(r.error||m.error||'operação não concluída'));

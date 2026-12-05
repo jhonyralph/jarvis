@@ -26,7 +26,7 @@ import {
   updateCheck, updateApply, restartService, runnerSelfUpdateDecision, updatePreflight, autonomousUpdateAttempt, resolveCommit, readProjectFile, writeProjectFile, searchProjectFiles, repoCommit, repoVersion, createSeenSet, VERSION, Outbox,
   listCommandsPublic, expandCommand, cmdAgentOf, listMentionFiles, expandBang, detectPreviewCandidates,
   previewMemoryAppend, applyMemoryAppend, MemoryProvenanceStore, ContextManifestStore, buildContextManifest,
-  materializeFramework, FrameworkProvenanceStore, listDirectory, WorkspaceService,
+  materializeFramework, FrameworkProvenanceStore, listDirectoryAsync, WorkspaceService,
   buildTurnAttachments, imageDataUrl, runManagedTurn, touchedFilesFromMessages, fileDiffFromMessages, createAgentEventBridge, createEventSequencer,
   ExecutionStore, ExecutionTracker, ManagedWorktreeManager, EXECUTION_ADAPTER_PROFILES, isProviderExecutionEvent, redactProviderExecutionActivity, executionRootId, writeJsonAtomic,
   pendingActivityReplay, recoverSessionHistory,
@@ -1288,7 +1288,7 @@ async function handleWorkspaceMessage(m: any): Promise<void> {
     if (m.t === "workspace_activate") { send({ t: "workspace_state", reqId, state: workspace.activate(String(m.rootId || "")) }); return; }
     if (m.t === "workspace_link_set") { send({ t: "workspace_state", reqId, state: workspace.setQuickLink(String(m.path || ""), typeof m.label === "string" ? m.label : undefined, m.remove === true) }); return; }
     if (m.t === "workspace_listdir") {
-      const listing = workspace.list(String(m.rootId || ""), typeof m.path === "string" ? m.path : undefined);
+      const listing = await workspace.list(String(m.rootId || ""), typeof m.path === "string" ? m.path : undefined);
       send({ t: "workspace_listdir_result", reqId, rootId: listing.rootId, path: listing.path, parent: listing.parent, entries: listing.entries, files: listing.files, drives: listing.drives, error: listing.error });
       return;
     }
@@ -1865,7 +1865,7 @@ function connect(): void {
       if (m.t === "listdir") {
         // Mesma regra do Hub (core/dir-listing): caminho digitado é normalizado aqui, na máquina dona da
         // home, e o erro volta dentro do `dirs` para o seletor mostrar.
-        send({ t: "dirs", reqId: m.reqId, ...listDirectory(m.path, { files: !!m.files }), requested: typeof m.path === "string" ? m.path : "" });
+        send({ t: "dirs", reqId: m.reqId, ...(await listDirectoryAsync(m.path, { files: !!m.files })), requested: typeof m.path === "string" ? m.path : "" });
         return;
       }
       if (m.t === "configure" && typeof m.sessionId === "string") {

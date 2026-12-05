@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readdirSync, realpathSync, statSync, watch, type
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { readJson, writeJsonAtomic } from "./persist.js";
-import { listDirectory, type DirListing } from "./dir-listing.js";
+import { listDirectoryAsync, type DirListing } from "./dir-listing.js";
 import { readProjectFile, writeProjectFile, type FileContent, type FileWriteOptions, type FileWriteResult } from "./files.js";
 import { searchProjectFiles, type FileSearchOptions, type FileSearchResult } from "./file-search.js";
 import { performWorkspaceFileOperation, type WorkspaceFileOperation, type WorkspaceFileOperationResult } from "./workspace-file-operations.js";
@@ -280,11 +280,13 @@ export class WorkspaceService {
 
   setQuickLink(path: string, label?: string, remove = false): WorkspaceState { this.store.setQuickLink(path, label, remove); return this.store.snapshot(); }
 
-  list(rootId: string, path?: string): DirListing & { rootId: string } {
+  async list(rootId: string, path?: string): Promise<DirListing & { rootId: string }> {
     const root = this.store.getRoot(rootId);
     if (!root) throw new WorkspacePathError("NOT_FOUND", "raiz não encontrada");
     const resolved = this.store.resolvePath(path || root.path, root.path, rootId, false);
-    const listing = listDirectory(resolved.path, { files: true });
+    // Workspace roots already provide the drive boundary; avoid probing all Windows drives while
+    // expanding a project, especially when a disconnected mapped drive is present.
+    const listing = await listDirectoryAsync(resolved.path, { files: true, drives: () => [] });
     return { ...listing, rootId };
   }
 

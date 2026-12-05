@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { normalizeBrowsePath, listDirectory } from "./dir-listing.js";
+import { normalizeBrowsePath, listDirectory, listDirectoryAsync } from "./dir-listing.js";
 
 const win = { platform: "win32" as const, home: "C:\\Users\\voce" };
 const nix = { platform: "linux" as const, home: "/home/voce" };
@@ -87,4 +87,17 @@ test("listDirectory: no Windows, a raiz de um disco traz a lista de discos (e s�
   const deeper = listDirectory("Q:\\pasta", { platform: "win32", home: "C:\\Users\\voce", drives });
   assert.equal(deeper.drives, undefined);
   assert.equal(listDirectory("/", { platform: "linux", home: "/root", drives }).drives, undefined);
+});
+
+test("listDirectoryAsync: lista sem bloquear o handler e aceita discos assíncronos", async () => {
+  const root = mkdtempSync(join(tmpdir(), "jarvis-dirlist-"));
+  try {
+    mkdirSync(join(root, "projeto")); writeFileSync(join(root, "nota.txt"), "x");
+    const result = await listDirectoryAsync(root, { files: true, drives: async () => ["C:\\"] });
+    assert.deepEqual(result.entries, ["projeto"]);
+    assert.deepEqual(result.files, ["nota.txt"]);
+    assert.equal(result.drives, undefined, "discos só aparecem na raiz de um disco Windows");
+    const invalid = await listDirectoryAsync(join(root, "nao-existe"));
+    assert.match(invalid.error || "", /pasta não encontrada/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

@@ -2201,6 +2201,27 @@ test("árvore de arquivos: resposta casa pelo caminho pedido e não mexe no sele
   assert.equal(els.path.value, "/srv");
 });
 
+test("Explorer: projetos das sessões aparecem e entram só após escolha explícita", async () => {
+  const client = loadClient();
+  const sock = await authenticate(client, MACHINES);
+  sock.deliver({ t: "sessions", runnerId: "local", sessions: [{ id: "s-projeto", runnerId: "local", title: "Jarvis", cwd: "/workspace/jarvis", updatedAt: 1 }], recentDirs: ["/workspace/jarvis"] });
+  client.el("treePanel").classList.contains = () => true;
+  client.el("treeBtn").onclick();
+  const request = sock.sent.find((frame) => frame.t === "workspace_list");
+  assert.ok(request, "abrir o Explorer consulta o estado da máquina");
+  sock.deliver({ t: "workspace_state", reqId: request.reqId, runnerId: "local", state: { schemaVersion: 1, roots: [], quickLinks: [] } });
+  const select = client.el("treeRootSelect");
+  const group = select.children.find((child: any) => child.tagName === "OPTGROUP");
+  assert.ok(group, "o seletor mostra projetos encontrados nas sessões");
+  assert.equal(group.children[0].textContent, "＋ jarvis");
+  select.value = group.children[0].value;
+  select.onchange();
+  const add = sock.sent.filter((frame) => frame.t === "workspace_add").pop();
+  assert.ok(add);
+  assert.equal(add.path, "/workspace/jarvis");
+  assert.equal(add.label, "jarvis");
+});
+
 // ---------- Cartões de decisão: o que o usuário fez com o cartão vira métrica no Hub ----------
 const ASK_QS = [
   { header: "Rumo", question: "Qual caminho?", multi: false, options: [{ label: "A", desc: "" }, { label: "B (Recomendado)", desc: "" }] },

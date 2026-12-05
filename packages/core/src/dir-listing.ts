@@ -12,6 +12,7 @@
  * Não há restrição de raiz: o `listdir` nunca teve (o acesso é por máquina, `canUseRunner`), e digitar
  * o endereço não alcança nada que a navegação pasta a pasta já não alcançasse.
  */
+import { access, readdir } from "node:fs/promises";
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
@@ -55,6 +56,36 @@ export function listWindowsDrives(): string[] {
   return drives;
 }
 
+let asyncDrivesCache: { at: number; drives: string[] } | null = null;
+const ASYNC_DRIVES_CACHE_MS = 30_000;
+const ASYNC_DRIVE_TIMEOUT_MS = 750;
+
+/**
+ * Async counterpart used by network-facing handlers. A disconnected mapped drive can make a
+ * synchronous existence probe block the Hub/Runner event loop for seconds, so probes run in
+ * parallel and are capped. The underlying OS probe may finish later, but the request that owns
+ * the UI is no longer held hostage by it.
+ */
+export async function listWindowsDrivesAsync(): Promise<string[]> {
+  const now = Date.now();
+  if (asyncDrivesCache && now - asyncDrivesCache.at < ASYNC_DRIVES_CACHE_MS) return [...asyncDrivesCache.drives];
+  const probe = (drive: string): Promise<string | null> => new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: string | null): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(null), ASYNC_DRIVE_TIMEOUT_MS);
+    access(drive).then(() => finish(drive), () => finish(null));
+  });
+  const found = await Promise.all(Array.from({ length: 26 }, (_, i) => probe(`${String.fromCharCode(65 + i)}:\\`)));
+  const drives = found.filter((drive): drive is string => !!drive);
+  asyncDrivesCache = { at: Date.now(), drives };
+  return [...drives];
+}
+
 export interface DirListing {
   path: string;
   parent: string;
@@ -92,6 +123,35 @@ export function listDirectory(input: unknown, opts: BrowsePathOpts & { files?: b
     const entries = all.filter((e) => e.isDirectory()).map((e) => e.name).sort(byName);
     // `files` só quando o cliente pede — o seletor de pasta não pede e segue vendo só pastas; a árvore
     // de arquivos (Orca #1) pede e recebe os dois.
+    const files = opts.files ? all.filter((e) => e.isFile()).map((e) => e.name).sort(byName) : undefined;
+    return { path, parent, entries, ...(files ? { files } : {}), ...(drives ? { drives } : {}) };
+  } catch (e) {
+    return { path, parent, entries: [], error: describeError(e, path), ...(drives ? { drives } : {}) };
+  }
+}
+
+/** Non-blocking version for WebSocket handlers. Keep `listDirectory` synchronous for callers that
+ * already run outside an event loop, while UI requests use this implementation. */
+export async function listDirectoryAsync(input: unknown, opts: BrowsePathOpts & { files?: boolean; drives?: () => string[] | Promise<string[]> } = {}): Promise<DirListing> {
+  const platform = opts.platform ?? process.platform;
+  const P = pathApi(platform);
+  const norm = normalizeBrowsePath(input, opts);
+  if (!norm.ok) {
+    const raw = typeof input === "string" ? input.trim() : "";
+    return { path: raw, parent: raw, entries: [], error: norm.error };
+  }
+  const path = norm.path;
+  const parent = P.dirname(path);
+  const atDriveRoot = platform === "win32" && /^[a-zA-Z]:\\$/.test(path);
+  let drives: string[] | undefined;
+  if (atDriveRoot) {
+    try { drives = [...await (opts.drives ?? listWindowsDrivesAsync)()]; }
+    catch { drives = []; }
+  }
+  try {
+    const all = await readdir(path, { withFileTypes: true });
+    const byName = (a: string, b: string): number => a.localeCompare(b);
+    const entries = all.filter((e) => e.isDirectory()).map((e) => e.name).sort(byName);
     const files = opts.files ? all.filter((e) => e.isFile()).map((e) => e.name).sort(byName) : undefined;
     return { path, parent, entries, ...(files ? { files } : {}), ...(drives ? { drives } : {}) };
   } catch (e) {

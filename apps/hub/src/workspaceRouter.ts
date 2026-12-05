@@ -68,7 +68,7 @@ export function createWorkspaceRouter<S>(deps: WorkspaceRouterDeps<S>) {
       if (msg.t === "workspace_activate") { deps.send(socket, { t: "workspace_state", reqId, runnerId, state: service.activate(str(msg.rootId) || "") }); return true; }
       if (msg.t === "workspace_link_set") { deps.audit("workspace_link_set", { ...deps.actor(socket), runnerId, detail: str(msg.path)?.slice(0, 300) }); deps.send(socket, { t: "workspace_state", reqId, runnerId, state: service.setQuickLink(str(msg.path) || "", str(msg.label), msg.remove === true) }); return true; }
       if (msg.t === "workspace_listdir") {
-        const listing = service.list(str(msg.rootId) || "", str(msg.path));
+        const listing = await service.list(str(msg.rootId) || "", str(msg.path));
         deps.send(socket, { t: "workspace_listdir_result", reqId, runnerId, rootId: listing.rootId, path: listing.path, parent: listing.parent, entries: listing.entries, files: listing.files, drives: listing.drives, error: listing.error });
         return true;
       }
