@@ -86,6 +86,119 @@ async function openSourceSettings(page: Page) {
   await expect(page.locator('.spanel[data-panel="fontes"]')).toBeVisible();
 }
 
+test("settings content scrolls independently from its header and save bar", async ({ page }) => {
+  await clickSidebarAction(page, "#settingsBtn");
+  await expect(page.locator("#settings")).toBeVisible();
+
+  const panels = page.locator("#setPanels");
+  const initial = await panels.evaluate((element) => {
+    const panel = element as HTMLElement;
+    const card = panel.closest(".settings-card");
+    const footer = card?.querySelector("#settingsFooter");
+    return {
+      overflowY: getComputedStyle(panel).overflowY,
+      clientHeight: panel.clientHeight,
+      scrollHeight: panel.scrollHeight,
+      footerInsideCard: Boolean(footer),
+    };
+  });
+
+  expect(initial.overflowY).toMatch(/auto|scroll/);
+  expect(initial.scrollHeight).toBeGreaterThan(initial.clientHeight);
+  expect(initial.footerInsideCard).toBe(true);
+
+  await panels.evaluate((element) => {
+    const panel = element as HTMLElement;
+    panel.scrollTop = panel.scrollHeight;
+  });
+  await expect.poll(() => panels.evaluate((element) => {
+    const panel = element as HTMLElement;
+    return panel.scrollTop;
+  })).toBeGreaterThan(0);
+
+  await expect(page.locator("#settings .settings-head")).toBeInViewport();
+  await expect(page.locator("#settingsFooter")).toBeInViewport();
+});
+
+test("Gemini settings validate the requested model and expose the active model", async ({ page }) => {
+  await page.evaluate(() => {
+    const fixture = (window as Window & { __jarvisTest?: { emit?: (frame: Record<string, unknown>) => void } }).__jarvisTest;
+    fixture?.emit?.({
+      t: "agent_catalog",
+      default: "gemini",
+      agents: [{
+        name: "gemini",
+        label: "Google Gemini CLI",
+        support: "limited",
+        modelControl: "per_turn",
+        defaultModel: "auto",
+        autoModel: true,
+        capabilities: { modelControl: "per_turn" },
+        models: [
+          { id: "auto", label: "Automático (Gemini CLI)", efforts: [], selectable: true, source: "cli" },
+          { id: "gemini-2.5-flash", label: "gemini-2.5-flash (configurado)", efforts: [], selectable: false, source: "config" },
+        ],
+      }],
+    });
+  });
+  await page.waitForTimeout(20);
+  await clickSidebarAction(page, "#settingsBtn");
+  await expect(page.locator("#setAgent")).toHaveValue("gemini");
+  await expect(page.locator("#geminiModelTools")).toBeVisible();
+  await expect(page.locator('#setModel option[value="gemini-2.5-flash"]')).toHaveAttribute("disabled", "");
+  await expect(page.locator("#geminiModelInput")).toHaveValue("gemini-2.5-flash");
+
+  await page.locator("#validateModel").click();
+  await expect(page.locator("#validateModel")).toBeDisabled();
+  await expect(page.locator("#modelValidation")).toContainText("Validando");
+  await expect.poll(async () => page.evaluate(() => {
+    const fixture = (window as Window & { __jarvisTest?: { sent: Array<Record<string, unknown>> } }).__jarvisTest;
+    return fixture?.sent.findLast((frame) => frame.t === "validate_model")?.model;
+  })).toBe("gemini-2.5-flash");
+
+  await page.evaluate(() => {
+    const fixture = (window as Window & { __jarvisTest?: { emit?: (frame: Record<string, unknown>) => void } }).__jarvisTest;
+    fixture?.emit?.({
+      t: "model_validated",
+      reqId: "fixture-validation",
+      runnerId: "local",
+      ok: true,
+      agent: "gemini",
+      model: "gemini-2.5-flash",
+      activeModel: "gemini-2.5-flash",
+      source: "cli_probe",
+      message: "Modelo respondeu ao teste curto.",
+      checkedAt: Date.now(),
+      agents: [{
+        name: "gemini",
+        label: "Google Gemini CLI",
+        support: "limited",
+        modelControl: "per_turn",
+        defaultModel: "auto",
+        autoModel: true,
+        capabilities: { modelControl: "per_turn" },
+        models: [
+          { id: "auto", label: "Automático (Gemini CLI)", efforts: [], selectable: true, source: "cli" },
+          { id: "gemini-2.5-flash", label: "gemini-2.5-flash", efforts: [], selectable: true, source: "cli_probe" },
+        ],
+      }],
+    });
+  });
+  await expect(page.locator("#validateModel")).toBeEnabled();
+  await expect(page.locator("#modelValidation")).toContainText("ativo: gemini-2.5-flash");
+  await expect(page.locator("#setModel")).toHaveValue("gemini-2.5-flash");
+  await expect(page.locator('#setModel option[value="gemini-2.5-flash"]')).not.toHaveAttribute("disabled");
+
+  await page.locator("#validateModel").click();
+  await expect(page.locator("#modelValidation")).toContainText("Validando");
+  await page.evaluate(() => {
+    const fixture = (window as Window & { __jarvisTest?: { emit?: (frame: Record<string, unknown>) => void } }).__jarvisTest;
+    fixture?.emit?.({ t: "error", message: "máquina offline" });
+  });
+  await expect(page.locator("#validateModel")).toBeEnabled();
+  await expect(page.locator("#modelValidation")).toContainText("máquina offline");
+});
+
 async function expectNoOverflowOrControlOverlap(page: Page, modalSelector: string) {
   const issues = await page.locator(modalSelector).evaluate((modal) => {
     const problems: string[] = [];
