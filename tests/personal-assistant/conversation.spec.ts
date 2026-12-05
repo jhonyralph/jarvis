@@ -335,3 +335,31 @@ test("sidebar keeps history primary and puts commands in a separate vertical tab
   await expect(page.locator("#sideHistoryPane")).toBeVisible();
   await expect(page.locator("#listTabs")).toBeVisible();
 });
+
+test("history pagination follows the scrolling history list", async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem("jarvis_recents_prefs", JSON.stringify({ groupBy: "none", sortBy: "recency", status: "active" })));
+  await page.reload();
+  await page.evaluate(() => {
+    const now = Date.now();
+    (window as any).__jarvisTest.emit({
+      t: "sessions",
+      runnerId: "local",
+      sessions: Array.from({ length: 60 }, (_, index) => ({
+        id: `scroll-session-${index}`,
+        runnerId: "local",
+        cwd: "C:\\workspace",
+        title: `Sessão rolável ${index + 1}`,
+        agent: "codex",
+        updatedAt: now - index,
+      })),
+    });
+  });
+
+  await expect(page.locator("#recents .item")).toHaveCount(16);
+  await page.locator("#recents").evaluate((element) => {
+    const list = element as HTMLElement;
+    list.scrollTop = list.scrollHeight;
+    list.dispatchEvent(new Event("scroll"));
+  });
+  await expect.poll(() => page.locator("#recents .item").count()).toBeGreaterThan(16);
+});
