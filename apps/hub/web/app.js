@@ -6845,7 +6845,14 @@
     async function pauseWakeForRealtime(){
       if(realtimeWakePaused)return;
       const N=window.__jarvisNative;
-      if(N&&cfg.mobileWakeMode!=='disabled'&&N.wakeStop){ await N.wakeStop(); realtimeWakePaused=true; return; }
+      if(N&&cfg.mobileWakeMode!=='disabled'&&N.wakeStop){
+        // The native stop command is dispatched asynchronously. Give Android time to
+        // release SpeechRecognizer's audio input before WebRTC calls getUserMedia.
+        await N.wakeStop();
+        await new Promise(r=>setTimeout(r,180));
+        realtimeWakePaused=true;
+        return;
+      }
       if(cfg.wake){ tx({t:'wake',enabled:false}); realtimeWakePaused=true; }
     }
     async function resumeWakeAfterRealtime(){

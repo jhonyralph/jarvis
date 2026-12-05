@@ -212,7 +212,10 @@ class JarvisWakeService : Service() {
         override fun onBeginningOfSpeech() {}
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
-        override fun onEndOfSpeech() { scheduleRestart(220L) }
+        // Android only permits another startListening call after onResults or onError.
+        // Restarting from onEndOfSpeech races the recognizer's terminal callback and
+        // causes the microphone to flicker with ERROR_RECOGNIZER_BUSY/ERROR_CLIENT.
+        override fun onEndOfSpeech() {}
         override fun onError(error: Int) {
             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                 lastError = "Permissão de microfone não concedida pelo Android."
@@ -243,7 +246,7 @@ class JarvisWakeService : Service() {
                 triggered = true
                 onWakeDetected()
             }
-            scheduleRestart(if (triggered) 1_200L else 220L)
+            scheduleRestart(if (triggered) 1_200L else 350L)
         }
     }
 
@@ -298,9 +301,10 @@ class JarvisWakeService : Service() {
         val normalized = Normalizer.normalize(value, Normalizer.Form.NFD)
             .replace("\\\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
             .lowercase(Locale.ROOT)
-        val first = normalized.trim().split(Regex("[^a-z0-9]+"))
-            .firstOrNull { it.isNotBlank() } ?: return false
-        return first in setOf("jarvis", "javis", "jervis", "djarvis", "charvis", "jarves")
+        val wakeWords = setOf("jarvis", "javis", "jervis", "djarvis", "charvis", "jarves")
+        return normalized.trim().split(Regex("[^a-z0-9]+"))
+            .filter { it.isNotBlank() }
+            .any { it in wakeWords }
     }
 
     private fun onWakeDetected() {
