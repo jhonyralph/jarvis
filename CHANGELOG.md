@@ -1,3 +1,10 @@
+## [0.59.1](https://github.com/jhonyralph/jarvis/compare/v0.59.0...v0.59.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **mobile:** align Android Kotlin toolchain ([966dcb9](https://github.com/jhonyralph/jarvis/commit/966dcb97269b3ac16b259b56632571f084ef634e))
+
 # [0.59.0](https://github.com/jhonyralph/jarvis/compare/v0.58.0...v0.59.0) (2026-12-05)
 
 
