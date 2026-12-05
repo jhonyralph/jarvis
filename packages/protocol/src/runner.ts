@@ -536,11 +536,11 @@ export type HubToRunner =
    *  Nao e um turno: nada e enviado para a IA, so entra no historico. */
   | { t: "session_note"; sessionId: string; text: string }
   /** folder browser for the "new conversation" dialog (reply: dirs) */
-  | { t: "listdir"; reqId: string; path?: string; files?: boolean }
+  | { t: "listdir"; reqId: string; path?: string; files?: boolean; /** owner-only arbitrary file browser */ explorer?: boolean }
   /** change agent/cwd of a not-yet-started session (reply: history) */
   | { t: "configure"; reqId: string; sessionId: string; agent?: string; cwd?: string }
   | { t: "delete"; reqId: string; sessionId?: string; sessionIds?: string[]; alsoNative?: boolean }
-  | { t: "readfile"; reqId: string; path: string; cwd?: string; rootId?: string }
+  | { t: "readfile"; reqId: string; path: string; cwd?: string; rootId?: string; /** owner-only arbitrary file browser */ explorer?: boolean }
   /** v21 — workspace roots are explicit and the Runner enforces containment. */
   | { t: "workspace_list"; reqId: string }
   | { t: "workspace_add"; reqId: string; path: string; label?: string }

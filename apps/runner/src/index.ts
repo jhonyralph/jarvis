@@ -1808,7 +1808,14 @@ function connect(): void {
         return;
       }
       if (m.t === "readfile" && typeof m.path === "string") {
-        try { send({ t: "filecontent", reqId: m.reqId, rootId: m.rootId, ...workspace.read(m.path, typeof m.cwd === "string" ? m.cwd : undefined, typeof m.rootId === "string" ? m.rootId : undefined) }); }
+        try {
+          // The project Explorer can open arbitrary files in read-only mode. Workspace roots
+          // remain mandatory for all project mutations and for the regular editor path.
+          const content = m.explorer === true
+            ? readProjectFile(m.path, typeof m.cwd === "string" ? m.cwd : undefined)
+            : workspace.read(m.path, typeof m.cwd === "string" ? m.cwd : undefined, typeof m.rootId === "string" ? m.rootId : undefined);
+          send({ t: "filecontent", reqId: m.reqId, rootId: m.rootId, ...content });
+        }
         catch (error) { send({ t: "filecontent", reqId: m.reqId, rootId: m.rootId, path: m.path, name: basename(String(m.path)), error: workspaceError(error).error }); }
         return;
       }

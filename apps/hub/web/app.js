@@ -17,7 +17,7 @@
     } catch {}
     const $ = (id) => document.getElementById(id);
     const E = ['log','dot','title','roBanner','offlineBar','aiBtn','agentBtn','agentName','cwdBtn','cwdName','modelBtn','modelName','effortBtn','effortName','usageBtn','usageName','pop','speak','recents','moreBtn','files',
-      'newSess','searchBtn','digestBtn','workBtn','cockpitBtn','workBadge','personalBtn','newsBtn','railToggleBtn','railPresenceDot','railPresenceLabel','treeBtn','treePanel','treeClose','treeRootPath','treeRootSelect','treeAddRoot','treeRemoveRoot','treeRefresh','treeQuickLinks','treeBody','workspaceMenu','workPanel','workClose','workBack','workMax','workLive','workTree','workMachine','workSession','workAgent','workCrumb','workNodeTitle','workNodeState','workQueue','workDetailBody','workMore','workNew','workAnnounce','cockpitPanel','cockpitClose','cockpitPrefsBtn','cockpitPrefs','cockpitEyebrow','cockpitTitle','cockpitMeta','cockpitPresence','cockpitPresenceGlyph','cockpitVoiceState','cockpitPresenceTitle','cockpitPresenceCopy','cockpitStatusCode','cockpitListen','cockpitNext','cockpitSessionCount','cockpitActivityCount','cockpitIdeState','cockpitSessions','cockpitActivity','cockpitBriefingMeta','cockpitBriefingGrid','termBtn','termMenuBtn','termPanel','termTabs','termBody','termEmpty','termMeta','termNew','termMax','termClose','fleetBody','tskConns','tskBindings','tskMcp','tskAddConn','solutionBtn','solutionName','solutionBar','solBarMode','solBarMeta','solBarOff','solutionChars','canvasModal','canvasTitle','canvasBody','canvasClose','sumHdr','tabRec','tabFiles','recPane','filesPane','recCnt','filesCnt','filesMore','qrImg','qrUrl','searchModal','searchInput','searchResults','searchGo','searchClose','sfAgent','sfDays','sfProject','sfMachine','searchStatus','memoryModal','memoryTarget','memoryNote','memoryMeta','memoryCancel','memoryApply','personalModal','personalModalTitle','personalClose','personalPurpose','personalQuery','personalRun','personalLocate','personalQueryStatus','personalReference','personalReferenceHint','personalRegionRow','personalRegion','personalRegionResolve','personalRegionResults','personalViewList','personalViewMap','personalResults','personalMap','personalDiagnostics','personalDiagnosticsCount','personalDiagnosticsBody','personalCalendarEditModal','personalCalendarEditHeading','personalCalendarEditClose','personalCalendarEditTitle','personalCalendarEditStart','personalCalendarEditEnd','personalCalendarEditLocation','personalCalendarEditDescription','personalCalendarEditCancel','personalCalendarEditPreview','personalActionModal','personalActionTitle','personalActionRisk','personalActionState','personalActionPreview','personalActionExpiry','personalActionClose','personalActionCancel','personalActionApprove','personalActionExecute','settingsBtn','settings','settingsContext','settingsFooter','settingsFooterTitle','settingsFooterHint','settingsSave','settingsHelpBtn','helpSheet','helpSheetTitle','helpSheetBody','helpSheetClose','setSearch','setSearchToggle','setSection','setLang','setLinkOpenMode','setUiScale','setUiMotion','setAgent','setModel','setEffort','geminiModelTools','geminiModelInput','validateModel','modelValidation','setFastMode','setVoice','voiceCatalog','setContinue','setContinueSec','setSilenceSec','setSmartEnd','setVoiceAgent','setVoiceModel','setVoiceEffort','setVoiceFastMode','setVoiceEscalate','setVoiceGateLevel','setListenMode','listenOpts','setAudioMode','setAudioDays','setAudioHubMb','setAudioDeviceMb',
+      'newSess','searchBtn','digestBtn','workBtn','cockpitBtn','workBadge','personalBtn','newsBtn','railToggleBtn','railPresenceDot','railPresenceLabel','treeBtn','treePanel','treeClose','treeMax','treeBack','treeForward','treeUp','treeHome','treeHomeNav','treeAddressForm','treeAddress','treeAddressGo','treeStatus','treeRootPath','treeRootSelect','treeAddRoot','treeRemoveRoot','treeRefresh','treeQuickLinks','treeBody','workspaceMenu','workPanel','workClose','workBack','workMax','workLive','workTree','workMachine','workSession','workAgent','workCrumb','workNodeTitle','workNodeState','workQueue','workDetailBody','workMore','workNew','workAnnounce','cockpitPanel','cockpitClose','cockpitPrefsBtn','cockpitPrefs','cockpitEyebrow','cockpitTitle','cockpitMeta','cockpitPresence','cockpitPresenceGlyph','cockpitVoiceState','cockpitPresenceTitle','cockpitPresenceCopy','cockpitStatusCode','cockpitListen','cockpitNext','cockpitSessionCount','cockpitActivityCount','cockpitIdeState','cockpitSessions','cockpitActivity','cockpitBriefingMeta','cockpitBriefingGrid','termBtn','termMenuBtn','termPanel','termTabs','termBody','termEmpty','termMeta','termNew','termMax','termClose','fleetBody','tskConns','tskBindings','tskMcp','tskAddConn','solutionBtn','solutionName','solutionBar','solBarMode','solBarMeta','solBarOff','solutionChars','canvasModal','canvasTitle','canvasBody','canvasClose','sumHdr','tabRec','tabFiles','recPane','filesPane','recCnt','filesCnt','filesMore','qrImg','qrUrl','searchModal','searchInput','searchResults','searchGo','searchClose','sfAgent','sfDays','sfProject','sfMachine','searchStatus','memoryModal','memoryTarget','memoryNote','memoryMeta','memoryCancel','memoryApply','personalModal','personalModalTitle','personalClose','personalPurpose','personalQuery','personalRun','personalLocate','personalQueryStatus','personalReference','personalReferenceHint','personalRegionRow','personalRegion','personalRegionResolve','personalRegionResults','personalViewList','personalViewMap','personalResults','personalMap','personalDiagnostics','personalDiagnosticsCount','personalDiagnosticsBody','personalCalendarEditModal','personalCalendarEditHeading','personalCalendarEditClose','personalCalendarEditTitle','personalCalendarEditStart','personalCalendarEditEnd','personalCalendarEditLocation','personalCalendarEditDescription','personalCalendarEditCancel','personalCalendarEditPreview','personalActionModal','personalActionTitle','personalActionRisk','personalActionState','personalActionPreview','personalActionExpiry','personalActionClose','personalActionCancel','personalActionApprove','personalActionExecute','settingsBtn','settings','settingsContext','settingsFooter','settingsFooterTitle','settingsFooterHint','settingsSave','settingsHelpBtn','helpSheet','helpSheetTitle','helpSheetBody','helpSheetClose','setSearch','setSearchToggle','setSection','setLang','setLinkOpenMode','setUiScale','setUiMotion','setAgent','setModel','setEffort','geminiModelTools','geminiModelInput','validateModel','modelValidation','setFastMode','setVoice','voiceCatalog','setContinue','setContinueSec','setSilenceSec','setSmartEnd','setVoiceAgent','setVoiceModel','setVoiceEffort','setVoiceFastMode','setVoiceEscalate','setVoiceGateLevel','setListenMode','listenOpts','setAudioMode','setAudioDays','setAudioHubMb','setAudioDeviceMb',
       'setWake','setWakeModel','wakePhraseHint','wakeStatus','mobileWakeMode','wakeTriggerValue','setNoise','setPush','setBioLock','setGate','setSlash','personalEnabled','personalPaused','personalContextPolicyAlert','personalLocationMode','personalPrecision','personalSettingsLocate','personalLocationStatus','personalNativeStatus','personalProactiveEnabled','personalProactiveStatus','personalProactivePolicyStatus','personalDisabledKinds','personalQuietStart','personalQuietEnd','personalMaxPerDay','personalCooldown','personalMinScore','personalSave','personalOpenQuery','personalSourceList','personalConsentList','personalSourceForm','personalSourceType','personalSourceLabel','personalSourceEndpoint','personalSourceSecret','personalSourceResources','personalSourceActions','personalSourceHint','personalSourceDiscovery','personalSourceAdvanced','personalSourceCertification','personalSourceFormat','personalSourceAccessRow','personalSourceAccess','personalSourceTimeZone','personalSourceAttribution','personalSourcePurposes','personalSourceArgs','personalSourceCwd','personalSourceAttributes','personalSourceServiceFields','personalSourceOutputSchemaRow','personalSourceOutputSchema','personalSourceEnvGroup','personalSourceEnvName','personalSourceEnvValue','personalSourceEnvAdd','personalSourceEnvList','personalSourceRemoteHttps','personalSourceEnabled','personalSourceSave','personalSourceReset','personalDataSummary','personalDataCategories','personalFavoriteList','personalFavoriteLabel','personalFavoriteAddress','personalFavoriteAliases','personalFavoritePurposes','personalFavoriteLat','personalFavoriteLng','personalFavoriteGeofence','personalFavoriteGeofenceRadius','personalFavoriteEnter','personalFavoriteExit','personalGeofenceStatus','personalFavoriteFindAddress','personalFavoriteAddressResults','personalFavoriteLocationStatus','personalFavoriteLocate','personalFavoriteReset','personalFavoriteSave','personalVehicleList','personalVehicleForm','personalVehicleId','personalVehicleLabel','personalVehicleConnectors','personalVehicleMaxPower','personalVehicleRange','personalVehicleMinPower','personalVehicleOperators','personalVehicleDefault','personalVehicleReset','personalVehicleSave','personalPreferenceList','personalPreferenceKey','personalPreferenceValue','personalPreferencePolarity','personalPreferencePurpose','personalPreferenceExpires','personalPreferenceEditorNote','personalPreferenceReset','personalPreferenceSave','personalObservationsDays','personalDecisionsDays','personalInferencesDays','personalKeepRawLocation','personalRetentionSave','personalExport','personalPrune','personalErase','personalEraseCategory','personalEraseCategoryButton','policySettings','policyNote','setPolicyMode','setPolicyMemoryTarget','setPolicyRisk','setPolicyUnknown','setPolicyCost','setPolicyTokens','setPolicyRepoWrites','setPolicyDiff','setPolicyAutoplay','setPolicyBackground','setPolicyPersonalContext','setPolicyProject','setPolicySession','setPolicyOverrides','pushCfg','pushDone','pushError','pushMachine','pushMode','pushEvery','pushEveryRow','pushStatus','pushRefresh','pushTest','routinesSection','routinesList','rtName','rtPrompt','rtRunner','rtAgent','rtModel','rtEffort','rtCwd','rtBrowse','rtCron','rtCronHelp','rtCronExamples','rtSpeak','rtCancel','rtAdd','spkList','setEnroll','executionSettings','setExecEnabled','setExecRetention','setExecMaxEvents','setExecConcurrency','setExecDepth','setExecDefaultWrite','setExecWorktree','execCfgNote','frameworkSettings','setFwPref','setFwAutoFlow','setFwApplyInstr','fwSeed','fwImport','fwNewFile','fwVersion','fwPublish','fwStatus','fwHealth','fwInventory','fwRefresh','fwLog','fwLogClear','fwEditModal','fwEditTitle','fwEditDirty','fwEditPathRow','fwEditPath','fwEditFinding','fwEditWrap','fwEditGutter','fwEditBody','fwEditDelete','fwEditCancel','fwEditSave','fwEditFmt','fwEditWrapBtn','fwEditMax','fwEditClose','fwEditView','fwDiffModal','fwDiffTitle','fwDiffClose','fwDiffBody','fwZip','fwZipBtn','fwGh','fwGhBtn','fwDir','fwDirBtn','fwTplBtn','fwReset','fwUpdates','fwCatBtn','fwCatalog','fwWfBtn','fwWorkflows','fwSources','fwPreview','fwPreviewTitle','fwPreviewBody','fwPreviewForceRow','fwPreviewForce','fwPreviewMode','fwPreviewApply','fwPreviewCancel','fallbackSettings','fallbackEnabled','fallbackAgent','fallbackModel','fallbackEffort','fallbackSave','fallbackBlocks','logSettings','logEnabled','logLevel','logRetention','logMaxMb','logSave','setCancel','setClose','setX','composer','input','cmdPop','mic','micCancel','attach','file','attachRow','wfRun','wfStepBtn','wfStepName','bgJobs','queueRow','scrollBtn','usage','limit','sendBtn','stopBtn',
       'secRole','secTtl','secGen','secOut','secInvites','secDevices','secRevokeAll','secInviteLabel',
       'secRunLabel','secRunGen','secRunOut','secRunners',
@@ -2086,7 +2086,7 @@
     // Painel de arquivo com DOIS modos: diff (só a alteração) e arquivo completo (igual no chat).
     // curFileDiffable = há um diff pra mostrar (aberto por uma edição, numa sessão). Guardado pra
     // o toggle poder recarregar o outro modo sem reabrir.
-    let curFilePath='', curFileRootId='', curFileRunnerId='', curFileView='full', curFileDiffable=false, curFileLine=0;
+    let curFilePath='', curFileRootId='', curFileRunnerId='', curFileView='full', curFileDiffable=false, curFileLine=0, curFileExplorer=false;
     let curFileFmt=(cfg.fileFmt==='raw')?'raw':'fmt', lastFileMsg=null, curFileSig='', fileLastLoadAt=0;
     const isMdName=(n)=>/\.(md|markdown|mdx)$/i.test(n||'');
     // Markdown → HTML seguro: escapa TUDO primeiro (conteúdo do repo é não-confiável) e só então
@@ -2184,16 +2184,16 @@
     if(E.tabChatBtn) E.tabChatBtn.onclick=()=>{ APP().classList.add('tab-chat'); E.tabChatBtn.classList.add('on'); E.tabFileBtn&&E.tabFileBtn.classList.remove('on'); };
     if(E.tabFileBtn) E.tabFileBtn.onclick=()=>{ APP().classList.remove('tab-chat'); E.tabFileBtn.classList.add('on'); E.tabChatBtn&&E.tabChatBtn.classList.remove('on'); };
     function fileNorm(p){ return String(p||'').replace(/\\/g,'/').replace(/\/+$/,''); }
-    function fileMatchesOpen(path,rootId){ if(rootId&&curFileRootId&&String(rootId)!==String(curFileRootId))return false; const a=fileNorm(path), b=fileNorm(curFilePath); return !!a && !!b && (a===b || a.endsWith('/'+b) || b.endsWith('/'+a)); }
+    function fileMatchesOpen(path,rootId,runnerId){ if(rootId&&curFileRootId&&String(rootId)!==String(curFileRootId))return false; if(runnerId&&curFileRunnerId&&String(runnerId)!==String(curFileRunnerId))return false; const a=fileNorm(path), b=fileNorm(curFilePath); return !!a && !!b && (a===b || a.endsWith('/'+b) || b.endsWith('/'+a)); }
     function fileSig(m){ return [m&&m.path||'', m&&m.mtimeMs!=null?m.mtimeMs:'', m&&m.size!=null?m.size:'', m&&m.truncated?'t':'', m&&m.image?'i':'', m&&m.error||''].join('|'); }
     function diffSig(m){ return [m&&m.path||'', m&&m.adds||0, m&&m.dels||0, (m&&m.rows||[]).map(r=>(r.t||'')+':'+(r.s||'')).join('\n'), m&&m.error||''].join('|'); }
     function fileOverlayCoversTree(){ return typeof matchMedia==='function' && matchMedia('(max-width:820px)').matches; }
-    function openFile(path,action,opts){ if(typeof findRegion!=='undefined')findRegion='file'; const keep=!!(opts&&opts.keepWork); if(E.workPanel&&!E.workPanel.classList.contains('hidden')&&!keep)closeWorkPanel(); if(!keep&&fileOverlayCoversTree()&&E.treePanel&&!E.treePanel.classList.contains('hidden'))closeTree(); setWorkFileSplit(keep); E.filePanel.classList.remove('hidden'); markFileOpen(); APP().classList.remove('tab-chat'); if(E.tabFileBtn){E.tabFileBtn.classList.add('on');E.tabChatBtn&&E.tabChatBtn.classList.remove('on');} E.fileName.textContent=path.split(/[\\/]/).pop()||path; E.fileName.title=path;
-      curFilePath=path; curFileRootId=String(opts&&opts.rootId||''); curFileRunnerId=String(opts&&opts.runnerId||treeRunner()||sessionRunner()||''); curFileLine=Math.max(0,Number(opts&&opts.line)||0); curFileDiffable=(action==='edit' && !!currentSession); curFileView=curFileDiffable?'diff':'full'; if(E.fileGitBar)E.fileGitBar.classList.add('hidden'); if(E.fileGitCommitSelect)E.fileGitCommitSelect.remove();
+    function openFile(path,action,opts){ if(typeof findRegion!=='undefined')findRegion='file'; const keep=!!(opts&&opts.keepWork), existingTab=opts&&opts.edTab?edTabs.find(t=>t.id===opts.edTab):null; if(E.workPanel&&!E.workPanel.classList.contains('hidden')&&!keep)closeWorkPanel(); if(!keep&&fileOverlayCoversTree()&&E.treePanel&&!E.treePanel.classList.contains('hidden'))closeTree(); setWorkFileSplit(keep); E.filePanel.classList.remove('hidden'); markFileOpen(); APP().classList.remove('tab-chat'); if(E.tabFileBtn){E.tabFileBtn.classList.add('on');E.tabChatBtn&&E.tabChatBtn.classList.remove('on');} E.fileName.textContent=path.split(/[\\/]/).pop()||path; E.fileName.title=path;
+      curFilePath=path; curFileRootId=String(opts&&opts.rootId||existingTab&&existingTab.rootId||''); curFileRunnerId=String(opts&&opts.runnerId||existingTab&&existingTab.runnerId||treeRunner()||sessionRunner()||''); curFileExplorer=!!(opts&&opts.explorer)||!!(existingTab&&existingTab.explorer); curFileLine=Math.max(0,Number(opts&&opts.line)||0); curFileDiffable=(action==='edit' && !!currentSession && !curFileExplorer); curFileView=curFileDiffable?'diff':'full'; if(E.fileGitBar)E.fileGitBar.classList.add('hidden'); if(E.fileGitCommitSelect)E.fileGitCommitSelect.remove();
       if(edOnOpenFile(path,opts))return; // F3: aba em edição mostra o editor (sem reler)
       renderFileViewBtns(); loadFileView(); }
     function loadFileView(opts){ const silent=!!(opts&&opts.silent); fileLastLoadAt=Date.now(); if(!silent){ curFileSig=''; E.fileStat.textContent=''; E.fileMeta.textContent=curFilePath; E.fileBody.className='filebody plain'; E.fileBody.textContent='Carregando…'; }
-      if(curFileView==='diff' && curFileDiffable){ tx({t:'readdiff',sessionId:currentSession,path:curFilePath,rootId:curFileRootId||undefined}); } else { tx({t:'readfile',runnerId:curFileRunnerId||sessionRunner(),path:curFilePath,cwd:curCwd,rootId:curFileRootId||undefined,...edReadExtra()}); } }
+      if(curFileView==='diff' && curFileDiffable){ tx({t:'readdiff',sessionId:currentSession,path:curFilePath,rootId:curFileRootId||undefined}); } else { tx({t:'readfile',runnerId:curFileRunnerId||sessionRunner(),path:curFilePath,cwd:curCwd,rootId:curFileRootId||undefined,explorer:curFileExplorer||undefined,...edReadExtra()}); } }
     function renderFileViewBtns(){ if(!E.fileView)return; E.fileView.classList.toggle('hidden',!curFileDiffable); // sem diff → sem toggle (só arquivo)
       E.fileView.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===curFileView)); }
     if(E.fileView) E.fileView.querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(curFileView===b.dataset.v)return; curFileView=b.dataset.v; renderFileViewBtns(); loadFileView(); });
@@ -2259,7 +2259,7 @@
           push(cls,w); i=j; prev=REGEX_KW.has(w)?w:'w'; continue; }
         out+=hlEsc(c); if(!/\s/.test(c))prev=c; i++; }
       return out; }
-    function showFile(m,opts){ if(E.filePanel.classList.contains('hidden')||!fileMatchesOpen(m.path,m.rootId))return; const sig=fileSig(m); if(!(opts&&opts.force)&&sig&&sig===curFileSig)return; curFileSig=sig; curFilePath=m.path||curFilePath; E.fileName.textContent=m.name||(m.path||'').split(/[\\/]/).pop()||'arquivo'; E.fileName.title=m.path||''; E.fileStat.textContent=''; E.fileBody.className='filebody plain';
+    function showFile(m,opts){ if(E.filePanel.classList.contains('hidden')||!fileMatchesOpen(m.path,m.rootId,m.runnerId))return; const sig=fileSig(m); if(!(opts&&opts.force)&&sig&&sig===curFileSig)return; curFileSig=sig; curFilePath=m.path||curFilePath; E.fileName.textContent=m.name||(m.path||'').split(/[\\/]/).pop()||'arquivo'; E.fileName.title=m.path||''; E.fileStat.textContent=''; E.fileBody.className='filebody plain';
       if(m.error){ E.fileMeta.textContent=m.path||''; E.fileBody.textContent='⚠ '+m.error; return; }
       const kb=m.size?(m.size<1024?m.size+' B':(m.size/1024).toFixed(1)+' KB'):''; E.fileMeta.textContent=(m.path||'')+(kb?' · '+kb:'')+(m.truncated?' · (primeiros 512KB)':'');
       if(m.image&&m.content){ const src='data:'+(m.mime||'image/*')+';base64,'+m.content; E.fileBody.className='filebody plain'; E.fileBody.innerHTML='';
@@ -2419,7 +2419,7 @@
       if(want && fileLayoutHeld==null && cfg.fileLayout!=='tabs'){ fileLayoutHeld=cfg.fileLayout; applyFileLayout('tabs',true); }
       else if(!want && fileLayoutHeld!=null){ const back=fileLayoutHeld; fileLayoutHeld=null; applyFileLayout(back,true); } }
     function edActiveText(){ const t=edActive(); return t&&t.mode==='edit'&&t.cm&&!E.filePanel.classList.contains('hidden')?t.cm.text('\n'):null; }
-    function edReadExtra(){ const t=edActive(); return { ...(t&&t.runnerId&&t.runnerId!==(routedMachine||'local')?{runnerId:t.runnerId}:{}), ...(curFileRootId?{rootId:curFileRootId}: {}) }; }
+    function edReadExtra(){ const t=edActive(); return { ...(t&&t.runnerId&&t.runnerId!==(routedMachine||'local')?{runnerId:t.runnerId}:{}), ...(curFileRootId?{rootId:curFileRootId}: {}), ...(curFileExplorer?{explorer:true}: {}) }; }
     function edOwnsKey(e){ return !!(EDX.host && e && e.target && EDX.host.contains && EDX.host.contains(e.target)); }
     function edDetectText(tab,raw){ let text=String(raw||''); tab.bom=text.charCodeAt(0)===0xFEFF; if(tab.bom) text=text.slice(1);
       const crlf=(text.match(/\r\n/g)||[]).length, lf=(text.match(/(^|[^\r])\n/g)||[]).length, cr=(text.match(/\r(?!\n)/g)||[]).length;
@@ -2427,8 +2427,8 @@
     // Chamado por openFile(): cria/ativa a aba. Aba em modo Editar mostra o editor e NÃO relê o arquivo.
     function edOnOpenFile(path,opts){ const byId=opts&&opts.edTab?edTabs.find(t=>t.id===opts.edTab):null;
       const rid=byId?byId.runnerId:String(opts&&opts.runnerId||treeRunner()); let tab=byId||edFind(path,rid);
-      const fresh=!tab; if(!tab){ tab={id:'t'+(++edSeq), path, abs:'', name:String(path).split(/[\\/]/).pop()||path, runnerId:rid, rootId:curFileRootId||'', cwd:curCwd||'', mode:'view', dirty:false}; edTabs.push(tab); edTrim(); }
-      else if(curFileRootId) tab.rootId=curFileRootId;
+      const fresh=!tab; if(!tab){ tab={id:'t'+(++edSeq), path, abs:'', name:String(path).split(/[\\/]/).pop()||path, runnerId:rid, rootId:curFileRootId||'', cwd:curCwd||'', explorer:!!(opts&&opts.explorer), mode:'view', dirty:false}; edTabs.push(tab); edTrim(); }
+      else { if(opts&&Object.prototype.hasOwnProperty.call(opts,'explorer'))tab.explorer=!!opts.explorer; if(curFileRootId) tab.rootId=curFileRootId; }
       if(tab.mode!=='edit' && (edIntent || (fresh && edEditing()))){ tab.autoEdit=true; edIntent=false; }
       edActiveId=tab.id;
       if(tab.mode==='edit'&&tab.cm){ edShowEditor(tab); if(opts&&opts.line) tab.cm.gotoLine(opts.line); return true; }
@@ -2436,12 +2436,12 @@
     function edTrim(){ while(edTabs.length>ED_MAX_TABS){ const i=edTabs.findIndex(t=>t.id!==edActiveId && t.mode!=='edit'); if(i<0)break; edTabs.splice(i,1); } }
     function edShowViewer(){ E.filePanel.classList.remove('editing'); edTabs.forEach(t=>{ if(t.host)t.host.classList.add('hidden'); }); edRenderBanner(); edRenderTabs(); edRenderButtons(); syncEditMainArea(); }
     function edShowEditor(tab){ E.filePanel.classList.add('editing'); edTabs.forEach(t=>{ if(t.host)t.host.classList.toggle('hidden',t!==tab); });
-      curFilePath=tab.abs||tab.path; curFileRootId=tab.rootId||curFileRootId||''; curFileView='full'; curFileDiffable=false; renderFileViewBtns(); annoTeardown();
+      curFilePath=tab.abs||tab.path; curFileRootId=tab.rootId||curFileRootId||''; curFileExplorer=!!tab.explorer; curFileView='full'; curFileDiffable=false; renderFileViewBtns(); annoTeardown();
       E.fileStat.textContent=''; edRenderTitle(); edRenderBanner(); edRenderTabs(); edRenderButtons(); syncEditMainArea(); }
     function edRenderTitle(){ const t=edActive(); if(!t||t.mode!=='edit')return; E.fileName.textContent=(t.dirty?'● ':'')+t.name; E.fileName.title=t.abs||t.path;
       const kb=t.size!=null?(t.size<1024?t.size+' B':(t.size/1024).toFixed(1)+' KB'):'';
       E.fileMeta.textContent=(t.abs||t.path)+(kb?' · '+kb:'')+' · '+(t.cm?t.cm.language:'')+' · '+(t.eol==='\r\n'?'CRLF':'LF')+(t.mixedEol?' (finais de linha mistos: salva como '+(t.eol==='\r\n'?'CRLF':'LF')+')':'')+(t.runnerId&&t.runnerId!=='local'?' · máquina '+((machines.find(m=>m.id===t.runnerId)||{}).label||t.runnerId):''); }
-    function edEditBlock(tab){ if(!edOwner()) return 'só o dono pode editar arquivos';
+    function edEditBlock(tab){ if(tab&&tab.explorer) return 'arquivos fora dos projetos autorizados são somente leitura'; if(!edOwner()) return 'só o dono pode editar arquivos';
       if(!edMachineOk(tab.runnerId)) return 'esta máquina precisa ser atualizada (protocolo '+ED_MIN_PROTO+') para editar';
       const m=lastFileMsg&&fileMatchesOpen(lastFileMsg.path)?lastFileMsg:null; if(!m||curFileView==='diff') return '';
       if(m.error) return m.error; if(m.image) return 'imagem não é editável aqui'; if(m.truncated) return 'arquivo maior que 512 KB — só dá para ver o começo';
@@ -2467,7 +2467,7 @@
     function edDisposeEditor(tab){ if(tab.cm){ try{ tab.cm.destroy(); }catch(e){} tab.cm=null; } if(tab.host){ tab.host.remove(); tab.host=null; } tab.mode='view'; tab.dirty=false; tab.diskChanged=null; }
     // pede uma leitura FRESCA do arquivo da aba (na máquina da aba) e resolve com o `filecontent`
     function edFetch(tab){ return new Promise(res=>{ const w={tab,res,timer:0}; w.timer=setTimeout(()=>{ const k=edWaiters.indexOf(w); if(k>=0)edWaiters.splice(k,1); res(null); },15000); edWaiters.push(w);
-      if(!tx({t:'readfile',path:tab.abs||tab.path,cwd:tab.cwd||curCwd||undefined,runnerId:tab.runnerId,rootId:tab.rootId||curFileRootId||undefined})){ clearTimeout(w.timer); edWaiters.splice(edWaiters.indexOf(w),1); res(null); } }); }
+      if(!tx({t:'readfile',path:tab.abs||tab.path,cwd:tab.cwd||curCwd||undefined,runnerId:tab.runnerId,rootId:tab.rootId||curFileRootId||undefined,explorer:tab.explorer||undefined})){ clearTimeout(w.timer); edWaiters.splice(edWaiters.indexOf(w),1); res(null); } }); }
     async function edEnterEdit(){ const tab=edActive(); if(!tab||tab.mode==='edit')return;
       const why=edEditBlock(tab); if(why){ toast('✏️ Não dá para editar: '+why); return; }
       if(EDX.edit){ EDX.edit.classList.add('off'); EDX.edit.innerHTML='⏳<span class="lbl"> Abrindo…</span>'; }
@@ -2510,8 +2510,9 @@
     // `filecontent` chegou (o polling do visualizador ou um edFetch): acorda quem esperava e detecta
     // mudança no disco DURANTE a edição. Sem alterações locais o editor acompanha o disco sozinho.
     function edOnFileContent(m){ if(!m)return;
-      for(let i=edWaiters.length-1;i>=0;i--){ const w=edWaiters[i]; if(edSamePath(m.path,w.tab.abs||w.tab.path)){ clearTimeout(w.timer); edWaiters.splice(i,1); w.res(m); } }
-      edTabs.forEach(tab=>{ if(tab.mode!=='edit'||!tab.cm||tab.saving||m.error||m.mtimeMs==null||!edSamePath(m.path,tab.abs||tab.path))return;
+      const sameRunner=(tab)=>!m.runnerId||!tab.runnerId||String(m.runnerId)===String(tab.runnerId);
+      for(let i=edWaiters.length-1;i>=0;i--){ const w=edWaiters[i]; if(sameRunner(w.tab)&&edSamePath(m.path,w.tab.abs||w.tab.path)){ clearTimeout(w.timer); edWaiters.splice(i,1); w.res(m); } }
+      edTabs.forEach(tab=>{ if(tab.mode!=='edit'||!tab.cm||tab.saving||m.error||m.mtimeMs==null||!sameRunner(tab)||!edSamePath(m.path,tab.abs||tab.path))return;
         if(m.mtimeMs===tab.mtimeMs&&m.size===tab.size){ if(tab.diskChanged){ tab.diskChanged=null; edRenderBanner(); } return; }
         if(!tab.dirty&&typeof m.content==='string'&&!m.truncated&&!m.readOnlyReason&&!m.image){ edApplyDisk(tab,m); toast('🔄 “'+tab.name+'” mudou no disco — o editor foi atualizado.',{duration:3500}); return; }
         if(!tab.dirty&&(m.truncated||m.readOnlyReason)){ toast('“'+tab.name+'” mudou no disco e não é mais editável: '+(m.readOnlyReason||'grande demais')); edLeaveEdit(tab,true); return; }
@@ -3841,7 +3842,8 @@
     E.cwdBtn.onclick=()=>{ if(curStarted||curNative)return; togglePop(E.cwdBtn,buildFolderPop); };
     // ---------- Explorer de workspace: raízes explícitas, eventos, operações e Git ----------
     let treeMode=false, treeRootId='', treePath='', treeClipboard=null, treeReloadTimer=0, treeCandidates=[];
-    const treePending=new Map(), workspaceStates=new Map(), workspacePending=new Map(), workspaceSeq=new Map(), gitPending=new Map();
+    let explorerPath='', explorerParent='', explorerRunner='', explorerActiveReq='', explorerSelectedPath='', explorerHistory=[], explorerHistoryIndex=-1, explorerSelectedRow=null;
+    const treePending=new Map(), explorerPending=new Map(), workspaceStates=new Map(), workspacePending=new Map(), workspaceSeq=new Map(), gitPending=new Map();
     function treeJoin(base,name){ const sep=String(base).includes('\\')?'\\':'/'; return String(base).replace(/[\\/]$/,'')+sep+String(name).replace(/^[\\/]+/,''); }
     function treeRunner(){ return routedMachine||sessionRunner()||'local'; }
     function workspaceReq(kind, payload){ const reqId=uid(); workspacePending.set(reqId,{kind,...payload}); const ok=tx({t:kind,reqId,runnerId:payload.runnerId||treeRunner(),...payload}); if(!ok){workspacePending.delete(reqId);toast('Sem conexão com a máquina.');} return ok; }
@@ -3879,7 +3881,7 @@
         if(treeCandidates.length){ const group=document.createElement('optgroup'); group.label='Projetos encontrados nas sessões'; treeCandidates.forEach((candidate,index)=>{ const o=document.createElement('option'); o.value='candidate:'+index; o.textContent='＋ '+candidate.label; o.title=candidate.path+(candidate.title&&candidate.title!==candidate.path?' · '+candidate.title:''); group.appendChild(o); }); E.treeRootSelect.appendChild(group); }
         E.treeRootSelect.disabled=!roots.length&&!treeCandidates.length;
       }
-      if(E.treeQuickLinks){ E.treeQuickLinks.innerHTML=''; (state.quickLinks||[]).slice(0,12).forEach(link=>{ const b=document.createElement('button'); b.type='button'; b.textContent='↗ '+link.label; b.title=link.path+' · '+link.useCount+' uso(s)'; b.onclick=()=>{ const root=rootForPath(state,link.path); if(!root){toast('Este link não pertence mais a uma raiz adicionada.');return;} treeRootId=root.id; treePath=link.path; workspaceReq('workspace_link_set',{path:link.path,label:link.label,rootId:root.id}); openTreeRoot(root.id,link.path); }; E.treeQuickLinks.appendChild(b); }); }
+      if(E.treeQuickLinks){ E.treeQuickLinks.innerHTML=''; (state.quickLinks||[]).slice(0,12).forEach(link=>{ const b=document.createElement('button'); b.type='button'; b.textContent='↗ '+link.label; b.title=link.path+' · '+link.useCount+' uso(s)'; b.onclick=()=>{ const root=rootForPath(state,link.path); if(!root){toast('Este link não pertence mais a uma raiz adicionada.');return;} treeRootId=root.id; treePath=link.path; workspaceReq('workspace_link_set',{path:link.path,label:link.label,rootId:root.id}); if(treeMode)explorerNavigate(link.path,{push:true}); else openTreeRoot(root.id,link.path); }; E.treeQuickLinks.appendChild(b); }); }
       if(root&&E.treeRootPath){ E.treeRootPath.textContent=treePath||root.path; E.treeRootPath.title=treePath||root.path; }
     }
     function makeFolderNode(fullpath,label,depth,rootId){
@@ -3912,7 +3914,68 @@
     function treeSelectFile(row){ E.treeBody.querySelectorAll('.trow.tsel').forEach(x=>x.classList.remove('tsel')); if(row)row.classList.add('tsel'); }
     function treeRootName(path){ return String(path||'').split(/[\\/]/).filter(Boolean).pop()||path; }
     function openTreeRoot(rootId,startPath){ const state=workspaceState(), root=(state&&state.roots||[]).find(r=>r.id===rootId); if(!root)return; treeRootId=root.id; treePath=startPath||root.path; renderWorkspaceHeader(); E.treeRootPath.textContent=treePath; E.treeRootPath.title=treePath; E.treeBody.innerHTML=''; const node=makeFolderNode(treePath,treeRootName(treePath),0,root.id); E.treeBody.append(node.row,node.children); toggleFolder(node); }
-    function reloadTreeRoot(){ if(!treeMode||!treeRootId)return; openTreeRoot(treeRootId,treePath); }
+    function reloadTreeRoot(){ if(!treeMode||!treeRootId)return; if(typeof explorerNavigate==='function'){ explorerNavigate(explorerPath||treePath,{push:false}); return; } openTreeRoot(treeRootId,treePath); }
+    function explorerStatus(text,kind){ if(!E.treeStatus)return; E.treeStatus.textContent=String(text||''); E.treeStatus.className='explorer-status'+(kind?' '+kind:''); }
+    function explorerState(){ return workspaceStates.get(explorerRunner||treeRunner())||null; }
+    function explorerRoot(path){ return rootForPath(explorerState(),path); }
+    function explorerSyncNav(){
+      if(E.treeBack)E.treeBack.disabled=explorerHistoryIndex<=0;
+      if(E.treeForward)E.treeForward.disabled=explorerHistoryIndex<0||explorerHistoryIndex>=explorerHistory.length-1;
+      if(E.treeUp)E.treeUp.disabled=!explorerParent||explorerParent===explorerPath;
+    }
+    function explorerRemember(path){
+      const p=String(path||'');
+      if(explorerHistoryIndex>=0&&explorerHistory[explorerHistoryIndex]===p)return;
+      explorerHistory=explorerHistory.slice(0,explorerHistoryIndex+1); explorerHistory.push(p); explorerHistoryIndex=explorerHistory.length-1; explorerSyncNav();
+    }
+    function explorerNavigate(path,opts){
+      opts=opts||{}; const runner=String(opts.runnerId||explorerRunner||treeRunner()||'local'), requested=String(path||''); explorerRunner=runner;
+      if(opts.push!==false)explorerRemember(requested);
+      const reqId=uid(); explorerActiveReq=reqId; explorerPending.set(reqId,{reqId,path:requested,runnerId:runner}); explorerStatus('Carregando '+(requested||'a pasta inicial')+'…','busy');
+      E.treeBody.innerHTML='<div class="tempty">Carregando…</div>';
+      const frame={t:'listdir',reqId,runnerId:runner,path:requested||undefined,files:true,explorer:true};
+      if(!tx(frame)){ explorerPending.delete(reqId); explorerStatus('Não foi possível conectar à máquina.','error'); E.treeBody.innerHTML='<div class="tempty">⚠ Sem conexão com a máquina.</div>'; return false; }
+      return true;
+    }
+    function explorerSelectRow(row,path){ if(explorerSelectedRow&&explorerSelectedRow.classList)explorerSelectedRow.classList.remove('selected'); explorerSelectedRow=row||null; explorerSelectedPath=String(path||''); if(row&&row.classList)row.classList.add('selected'); }
+    function explorerOpen(path){ const root=explorerRoot(path), runner=explorerRunner||treeRunner(); openFile(path,'read',{runnerId:runner,rootId:root&&root.id||'',explorer:!root}); }
+    function explorerRow(path,name,isDirectory,root){
+      const row=document.createElement('div'); row.className='explorer-row'; row.tabIndex=0; row.dataset.path=path; row.dataset.directory=isDirectory?'1':'0'; row.title=path;
+      const icon=document.createElement('span'); icon.className='explorer-icon'; icon.textContent=isDirectory?'📁':'📄';
+      const label=document.createElement('span'); label.className='explorer-name'; label.textContent=name;
+      const meta=document.createElement('span'); meta.className='explorer-meta'; meta.textContent=isDirectory?'Pasta':'Arquivo'; row.append(icon,label,meta);
+      row.onclick=()=>explorerSelectRow(row,path);
+      row.ondblclick=()=>isDirectory?explorerNavigate(path,{push:true}):explorerOpen(path);
+      row.onkeydown=(ev)=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); if(isDirectory)explorerNavigate(path,{push:true}); else explorerOpen(path); } };
+      row.oncontextmenu=(ev)=>{
+        ev.preventDefault(); ev.stopPropagation(); explorerSelectRow(row,path);
+        if(root)workspaceContextMenu(ev,{fullpath:path,rootId:root.id,row,isDirectory},isDirectory);
+        else if(!isDirectory){ const menu=E.workspaceMenu; if(!menu)return; workspaceCloseMenu(); menu.innerHTML=''; menu.appendChild(workspaceMenuButton('Abrir arquivo',()=>explorerOpen(path))); menu.classList.remove('hidden'); menu.style.left=Math.min(ev.clientX,window.innerWidth-290)+'px'; menu.style.top=Math.min(ev.clientY,window.innerHeight-160)+'px'; }
+      };
+      return row;
+    }
+    function explorerRender(m,pending){
+      if(pending&&pending.reqId!==explorerActiveReq){ explorerPending.delete(pending.reqId); return; }
+      const path=String(m.path||pending&&pending.path||''); explorerRunner=String(m.runnerId||pending&&pending.runnerId||explorerRunner||treeRunner()); explorerPath=path; explorerParent=String(m.parent||''); treePath=path; treeRootId=(explorerRoot(path)||{}).id||''; if(pending)explorerPending.delete(pending.reqId);
+      if(E.treeAddress)E.treeAddress.value=path; if(E.treeRootPath){ E.treeRootPath.textContent=path||'—'; E.treeRootPath.title=path; } explorerSyncNav();
+      if(m.error){ explorerStatus('⚠ '+m.error,'error'); E.treeBody.innerHTML='<div class="tempty">⚠ '+esc(String(m.error))+'</div>'; return; }
+      explorerStatus((m.files||[]).length+(m.entries||[]).length+' item(ns) · duplo clique abre · fora dos projetos: somente leitura'); E.treeBody.innerHTML='';
+      const root=explorerRoot(path), dirs=(m.entries||[]).slice().sort((a,b)=>String(a).localeCompare(String(b))), files=(m.files||[]).slice().sort((a,b)=>String(a).localeCompare(String(b)));
+      if(Array.isArray(m.drives)&&m.drives.length){ const sec=document.createElement('div'); sec.className='explorer-section'; sec.textContent='Discos'; E.treeBody.appendChild(sec); m.drives.forEach(d=>{ if(String(d).toLowerCase()===path.toLowerCase())return; const full=String(d); E.treeBody.appendChild(explorerRow(full,full,true,root)); }); }
+      if(dirs.length){ const sec=document.createElement('div'); sec.className='explorer-section'; sec.textContent='Pastas'; E.treeBody.appendChild(sec); dirs.forEach(name=>E.treeBody.appendChild(explorerRow(treeJoin(path,name),name,true,root))); }
+      if(files.length){ const sec=document.createElement('div'); sec.className='explorer-section'; sec.textContent='Arquivos'; E.treeBody.appendChild(sec); files.forEach(name=>E.treeBody.appendChild(explorerRow(treeJoin(path,name),name,false,root))); }
+      if(!dirs.length&&!files.length&&!(m.drives||[]).length){ const empty=document.createElement('div'); empty.className='tempty'; empty.textContent='(pasta vazia)'; E.treeBody.appendChild(empty); }
+    }
+    function explorerBack(){ if(explorerHistoryIndex<=0)return; explorerHistoryIndex--; explorerSyncNav(); explorerNavigate(explorerHistory[explorerHistoryIndex],{push:false}); }
+    function explorerForward(){ if(explorerHistoryIndex>=explorerHistory.length-1)return; explorerHistoryIndex++; explorerSyncNav(); explorerNavigate(explorerHistory[explorerHistoryIndex],{push:false}); }
+    function explorerUp(){ if(explorerParent&&explorerParent!==explorerPath)explorerNavigate(explorerParent,{push:true}); }
+    function explorerHome(){ const state=explorerState(), root=state&&((state.roots||[]).find(r=>r.id===treeRootId)||state.roots&&state.roots.find(r=>r.id===state.activeRootId)||state.roots&&state.roots[0]); explorerNavigate(curCwd||cfg.lastCwd||root&&root.path||'',{push:true}); }
+    function openExplorer(){
+      if(!E.treePanel.classList.contains('hidden')){ closeTree(); return; }
+      treeMode=true; treePending.clear(); explorerRunner=treeRunner(); E.treePanel.classList.remove('hidden'); E.treePanel.setAttribute('aria-hidden','false'); E.treeBody.innerHTML='<div class="tempty">Preparando o Explorer…</div>'; explorerStatus('Preparando navegação…','busy'); cfg.treeOpen=true; saveCfg(); requestWorkspaceState(explorerRunner);
+      const state=workspaceState(), root=state&&((state.roots||[]).find(r=>r.id===treeRootId)||state.roots&&state.roots.find(r=>r.id===state.activeRootId)||state.roots&&state.roots[0]), initial=explorerPath||treePath||curCwd||cfg.lastCwd||root&&root.path||'';
+      explorerNavigate(initial,{push:explorerHistoryIndex<0}); edRenderSearchBox();
+    }
     function workspaceCloseMenu(){ if(E.workspaceMenu)E.workspaceMenu.classList.add('hidden'); }
     function workspaceMenuButton(label,fn,cls){ const b=document.createElement('button'); b.type='button'; b.textContent=label; if(cls)b.className=cls; b.onclick=()=>{workspaceCloseMenu();fn();}; return b; }
     function workspaceOp(op,data,after){ const reqId=uid(); workspacePending.set(reqId,{kind:'op',after}); if(!tx({t:'workspace_op',reqId,runnerId:treeRunner(),op,...data})){workspacePending.delete(reqId);toast('Sem conexão com a máquina.');} }
@@ -3929,22 +3992,28 @@
       add('Excluir',()=>{if(confirm('Excluir “'+treeRootName(path)+'”'+(isDirectory?' e tudo dentro?':'')))workspaceOp('delete',{source:path,rootId,recursive:isDirectory},workspaceAfterMutation);},'danger');
       menu.classList.remove('hidden'); menu.style.left=Math.min(ev.clientX,window.innerWidth-290)+'px'; menu.style.top=Math.min(ev.clientY,window.innerHeight-360)+'px'; }
     document.addEventListener('pointerdown',e=>{if(E.workspaceMenu&&!E.workspaceMenu.classList.contains('hidden')&&!E.workspaceMenu.contains(e.target))workspaceCloseMenu();});
-    function closeTree(){ workspaceCloseMenu(); E.treePanel.classList.add('hidden'); treeMode=false; cfg.treeOpen=false; saveCfg(); }
+    function closeTree(){ workspaceCloseMenu(); E.treePanel.classList.add('hidden'); E.treePanel.setAttribute('aria-hidden','true'); E.treePanel.classList.remove('explorer-maximized'); treeMode=false; cfg.treeOpen=false; saveCfg(); }
     function requestWorkspaceState(runner=treeRunner()){ const reqId=uid(); workspacePending.set(reqId,{kind:'state',runnerId:runner}); if(!tx({t:'workspace_list',reqId,runnerId:runner})){workspacePending.delete(reqId);toast('Sem conexão com a máquina.');} }
-    function openTree(){ if(!E.treePanel.classList.contains('hidden')){closeTree();return;} treeMode=true; treePending.clear(); E.treePanel.classList.remove('hidden'); E.treeBody.innerHTML='<div class="tempty">Carregando raízes autorizadas…</div>'; cfg.treeOpen=true; saveCfg(); requestWorkspaceState(treeRunner()); const state=workspaceState(); if(state&&state.roots.length){const r=state.roots.find(x=>x.id===state.activeRootId)||state.roots[0];openTreeRoot(r.id,r.path);} else { const machine=machines.find(x=>x.id===treeRunner()); if(machine&&treeRunner()!=='local'&&machine.workspace!==true)E.treeBody.innerHTML='<div class="tempty">Esta máquina não oferece o Explorer. Atualize o Runner.</div>'; } edRenderSearchBox(); }
-    if(E.treeBtn) E.treeBtn.onclick=openTree;
+    function openTree(){ openExplorer(); }
+    if(E.treeBtn) E.treeBtn.onclick=openExplorer;
     if(E.treeClose) E.treeClose.onclick=closeTree;
-    if(E.treeRootSelect) E.treeRootSelect.onchange=()=>{ const value=E.treeRootSelect.value,st=workspaceState(); if(value.startsWith('candidate:')){ const candidate=treeCandidates[Number(value.slice(10))]; E.treeRootSelect.value=treeRootId||''; if(candidate)workspaceReq('workspace_add',{path:candidate.path,label:candidate.label}); return; } const r=(st&&st.roots||[]).find(x=>x.id===value); if(r){treeRootId=value;treePath=r.path;workspaceReq('workspace_activate',{rootId:value});openTreeRoot(value,r.path);} };
-    if(E.treeRefresh) E.treeRefresh.onclick=()=>{requestWorkspaceState(treeRunner());reloadTreeRoot();};
+    if(E.treeRootSelect) E.treeRootSelect.onchange=()=>{ const value=E.treeRootSelect.value,st=workspaceState(); if(value.startsWith('candidate:')){ const candidate=treeCandidates[Number(value.slice(10))]; E.treeRootSelect.value=treeRootId||''; if(candidate)workspaceReq('workspace_add',{path:candidate.path,label:candidate.label}); return; } const r=(st&&st.roots||[]).find(x=>x.id===value); if(r){treeRootId=value;treePath=r.path;workspaceReq('workspace_activate',{rootId:value}); if(treeMode)explorerNavigate(r.path,{push:true}); else openTreeRoot(value,r.path);} };
+    if(E.treeRefresh) E.treeRefresh.onclick=()=>{requestWorkspaceState(treeRunner()); if(treeMode)explorerNavigate(explorerPath||treePath||curCwd||'',{push:false}); else reloadTreeRoot();};
     if(E.treeRemoveRoot) E.treeRemoveRoot.onclick=()=>{ const st=workspaceState(),r=(st&&st.roots||[]).find(x=>x.id===treeRootId); if(r&&confirm('Remover “'+r.label+'” da lista do Explorer? Os arquivos não serão apagados.'))workspaceReq('workspace_remove',{rootId:r.id}); };
     if(E.treeAddRoot) E.treeAddRoot.onclick=async()=>{ let path=''; try{ if(window.jarvis&&window.jarvis.files&&window.jarvis.files.chooseDirectory)path=await window.jarvis.files.chooseDirectory(); }catch(e){} if(!path)path=await dialog({title:'Adicionar pasta ao Explorer',input:true,placeholder:'Caminho absoluto da pasta',okText:'Adicionar'}); if(path&&String(path).trim())workspaceReq('workspace_add',{path:String(path).trim(),label:treeRootName(String(path).trim())}); };
+    if(E.treeMax) E.treeMax.onclick=()=>{ E.treePanel.classList.toggle('explorer-maximized'); E.treeMax.title=E.treePanel.classList.contains('explorer-maximized')?'Restaurar janela':'Maximizar janela'; };
+    if(E.treeBack) E.treeBack.onclick=explorerBack;
+    if(E.treeForward) E.treeForward.onclick=explorerForward;
+    if(E.treeUp) E.treeUp.onclick=explorerUp;
+    if(E.treeHome||E.treeHomeNav){ const goHome=()=>explorerHome(); if(E.treeHome)E.treeHome.onclick=goHome; if(E.treeHomeNav)E.treeHomeNav.onclick=goHome; }
+    if(E.treeAddressForm) E.treeAddressForm.onsubmit=(ev)=>{ ev.preventDefault(); if(E.treeAddress)explorerNavigate(E.treeAddress.value,{push:true}); };
     if(E.termBtn) E.termBtn.onclick=()=>openTermPanel(true);
     if(E.termMenuBtn) E.termMenuBtn.onclick=()=>{ closeSide(); openTermPanel(true); };
     if(E.termNew) E.termNew.onclick=newTerminal;
     if(E.termClose) E.termClose.onclick=closeTermPanel;
     if(E.termMax) E.termMax.onclick=()=>{ E.termPanel.classList.toggle('max'); setTimeout(()=>{ const rec=termMap[termActive]; if(rec)termFit(rec); },50); };
     // restaura a árvore aberta após carregar uma sessão com pasta (persistência visual)
-    function maybeRestoreTree(){ if(cfg.treeOpen && curCwd && E.treePanel.classList.contains('hidden')){ openTree(); } }
+    function maybeRestoreTree(){ if(cfg.treeOpen && curCwd && E.treePanel.classList.contains('hidden')){ openExplorer(); } }
     E.modelBtn.onclick=()=>togglePop(E.modelBtn,buildModelPop);
     E.effortBtn.onclick=()=>togglePop(E.effortBtn,buildEffortPop);
     // ---- usage indicator: context window (per turn) + plan limits (5h/weekly) ----
@@ -6178,11 +6247,11 @@
         else if(m.t==='terminal_list'){ (m.terminals||[]).forEach(ti=>ensureTerm(ti,m.runnerId||selectedRunner())); renderTermTabs(); }
         else if(m.t==='terminal_error'){ const msg=m.message||'erro'; toast('⚠ Terminal: '+msg); const rec=termMap[termKey(m.runnerId||selectedRunner(),m.terminalId)]; if(rec&&rec.term)rec.term.writeln('\r\n[erro] '+msg); else { if(E.termPanel){ E.termPanel.classList.remove('hidden'); E.termPanel.setAttribute('aria-hidden','false'); } setTermEmpty('Terminal não abriu',msg); } }
         else if(m.t==='workspace_state'){
-          const runner=m.runnerId||treeRunner(), pending=m.reqId?workspacePending.get(m.reqId):null; if(m.state)workspaceStates.set(runner,m.state); workspaceSeq.set(runner,0); if(m.reqId)workspacePending.delete(m.reqId); if(m.error){toast('⚠ '+m.error); if(treeMode&&runner===treeRunner())E.treeBody.innerHTML='<div class="tempty">⚠ '+esc(String(m.error))+'</div>'; return;} if(pending&&pending.kind==='workspace_add'&&m.state&&m.state.activeRootId){treeRootId=m.state.activeRootId;treePath='';} renderWorkspaceHeader();
-          if(treeMode&&runner===treeRunner()){ const st=workspaceStates.get(runner); const root=(st&&st.roots||[]).find(r=>r.id===treeRootId)||((st&&st.roots||[]).find(r=>r.id===st.activeRootId)||st&&st.roots&&st.roots[0]); if(root)openTreeRoot(root.id,treePath&&rootForPath(st,treePath)?treePath:root.path); else E.treeBody.innerHTML='<div class="tempty">Nenhuma pasta autorizada. Escolha um projeto no seletor ou use ＋ para adicionar uma raiz.</div>'; }
+          const runner=m.runnerId||treeRunner(), pending=m.reqId?workspacePending.get(m.reqId):null; if(m.state)workspaceStates.set(runner,m.state); workspaceSeq.set(runner,0); if(m.reqId)workspacePending.delete(m.reqId); if(m.error){toast('⚠ '+m.error); if(treeMode&&runner===treeRunner()){explorerStatus('⚠ '+m.error,'error'); E.treeBody.innerHTML='<div class="tempty">⚠ '+esc(String(m.error))+'</div>';} return;} if(pending&&pending.kind==='workspace_add'&&m.state&&m.state.activeRootId){treeRootId=m.state.activeRootId;treePath='';explorerPath='';} renderWorkspaceHeader();
+          if(treeMode&&runner===treeRunner()){ const st=workspaceStates.get(runner), root=(st&&st.roots||[]).find(r=>r.id===treeRootId)||((st&&st.roots||[]).find(r=>r.id===st.activeRootId)||st&&st.roots&&st.roots[0]); if(pending&&pending.kind==='workspace_add'&&root)explorerNavigate(root.path,{push:true}); else if(!explorerPath&&root)explorerNavigate(treePath&&rootForPath(st,treePath)?treePath:root.path,{push:explorerHistoryIndex<0}); else if(!root&&!explorerPath){explorerStatus('Nenhuma pasta autorizada. Você ainda pode digitar um caminho absoluto acima.'); E.treeBody.innerHTML='<div class="tempty">Nenhuma pasta autorizada. Digite um caminho ou use ＋ para adicionar uma raiz.</div>'; } }
         }
         else if(m.t==='workspace_event'){
-          const runner=m.runnerId||treeRunner(), event=m.event||{}, seq=Number(event.seq)||0, previous=workspaceSeq.get(runner)||0; if(seq&&previous&&seq!==previous+1)requestWorkspaceState(runner); if(seq)workspaceSeq.set(runner,seq); if(runner===treeRunner()&&treeMode){ const base=treePathKey(treePath), touched=[event.path,event.oldPath].filter(Boolean).map(treePathKey).some(p=>p===base||p.replace(/\/[^\/]*$/,'')===base); if(event.kind==='resync'||touched){ clearTimeout(treeReloadTimer); treeReloadTimer=setTimeout(()=>reloadTreeRoot(),event.kind==='resync'?0:350); } }
+          const runner=m.runnerId||treeRunner(), event=m.event||{}, seq=Number(event.seq)||0, previous=workspaceSeq.get(runner)||0; if(seq&&previous&&seq!==previous+1)requestWorkspaceState(runner); if(seq)workspaceSeq.set(runner,seq); if(runner===treeRunner()&&treeMode){ const base=treePathKey(explorerPath||treePath), touched=[event.path,event.oldPath].filter(Boolean).map(treePathKey).some(p=>p===base||p.replace(/\/[^\/]*$/,'')===base); if(event.kind==='resync'||touched){ clearTimeout(treeReloadTimer); treeReloadTimer=setTimeout(()=>reloadTreeRoot(),event.kind==='resync'?0:350); } }
         }
         else if(m.t==='workspace_listdir_result'){
           const runner=m.runnerId||treeRunner(), pending=findPendingTreeNode(runner,m.rootId||'',m.path||''); if(m.reqId)workspacePending.delete(m.reqId);
@@ -6201,7 +6270,9 @@
         else if(m.t==='dirs'){
           // Orca #1: resposta pra árvore de arquivos. Casa pelo caminho PEDIDO (`requested`): o `path`
           // volta normalizado e pode diferir do que a árvore guardou. Runner antigo não manda `requested`.
-          const runner=m.runnerId||treeRunner(), pending=findPendingTreeNode(runner,m.rootId||'',m.requested||m.path);
+          const runner=m.runnerId||treeRunner(), explorerMatch=m.reqId?explorerPending.get(m.reqId):null;
+          if(explorerMatch){ explorerRender(m,explorerMatch); return; }
+          const pending=findPendingTreeNode(runner,m.rootId||'',m.requested||m.path);
           if(pending){ const [key,node]=pending; treePending.delete(key); renderTreeChildren(node,m); return; }
           // Só o seletor mexe em `browsePath` — antes, uma resposta da árvore trocava a pasta que "Usar" aplicava.
           if(popMode==='folder') renderFolderListing(m); }

@@ -2222,6 +2222,45 @@ test("Explorer: projetos das sessões aparecem e entram só após escolha explí
   assert.equal(add.label, "jarvis");
 });
 
+test("Explorer: navega por caminho absoluto, mantém histórico e abre arquivo fora do projeto em leitura", async () => {
+  const client = loadClient();
+  const sock = await authenticate(client, MACHINES);
+  client.el("treePanel").classList.contains = () => true;
+  client.el("treeBtn").onclick();
+
+  const initial = sock.sent.filter((frame) => frame.t === "listdir").pop();
+  assert.equal(initial.explorer, true, "a janela usa o canal privilegiado de exploração");
+  assert.equal(initial.files, true, "a listagem traz arquivos e pastas");
+
+  client.el("treeAddress").value = "/fora-do-projeto";
+  let prevented = false;
+  client.el("treeAddressForm").onsubmit({ preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  const outside = sock.sent.filter((frame) => frame.t === "listdir").pop();
+  assert.equal(outside.path, "/fora-do-projeto");
+  sock.deliver({ t: "dirs", reqId: outside.reqId, runnerId: "local", path: "/fora-do-projeto", parent: "/", entries: ["docs"], files: ["notas.txt"] });
+
+  const rows = client.el("treeBody").children.filter((child: any) => child.className === "explorer-row");
+  const docs = rows.find((row: any) => row.dataset.path === "/fora-do-projeto/docs");
+  const file = rows.find((row: any) => row.dataset.path === "/fora-do-projeto/notas.txt");
+  assert.ok(docs, "pastas aparecem como linhas navegáveis");
+  assert.ok(file, "arquivos aparecem como linhas navegáveis");
+
+  docs.ondblclick();
+  const docsRequest = sock.sent.filter((frame) => frame.t === "listdir").pop();
+  assert.equal(docsRequest.path, "/fora-do-projeto/docs");
+  sock.deliver({ t: "dirs", reqId: docsRequest.reqId, runnerId: "local", path: "/fora-do-projeto/docs", parent: "/fora-do-projeto", entries: [], files: ["manual.md"] });
+
+  client.el("treeBack").onclick();
+  const backRequest = sock.sent.filter((frame) => frame.t === "listdir").pop();
+  assert.equal(backRequest.path, "/fora-do-projeto", "voltar usa o histórico, não apenas o caminho pai");
+
+  file.ondblclick();
+  const read = sock.sent.filter((frame) => frame.t === "readfile").pop();
+  assert.equal(read.path, "/fora-do-projeto/notas.txt");
+  assert.equal(read.explorer, true, "arquivo fora da raiz autorizada é lido pelo modo somente leitura");
+});
+
 // ---------- Cartões de decisão: o que o usuário fez com o cartão vira métrica no Hub ----------
 const ASK_QS = [
   { header: "Rumo", question: "Qual caminho?", multi: false, options: [{ label: "A", desc: "" }, { label: "B (Recomendado)", desc: "" }] },

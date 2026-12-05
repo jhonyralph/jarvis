@@ -454,6 +454,38 @@
     #filePanel { flex:0 0 var(--file-w,clamp(360px,42%,760px)); }
     #treePanel { flex:0 0 var(--tree-w,clamp(220px,24%,320px)); order:5; }   /* explorer estreito, sempre na borda direita */
     #filePanel.hidden, #treePanel.hidden { display:none; }
+    /* Explorer: uma janela interna, navegável como o Explorer do Windows, sem depender de uma
+       janela nativa que não existe quando o Hub está sendo usado no celular ou em outra máquina. */
+    #treePanel.explorer-window { position:fixed; inset:calc(var(--safe-top) + 18px) calc(var(--safe-right) + 18px) calc(var(--safe-bottom) + 18px) calc(var(--safe-left) + 18px); z-index:70; width:auto; flex:none; order:0; border:1px solid var(--line); border-radius:16px; overflow:hidden; box-shadow:0 24px 80px #000b; }
+    #treePanel.explorer-window.explorer-maximized { inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); border-radius:0; }
+    #treePanel .explorer-head { flex:none; }
+    #treePanel .explorer-head strong { flex:none; font-size:14px; white-space:nowrap; }
+    #treePanel .explorer-head .fpname { margin-left:4px; }
+    .explorer-toolbar { display:flex; align-items:center; gap:6px; flex:none; padding:8px 10px; border-bottom:1px solid var(--line); background:#ffffff04; }
+    .explorer-toolbar > button { flex:none; min-width:34px; height:34px; padding:5px 8px; }
+    .explorer-address { display:flex; flex:1; min-width:120px; gap:6px; }
+    .explorer-address input { flex:1; min-width:0; height:34px; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:#0003; color:var(--text); font:12px ui-monospace,SFMono-Regular,Consolas,monospace; }
+    .explorer-address button { flex:none; min-width:38px; height:34px; }
+    .explorer-content { display:flex; flex:1; min-height:0; }
+    .explorer-sidebar { flex:0 0 190px; min-width:0; padding:12px 10px; border-right:1px solid var(--line); overflow:auto; background:#0003; }
+    .explorer-side-title { padding:7px 8px 5px; color:var(--mut); font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+    .explorer-nav { display:block; width:100%; padding:8px 9px; border:0; border-radius:7px; background:transparent; color:var(--text); text-align:left; font-size:12px; cursor:pointer; }
+    .explorer-nav:hover, .explorer-nav:focus-visible { background:#ffffff12; outline:none; }
+    .explorer-sidebar .treequick { display:flex; flex-direction:column; gap:4px; padding:2px 0 0; border:0; overflow:visible; }
+    .explorer-sidebar .treequick button { max-width:none; text-align:left; }
+    .explorer-main { display:flex; flex:1; min-width:0; min-height:0; flex-direction:column; }
+    .explorer-main .workspace-tools { flex:none; }
+    .explorer-list { display:flex; flex-direction:column; gap:2px; padding:10px 12px; }
+    .explorer-row { display:grid; grid-template-columns:28px minmax(0,1fr) 96px; align-items:center; gap:8px; min-height:40px; padding:6px 10px; border:1px solid transparent; border-radius:9px; color:var(--text); cursor:default; user-select:none; }
+    .explorer-row:hover, .explorer-row:focus-visible { background:#ffffff0b; border-color:#ffffff14; outline:none; }
+    .explorer-row.selected { background:#2563eb35; border-color:#4f83ff66; }
+    .explorer-row .explorer-icon { font-size:18px; text-align:center; }
+    .explorer-row .explorer-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .explorer-row .explorer-meta { color:var(--mut); font-size:11px; text-align:right; white-space:nowrap; }
+    .explorer-section { padding:6px 10px 3px; color:var(--mut); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+    .explorer-status { flex:none; min-height:25px; padding:5px 12px; border-top:1px solid var(--line); color:var(--mut); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .explorer-status.error { color:#fca5a5; }
+    .explorer-status.busy { color:#a7d8ff; }
     #treePanel .fphead { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); }
     #treePanel .fpname { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .workspace-tools { display:flex; align-items:center; gap:6px; padding:8px 10px 6px; border-bottom:1px solid #ffffff12; background:#ffffff03; }
@@ -472,7 +504,7 @@
     .workspace-menu button { display:block; width:100%; padding:8px 10px; border-radius:7px; background:transparent; color:var(--text); text-align:left; font-size:12px; font-weight:500; }
     .workspace-menu button:hover { background:#2563eb33; }
     .workspace-menu button.danger { color:#fecaca; }
-    @media (max-width:820px){ #treePanel { position:fixed; top:var(--safe-top); right:var(--safe-right); bottom:var(--safe-bottom); left:var(--safe-left); z-index:46; flex:none; border-left:0; } }
+    @media (max-width:820px){ #treePanel { position:fixed; top:var(--safe-top); right:var(--safe-right); bottom:var(--safe-bottom); left:var(--safe-left); z-index:70; flex:none; border-left:0; border-radius:0; } #treePanel .explorer-sidebar { flex:0 0 138px; } #treePanel .explorer-row { grid-template-columns:28px minmax(0,1fr); } #treePanel .explorer-meta { display:none; } #treePanel .explorer-toolbar { flex-wrap:wrap; } #treePanel .explorer-address { order:2; flex-basis:100%; } }
     /* Design Mode (Electron only) — side panel hosting the preview <webview> + selection notes. */
     #designPanel { flex:0 0 var(--design-w,clamp(440px,48%,860px)); min-width:0; min-height:0; border-left:1px solid var(--line); background:var(--panel); display:flex; flex-direction:column; order:4; }
     #designPanel.hidden { display:none; }
@@ -631,7 +663,7 @@
        abaixo). Assim nenhuma resolução perde espaço com colunas espremidas. */
     @media (min-width:821px) and (max-width:1000px){
       #filePanel { position:fixed; top:var(--safe-top); right:var(--safe-right); bottom:var(--safe-bottom); width:min(88vw,600px); flex:none; z-index:48; box-shadow:-10px 0 28px #0008; }
-      #treePanel { position:fixed; top:var(--safe-top); right:var(--safe-right); bottom:var(--safe-bottom); width:min(78vw,340px); flex:none; order:0; z-index:47; box-shadow:-10px 0 28px #0008; }
+      #treePanel.explorer-window { inset:var(--safe-top) var(--safe-right) var(--safe-bottom) auto; width:min(78vw,340px); }
       #app.flay-stacked #cbody, #app.flay-tabs #cbody { flex-direction:row; }
       /* Modo abas mostrando o arquivo (o modo Editar entra nele sozinho): o arquivo É a área principal,
          então volta para o fluxo — como overlay fixo em top:0 ele cobria a barra 💬 Chat | 📄 Arquivo e
@@ -2348,7 +2380,7 @@
         <button type="button" id="termBtn" class="ghost" title="Abrir terminal nesta máquina">⌘<span class="blbl">Terminal</span></button>
         <button type="button" id="brwBtn" class="ghost hidden" title="Browser remoto — o navegador de uma máquina, de qualquer dispositivo">🌐</button>
         <button type="button" id="edBtn" class="ghost hidden" title="Editar os arquivos desta pasta aqui no Jarvis — o editor ocupa a área principal (só o dono)">&lt;/&gt;<span class="blbl">Editor</span></button>
-        <button type="button" id="treeBtn" class="ghost treeicon" title="Arquivos da pasta desta sessão (abre/fecha ao lado)">🗂</button>
+        <button type="button" id="treeBtn" class="ghost treeicon" title="Explorar arquivos (abre uma janela navegável)">🗂<span class="blbl">Explorar</span></button>
       </header>
       <div id="fileTabs"><button type="button" id="tabChatBtn">💬 Chat</button><button type="button" id="tabFileBtn">📄 Arquivo</button></div>
       <div id="cbody">
@@ -2488,26 +2520,48 @@
     </aside>
     </div><!-- /cbody -->
     </div><!-- /center -->
-    <aside id="treePanel" class="hidden" aria-label="Arquivos da pasta">
-      <div class="fphead">
-        <b title="Arquivos da pasta desta sessão">🗂</b>
+    <aside id="treePanel" class="hidden explorer-window" aria-label="Explorador de arquivos" aria-hidden="true">
+      <div class="fphead explorer-head">
+        <b title="Explorador de arquivos">🗂</b>
+        <strong>Explorador de arquivos</strong>
         <span id="treeRootPath" class="fpname" style="font-weight:400;font-size:11.5px;color:var(--mut)">—</span>
-        <button id="treeClose" class="ghost" type="button" title="Fechar">✕</button>
+        <button id="treeMax" class="ghost" type="button" title="Maximizar janela" aria-label="Maximizar janela">⛶</button>
+        <button id="treeClose" class="ghost" type="button" title="Fechar explorador" aria-label="Fechar explorador">✕</button>
       </div>
-      <div class="workspace-tools">
-        <select id="treeRootSelect" aria-label="Projeto ativo"><option value="">Projetos</option></select>
-        <button id="treeAddRoot" class="ghost" type="button" title="Adicionar pasta raiz">＋</button>
-        <button id="treeRemoveRoot" class="ghost" type="button" title="Remover projeto da lista">−</button>
-        <button id="treeRefresh" class="ghost" type="button" title="Atualizar árvore">↻</button>
+      <div class="explorer-toolbar" role="toolbar" aria-label="Navegação do explorador">
+        <button id="treeBack" class="ghost" type="button" title="Voltar" aria-label="Voltar">←</button>
+        <button id="treeForward" class="ghost" type="button" title="Avançar" aria-label="Avançar">→</button>
+        <button id="treeUp" class="ghost" type="button" title="Subir uma pasta" aria-label="Subir uma pasta">↑</button>
+        <button id="treeHome" class="ghost" type="button" title="Ir para a pasta inicial" aria-label="Ir para a pasta inicial">⌂</button>
+        <form id="treeAddressForm" class="explorer-address" autocomplete="off">
+          <input id="treeAddress" type="text" placeholder="Digite um caminho absoluto…" spellcheck="false" aria-label="Caminho do arquivo ou pasta">
+          <button id="treeAddressGo" class="ghost" type="submit" title="Abrir caminho">Ir</button>
+        </form>
+        <button id="treeRefresh" class="ghost" type="button" title="Atualizar pasta" aria-label="Atualizar pasta">↻</button>
       </div>
-      <div id="treeQuickLinks" class="treequick" aria-label="Links rápidos"></div>
-      <form id="treeSearch" class="treesearch hidden" autocomplete="off" role="search">
-        <input id="treeSearchQ" type="search" placeholder="Buscar no projeto…" spellcheck="false" enterkeyhint="search" aria-label="Buscar texto nos arquivos do projeto">
-        <button id="treeSearchCase" class="ghost" type="button" title="Diferenciar maiúsculas/minúsculas">Aa</button>
-        <button id="treeSearchRx" class="ghost" type="button" title="Expressão regular">.*</button>
-      </form>
-      <div id="treeSearchRes" class="treesearchres hidden" aria-live="polite"></div>
-      <div id="treeBody" style="flex:1;min-height:0;overflow:auto;font-size:13px;padding:6px 4px">—</div>
+      <div class="explorer-content">
+        <aside class="explorer-sidebar" aria-label="Locais do explorador">
+          <div class="explorer-side-title">Locais</div>
+          <button id="treeHomeNav" class="explorer-nav" type="button">⌂ Início</button>
+          <div class="explorer-side-title">Projetos</div>
+          <div id="treeQuickLinks" class="treequick" aria-label="Links rápidos"></div>
+        </aside>
+        <section class="explorer-main" aria-label="Conteúdo da pasta">
+          <div class="workspace-tools">
+            <select id="treeRootSelect" aria-label="Projeto ativo"><option value="">Projetos</option></select>
+            <button id="treeAddRoot" class="ghost" type="button" title="Adicionar pasta raiz autorizada">＋</button>
+            <button id="treeRemoveRoot" class="ghost" type="button" title="Remover projeto da lista">−</button>
+          </div>
+          <form id="treeSearch" class="treesearch hidden" autocomplete="off" role="search">
+            <input id="treeSearchQ" type="search" placeholder="Buscar texto nos arquivos do projeto…" spellcheck="false" enterkeyhint="search" aria-label="Buscar texto nos arquivos do projeto">
+            <button id="treeSearchCase" class="ghost" type="button" title="Diferenciar maiúsculas/minúsculas">Aa</button>
+            <button id="treeSearchRx" class="ghost" type="button" title="Expressão regular">.*</button>
+          </form>
+          <div id="treeSearchRes" class="treesearchres hidden" aria-live="polite"></div>
+          <div id="treeBody" class="explorer-list" style="flex:1;min-height:0;overflow:auto;font-size:13px">—</div>
+        </section>
+      </div>
+      <div id="treeStatus" class="explorer-status" aria-live="polite">Somente leitura fora dos projetos autorizados.</div>
     </aside>
     <div id="workspaceMenu" class="workspace-menu hidden" role="menu"></div>
     <aside id="designPanel" class="hidden" aria-label="Design Mode">

@@ -3409,7 +3409,7 @@ function relayRunner(rc: RunnerConn, m: any): void {
     }
     return;
   }
-  if (m.t === "dirs") { const request = takePendingRequest(rc, m.reqId, ["listdir"]); if (request) send(request.socket, { t: "dirs", path: m.path, parent: m.parent, entries: m.entries, files: m.files, drives: m.drives, error: m.error, requested: m.requested }); return; }
+  if (m.t === "dirs") { const request = takePendingRequest(rc, m.reqId, ["listdir"]); if (request) send(request.socket, { t: "dirs", reqId: m.reqId, runnerId: rc.id, path: m.path, parent: m.parent, entries: m.entries, files: m.files, drives: m.drives, error: m.error, requested: m.requested }); return; }
   if (m.t === "workspace_event") {
     for (const client of clientsAuthorizedFor(rc.id)) {
       if (auth.AUTH_ENABLED && principalOf(client)?.role !== "owner") continue;
@@ -3430,7 +3430,7 @@ function relayRunner(rc: RunnerConn, m: any): void {
     if (request?.metadata?.workspace) workspaceRouter.deliverRunnerReply(request.socket, rc.id, request.metadata.workspace, m);
     return;
   }
-  if (m.t === "filecontent") { const request = takePendingRequest(rc, m.reqId, ["readfile"]); if (request) send(request.socket, { t: "filecontent", path: m.path, rootId: m.rootId, name: m.name, content: m.content, size: m.size, mtimeMs: m.mtimeMs, truncated: m.truncated, error: m.error, image: m.image, mime: m.mime, readOnlyReason: m.readOnlyReason }); return; }
+  if (m.t === "filecontent") { const request = takePendingRequest(rc, m.reqId, ["readfile"]); if (request) send(request.socket, { t: "filecontent", reqId: m.reqId, runnerId: rc.id, path: m.path, rootId: m.rootId, name: m.name, content: m.content, size: m.size, mtimeMs: m.mtimeMs, truncated: m.truncated, error: m.error, image: m.image, mime: m.mime, readOnlyReason: m.readOnlyReason }); return; }
   if (m.t === "filesaved" || m.t === "searchresults") {
     const request = takePendingRequest(rc, m.reqId, [m.t === "filesaved" ? "writefile" : "searchfiles"]);
     if (request?.metadata?.fileEdit) fileEdit.deliverRunnerReply(request.socket, rc.id, request.metadata.fileEdit, m);
@@ -7531,6 +7531,10 @@ wss.on("connection", (ws: WebSocket, req: any) => {
 
     // --- machine selection + routing to remote runners -----------------------
     if (msg.t === "machines") { send(ws, { t: "machines", machines: machineList(ws) }); return; }
+    // The in-app Explorer may browse outside an authorized project root, but it is
+    // still a privileged read-only capability. Never expose arbitrary paths to
+    // shared viewers or non-owner principals.
+    if ((msg.t === "listdir" || msg.t === "readfile") && msg.explorer === true && !requireOwner(ws)) return;
     // IDE-WS-01 — explorer, operações de arquivo, eventos e Git read-only (só o dono).
     if (await workspaceRouter.handleClient(ws, msg)) return;
     // BRW-IDE-00 F3 — gravar/buscar arquivos (só o dono; ver ./fileEdit.ts).
@@ -7767,8 +7771,8 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         }
         if (msg.t === "readdiff" && typeof msg.path === "string" && typeof msg.sessionId === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "filediff", sessionIds: [msg.sessionId] }); if (!sendToRunner(rc, { t: "readdiff", reqId, sessionId: msg.sessionId, path: msg.path })) pendingReq.delete(reqId); return; }
         if (msg.t === "new") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "new" }); if (!sendToRunner(rc, { t: "new", reqId, agent: msg.agent, cwd: msg.cwd })) pendingReq.delete(reqId); return; }
-        if (msg.t === "readfile" && typeof msg.path === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "readfile" }); if (!sendToRunner(rc, { t: "readfile", reqId, path: msg.path, cwd: msg.cwd, rootId: msg.rootId })) pendingReq.delete(reqId); return; }
-        if (msg.t === "listdir") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "listdir" }); if (!sendToRunner(rc, { t: "listdir", reqId, path: msg.path, files: msg.files })) pendingReq.delete(reqId); return; }
+        if (msg.t === "readfile" && typeof msg.path === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "readfile" }); if (!sendToRunner(rc, { t: "readfile", reqId, path: msg.path, cwd: msg.cwd, rootId: msg.rootId, explorer: msg.explorer === true })) pendingReq.delete(reqId); return; }
+        if (msg.t === "listdir") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "listdir" }); if (!sendToRunner(rc, { t: "listdir", reqId, path: msg.path, files: msg.files, explorer: msg.explorer === true })) pendingReq.delete(reqId); return; }
         if (msg.t === "getWorktreePreview" && typeof msg.sessionId === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "preview", sessionIds: [msg.sessionId] }); if (!sendToRunner(rc, { t: "preview_query", reqId, sessionId: msg.sessionId })) { pendingReq.delete(reqId); send(ws, { t: "worktree_preview", sessionId: msg.sessionId, candidates: [] }); } return; }
         if (msg.t === "configure" && typeof msg.sessionId === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "configure", sessionIds: [msg.sessionId] }); if (!sendToRunner(rc, { t: "configure", reqId, sessionId: msg.sessionId, agent: msg.agent, cwd: msg.cwd })) pendingReq.delete(reqId); return; }
         if (msg.t === "open" && typeof msg.sessionId === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "open", sessionIds: [msg.sessionId] }); subs.set(ws, msg.sessionId); if (!sendToRunner(rc, { t: "open", reqId, sessionId: msg.sessionId })) pendingReq.delete(reqId); return; }
@@ -7956,9 +7960,9 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         const content = typeof msg.rootId === "string" && msg.rootId
           ? localWorkspace.read(msg.path, typeof msg.cwd === "string" ? msg.cwd : undefined, msg.rootId)
           : readProjectFile(msg.path, typeof msg.cwd === "string" ? msg.cwd : undefined);
-        send(ws, { t: "filecontent", rootId: msg.rootId, ...content });
+        send(ws, { t: "filecontent", reqId: msg.reqId, runnerId: LOCAL_ID, rootId: msg.rootId, ...content });
       } catch (error: any) {
-        send(ws, { t: "filecontent", path: msg.path, rootId: msg.rootId, name: basename(String(msg.path)), error: String(error?.message || error).slice(0, 300) });
+        send(ws, { t: "filecontent", reqId: msg.reqId, runnerId: LOCAL_ID, path: msg.path, rootId: msg.rootId, name: basename(String(msg.path)), error: String(error?.message || error).slice(0, 300) });
       }
       return;
     }
@@ -7973,7 +7977,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     // folder browser for the "new conversation" dialog (Hub machine)
     // Erro de leitura volta DENTRO do `dirs` (o seletor mostra); um frame `error` cairia no chat.
     if (msg.t === "listdir") {
-      send(ws, { t: "dirs", ...(await listDirectoryAsync(msg.path, { files: !!msg.files })), requested: typeof msg.path === "string" ? msg.path : "" });
+      send(ws, { t: "dirs", reqId: msg.reqId, runnerId: LOCAL_ID, ...(await listDirectoryAsync(msg.path, { files: !!msg.files })), requested: typeof msg.path === "string" ? msg.path : "" });
       return;
     }
     if (msg.t === "open" && typeof msg.sessionId === "string" && isNativeId(msg.sessionId)) {
