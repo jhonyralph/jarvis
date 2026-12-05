@@ -1,3 +1,10 @@
+## [0.59.2](https://github.com/jhonyralph/jarvis/compare/v0.59.1...v0.59.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **web:** restore history list scrolling ([a98b490](https://github.com/jhonyralph/jarvis/commit/a98b4900066edb4d959b9ef7fafeb62d1a7e24e2))
+
 ## [0.59.1](https://github.com/jhonyralph/jarvis/compare/v0.59.0...v0.59.1) (2026-12-05)
 
 
