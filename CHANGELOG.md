@@ -1,3 +1,10 @@
+## [0.60.1](https://github.com/jhonyralph/jarvis/compare/v0.60.0...v0.60.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **mobile:** use stable Android release signing ([e6d5698](https://github.com/jhonyralph/jarvis/commit/e6d569866c916788f0b301655acafab1c3e06cd9))
+
 # [0.60.0](https://github.com/jhonyralph/jarvis/compare/v0.59.2...v0.60.0) (2026-12-05)
 
 
