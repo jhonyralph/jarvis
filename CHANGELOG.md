@@ -1,3 +1,20 @@
+# [0.60.0](https://github.com/jhonyralph/jarvis/compare/v0.59.2...v0.60.0) (2026-12-05)
+
+
+### Bug Fixes
+
+* **files:** speed up explorer and show session projects ([b50b8f3](https://github.com/jhonyralph/jarvis/commit/b50b8f30d7ad2e1f1dc58c39c1d92fdc4ff87758))
+* **hub:** improve mobile composer footer ([a2f161c](https://github.com/jhonyralph/jarvis/commit/a2f161c93f306e78960d5d5e8c6415a6b230bcbc))
+* **hub:** keep modal actions above workspace panels ([6f08e5f](https://github.com/jhonyralph/jarvis/commit/6f08e5fe3d2a6b6a90d556a1dc25e7e44cf86411))
+* **hub:** open terminal workspace directly ([b4bc096](https://github.com/jhonyralph/jarvis/commit/b4bc09639dc8cd63f711fd789f5dadfb6e52a188))
+* **settings:** restore scrolling and Gemini model validation ([9cf1f2b](https://github.com/jhonyralph/jarvis/commit/9cf1f2b3c5af2e9c020e3058fafdf5d65cc86098))
+
+
+### Features
+
+* **files:** add navigable explorer window ([b737f2e](https://github.com/jhonyralph/jarvis/commit/b737f2e87e9800f2675d8f7b0e65ef5fa3cec2e4))
+* **hub:** add terminal machine tabs and Android controls ([97da57b](https://github.com/jhonyralph/jarvis/commit/97da57b631c2028967cd8cda58cb04599d19dd35))
+
 ## [0.59.2](https://github.com/jhonyralph/jarvis/compare/v0.59.1...v0.59.2) (2026-12-05)
 
 
