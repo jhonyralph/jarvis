@@ -217,6 +217,10 @@ class JarvisWakeService : Service() {
         // causes the microphone to flicker with ERROR_RECOGNIZER_BUSY/ERROR_CLIENT.
         override fun onEndOfSpeech() {}
         override fun onError(error: Int) {
+            // Cancelling/destroying the recognizer after a wake can still deliver a
+            // terminal callback. Never re-open the microphone after the service has
+            // been stopped for the voice turn.
+            if (!running || triggered) return
             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                 lastError = "Permissão de microfone não concedida pelo Android."
                 broadcastStatus(false, lastError)
@@ -231,28 +235,28 @@ class JarvisWakeService : Service() {
         override fun onEvent(eventType: Int, params: Bundle?) {}
 
         override fun onPartialResults(results: Bundle?) {
+            if (!running || triggered) return
             val heard = recognitionText(results)
-            if (!triggered && isJarvis(heard)) {
+            if (isJarvis(heard)) {
                 triggered = true
-                recognizer?.cancel()
-                onWakeDetected()
-                scheduleRestart(1_200L)
+                finishAfterWake()
             }
         }
 
         override fun onResults(results: Bundle?) {
+            if (!running || triggered) return
             val heard = recognitionText(results)
-            if (!triggered && isJarvis(heard)) {
+            if (isJarvis(heard)) {
                 triggered = true
-                onWakeDetected()
+                finishAfterWake()
+                return
             }
-            scheduleRestart(if (triggered) 1_200L else 350L)
+            scheduleRestart(350L)
         }
     }
 
     private fun startListening() {
-        if (!running) return
-        triggered = false
+        if (!running || triggered) return
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
@@ -261,7 +265,10 @@ class JarvisWakeService : Service() {
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 250L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 650L)
+            // Keep one utterance open long enough for natural phrases such as
+            // "ei, Charvis"; a very short window drops the wake word before the
+            // Android recognizer returns its result and causes needless restarts.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1_200L)
         }
         try {
             recognizer?.startListening(intent)
@@ -286,8 +293,12 @@ class JarvisWakeService : Service() {
     }
 
     private fun scheduleRestart(delayMs: Long) {
+        if (!running || triggered) return
         restart?.let { handler.removeCallbacks(it) }
-        val next = Runnable { startListening() }
+        val next = Runnable {
+            restart = null
+            if (running && !triggered) startListening()
+        }
         restart = next
         handler.postDelayed(next, delayMs)
     }
@@ -322,7 +333,17 @@ class JarvisWakeService : Service() {
         startActivity(open)
     }
 
+    private fun finishAfterWake() {
+        onWakeDetected()
+        // The wake recognizer must release the audio input before the WebView
+        // opens the Realtime/WebRTC microphone. The web client will arm this
+        // service again after that voice session ends.
+        stopWake("")
+        stopSelf()
+    }
+
     private fun stopWake(error: String) {
+        val wasActive = running || recognizer != null || restart != null
         running = false
         restart?.let { handler.removeCallbacks(it) }
         restart = null
@@ -330,7 +351,7 @@ class JarvisWakeService : Service() {
         recognizer?.destroy()
         recognizer = null
         triggered = false
-        broadcastStatus(false, error)
+        if (wasActive) broadcastStatus(false, error)
     }
 
     private fun broadcastStatus(running: Boolean, error: String?) {
