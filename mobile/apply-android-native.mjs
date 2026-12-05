@@ -588,10 +588,13 @@ patch(join(main, "AndroidManifest.xml"), (text) => {
 
 patch(join(android, "build.gradle"), (text) => {
   let out = text;
-  if (!out.includes("org.jetbrains.kotlin:kotlin-gradle-plugin")) {
+  const kotlinClasspath = /classpath ['"]org\.jetbrains\.kotlin:kotlin-gradle-plugin:[^'"]+['"]/;
+  if (kotlinClasspath.test(out)) {
+    out = out.replace(kotlinClasspath, "classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.20'");
+  } else {
     out = out.replace(
       /classpath 'com\.google\.gms:google-services:[^']+'/,
-      `$&\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.23'`
+      `$&\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.20'`
     );
   }
   return out;
@@ -599,12 +602,16 @@ patch(join(android, "build.gradle"), (text) => {
 
 // Pin the Kotlin toolchain for every Capacitor plugin subproject. Plugins such as
 // @capacitor/geolocation read rootProject.ext.kotlin_version and otherwise fall back to
-// Kotlin 2.2.x, producing class metadata the app (compiled with 1.9.23) cannot read.
+// Kotlin 2.2.20. Keeping the app and plugin compiler on the same toolchain prevents
+// metadata incompatibilities during the Android release build.
 patch(join(android, "variables.gradle"), (text) => {
+  if (/^\s*kotlin_version\s*=/m.test(text)) {
+    return text.replace(/^\s*kotlin_version\s*=.*$/m, "    kotlin_version = '2.2.20'");
+  }
   return insertAfter(
     text,
     "ext {",
-    "    kotlin_version = '1.9.23'"
+    "    kotlin_version = '2.2.20'"
   );
 });
 
