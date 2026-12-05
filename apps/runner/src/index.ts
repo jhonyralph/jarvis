@@ -16,7 +16,7 @@ import WebSocket from "ws";
 import { hostname, homedir, platform } from "node:os";
 import { execFile, spawn } from "node:child_process";
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSync, openSync, readSync, closeSync, unlinkSync } from "node:fs";
-import { join, dirname, relative, sep } from "node:path";
+import { join, dirname, relative, sep, basename } from "node:path";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
@@ -26,7 +26,7 @@ import {
   updateCheck, updateApply, restartService, runnerSelfUpdateDecision, updatePreflight, autonomousUpdateAttempt, resolveCommit, readProjectFile, writeProjectFile, searchProjectFiles, repoCommit, repoVersion, createSeenSet, VERSION, Outbox,
   listCommandsPublic, expandCommand, cmdAgentOf, listMentionFiles, expandBang, detectPreviewCandidates,
   previewMemoryAppend, applyMemoryAppend, MemoryProvenanceStore, ContextManifestStore, buildContextManifest,
-  materializeFramework, FrameworkProvenanceStore, listDirectory,
+  materializeFramework, FrameworkProvenanceStore, listDirectory, WorkspaceService,
   buildTurnAttachments, imageDataUrl, runManagedTurn, touchedFilesFromMessages, fileDiffFromMessages, createAgentEventBridge, createEventSequencer,
   ExecutionStore, ExecutionTracker, ManagedWorktreeManager, EXECUTION_ADAPTER_PROFILES, isProviderExecutionEvent, redactProviderExecutionActivity, executionRootId, writeJsonAtomic,
   pendingActivityReplay, recoverSessionHistory,
@@ -47,7 +47,7 @@ import { ManagedExecutionService, type ManagedExecutionSecurity } from "@jarvis/
 import { SessionIndex, sessionIndexSupported, toSessionSearchHits, nativeTitleCached, type SessionIndexFilters } from "@jarvis/core";
 
 const RUNNER_ROOT = fileURLToPath(new URL("../../../", import.meta.url)); // repo root from apps/runner/src
-import { RUNNER_PROTOCOL_VERSION, type ContextActor, type HubToRunner, type RunnerInfo, type RunnerSession, type RunnerToHub } from "@jarvis/protocol";
+import { RUNNER_PROTOCOL_VERSION, type ContextActor, type HubToRunner, type ModelValidationResult, type RunnerInfo, type RunnerSession, type RunnerToHub } from "@jarvis/protocol";
 import { confirmBoot, writeBootState } from "./boot-health.js";
 
 
@@ -733,7 +733,11 @@ async function doHistory(reqId: string, sessionId: string): Promise<void> {
 }
 
 /** cwd / agent of a session on THIS machine (managed or native), for "@" search, "!" and "#" memory. */
-function sessCwd(sid?: string): string { if (!sid) return CWD; if (isNativeId(sid)) return nativeInfo(sid)?.cwd || CWD; return store.get(sid)?.cwd || CWD; }
+function sessCwd(sid?: string): string {
+  const cwd = !sid ? CWD : isNativeId(sid) ? (nativeInfo(sid)?.cwd || CWD) : (store.get(sid)?.cwd || CWD);
+  ensureWorkspaceRoot(cwd);
+  return cwd;
+}
 
 /** Run a command and return stdout ("" on failure/timeout) — feeds Design Mode preview discovery. */
 function previewExec(cmd: string, args: string[]): Promise<string> {
@@ -1260,6 +1264,57 @@ async function reconcileFromNative(s: ReturnType<typeof store.ensure>, beforeTur
   } catch (error) { console.warn("[runner] history recovery failed", s.id, String(error)); }
 }
 
+// IDE-WS-01 — explicit roots, owner-only routing in the Hub, and filesystem events on this machine.
+// The state file is local to the Runner; only sanitized state/event metadata crosses the wire.
+const workspace = new WorkspaceService({ stateFile: join(JDIR, "workspace.json"), bootstrapRoot: CWD });
+workspace.start((event) => send({ t: "workspace_event", event }));
+
+function ensureWorkspaceRoot(path: string | undefined): void {
+  if (!path || !existsSync(path)) return;
+  try { workspace.store.addRoot(path, "Projeto"); } catch { /* a session can still be listed while its folder is unavailable */ }
+}
+
+function workspaceError(error: unknown): { error: string; code?: string } {
+  const e = error as { message?: unknown; code?: unknown };
+  return { error: String(e?.message || error).slice(0, 300), ...(typeof e?.code === "string" ? { code: e.code } : {}) };
+}
+
+async function handleWorkspaceMessage(m: any): Promise<void> {
+  const reqId = typeof m.reqId === "string" ? m.reqId : "";
+  try {
+    if (m.t === "workspace_list") { send({ t: "workspace_state", reqId, state: workspace.state() }); return; }
+    if (m.t === "workspace_add") { send({ t: "workspace_state", reqId, state: workspace.addRoot(String(m.path || ""), typeof m.label === "string" ? m.label : undefined) }); return; }
+    if (m.t === "workspace_remove") { send({ t: "workspace_state", reqId, state: workspace.removeRoot(String(m.rootId || "")) }); return; }
+    if (m.t === "workspace_activate") { send({ t: "workspace_state", reqId, state: workspace.activate(String(m.rootId || "")) }); return; }
+    if (m.t === "workspace_link_set") { send({ t: "workspace_state", reqId, state: workspace.setQuickLink(String(m.path || ""), typeof m.label === "string" ? m.label : undefined, m.remove === true) }); return; }
+    if (m.t === "workspace_listdir") {
+      const listing = workspace.list(String(m.rootId || ""), typeof m.path === "string" ? m.path : undefined);
+      send({ t: "workspace_listdir_result", reqId, rootId: listing.rootId, path: listing.path, parent: listing.parent, entries: listing.entries, files: listing.files, drives: listing.drives, error: listing.error });
+      return;
+    }
+    if (m.t === "workspace_op") {
+      const result = await workspace.operate({ op: m.op, source: m.source, destination: m.destination, cwd: m.cwd, rootId: m.rootId, destinationRootId: m.destinationRootId, content: m.content, recursive: m.recursive === true });
+      send({ t: "workspace_op_result", reqId, result });
+      if (result.ok) {
+        const rootId = result.destinationRootId || result.rootId;
+        if (rootId) workspace.emit({ rootId, kind: result.op === "delete" ? "deleted" : result.op === "move" || result.op === "rename" ? "renamed" : "changed", path: result.destination || result.source, oldPath: result.op === "move" || result.op === "rename" ? result.source : undefined });
+      }
+      return;
+    }
+    if (m.t === "git_file_status") { send({ t: "git_file_status_result", reqId, result: await workspace.gitStatus(String(m.path || ""), typeof m.cwd === "string" ? m.cwd : undefined, typeof m.rootId === "string" ? m.rootId : undefined) }); return; }
+    if (m.t === "git_file_diff") { send({ t: "git_file_diff_result", reqId, result: await workspace.gitDiff({ path: String(m.path || ""), cwd: typeof m.cwd === "string" ? m.cwd : undefined, rootId: typeof m.rootId === "string" ? m.rootId : undefined, comparison: m.comparison, commit: typeof m.commit === "string" ? m.commit : undefined }) }); return; }
+    if (m.t === "git_file_history") { send({ t: "git_file_history_result", reqId, result: await workspace.gitHistory(String(m.path || ""), typeof m.cwd === "string" ? m.cwd : undefined, typeof m.rootId === "string" ? m.rootId : undefined) }); return; }
+  } catch (error) {
+    const failure = workspaceError(error);
+    if (m.t === "workspace_listdir") { send({ t: "workspace_listdir_result", reqId, rootId: String(m.rootId || ""), path: String(m.path || ""), parent: String(m.path || ""), entries: [], error: failure.error }); return; }
+    if (m.t === "workspace_op") { send({ t: "workspace_op_result", reqId, result: { ok: false, op: m.op, error: failure.error, code: failure.code } }); return; }
+    if (m.t === "git_file_status") { send({ t: "git_file_status_result", reqId, result: { ok: false, path: String(m.path || ""), error: failure.error, code: failure.code } }); return; }
+    if (m.t === "git_file_diff") { send({ t: "git_file_diff_result", reqId, result: { ok: false, path: String(m.path || ""), changed: false, comparison: m.comparison, commit: m.commit, error: failure.error, code: failure.code } }); return; }
+    if (m.t === "git_file_history") { send({ t: "git_file_history_result", reqId, result: { ok: false, path: String(m.path || ""), commits: [], error: failure.error, code: failure.code } }); return; }
+    send({ t: "workspace_state", reqId, state: workspace.state(), error: failure.error });
+  }
+}
+
 async function doSend(
   sessionId: string,
   text: string,
@@ -1467,6 +1522,7 @@ function connect(): void {
       // F2: a IA daqui recebe as ferramentas de browser (e o perfil "IA" aparece no painel do dono).
       browserAgent: BROWSER_AGENT_ON && browser.available,
       sessionSearch: sessionIndexSupported(),
+      workspace: true,
     };
     send({ t: "register", token: TOKEN, info });
     void publishAgentCatalog().catch((e) => console.warn("[runner] catálogo de IAs não publicado:", String(e?.message ?? e)));
@@ -1488,6 +1544,7 @@ function connect(): void {
         flushOutbox();
         pushExecutionManifest(`welcome:${RUNNER_ID}`);
         pushSessions(); pushRuns(); void publishAgentCatalog().catch((e) => console.warn("[runner] catálogo de IAs não publicado:", String(e?.message ?? e)));
+        send({ t: "workspace_state", state: workspace.state() });
         if (BROWSER_AGENT_ON && browser.available) send({ t: "browser_agent_state", grants: browserAgent.grants() });
         return;
       }
@@ -1498,6 +1555,28 @@ function connect(): void {
         return;
       }
       if (m.t === "ping") { send({ t: "pong" }); return; }
+      if (m.t === "validate_model" && typeof m.reqId === "string") {
+        const reqId = m.reqId;
+        const agentName = typeof m.agent === "string" ? m.agent.trim() : "";
+        let result: ModelValidationResult;
+        try {
+          const adapter = agentName && agents.has(agentName) ? agents.get(agentName) : undefined;
+          result = adapter?.validateModel
+            ? await adapter.validateModel(typeof m.model === "string" && m.model.trim() ? m.model.trim() : undefined)
+            : { ok: false, agent: agentName, model: typeof m.model === "string" && m.model.trim() ? m.model.trim() : "auto", source: "unavailable", message: "Esta IA não expõe validação de modelo pelo Runner.", checkedAt: Date.now() };
+        } catch (error: any) {
+          result = { ok: false, agent: agentName, model: typeof m.model === "string" && m.model.trim() ? m.model.trim() : "auto", source: "unknown", message: String(error?.message || error || "falha ao validar o modelo").slice(0, 500), checkedAt: Date.now() };
+        }
+        let catalog: Awaited<ReturnType<typeof agents.describe>> | undefined;
+        if (result.ok) {
+          agentsCache = null; agentsCacheReady = false;
+          await agents.refresh(agentName);
+          await publishAgentCatalog();
+          catalog = await agents.describe();
+        }
+        send({ t: "model_validated", reqId, ...result, ...(catalog ? { agents: catalog } : {}) });
+        return;
+      }
       // Manual permission mode: the user answered a tool approval this machine is blocked on. The Hub
       // already checked session access before forwarding; an unknown id means it was settled already.
       // TSK-12 — ler / gravar / testar a allowlist DESTA máquina. Validar e gravar acontece AQUI: o
@@ -1591,6 +1670,7 @@ function connect(): void {
           : { behavior: "deny", message: "Negado pelo usuário" });
         return;
       }
+      if (m.t.startsWith("workspace_") || m.t.startsWith("git_file_")) { void handleWorkspaceMessage(m); return; }
       if (m.t.startsWith("browser_")) { void handleBrowserOp(m); return; }
       if (m.t.startsWith("ide_")) return; // VS Code da máquina (F4) removido em 2026-10-26; Hub antigo ainda pode pedir
       if (m.t === "terminal_open") {
@@ -1699,6 +1779,7 @@ function connect(): void {
       }
       if (m.t === "new") {
         const cwd = (typeof m.cwd === "string" && m.cwd && existsSync(m.cwd)) ? m.cwd : CWD;
+        ensureWorkspaceRoot(cwd);
         // Seed like the Hub: existing project inherits from its last started session; a new project
         // falls back to this machine's configured defaults. Explicit agent picked in the dialog wins.
         const seed = { ...resolveSessionDefaults(sessionDefaultsDoc, cwd) };
@@ -1726,23 +1807,30 @@ function connect(): void {
         if (store.get(m.sessionId) && m.text.trim()) { store.add(m.sessionId, { role: "assistant", text: m.text, ts: Date.now(), agent: "jarvis" }); pushSessions(); }
         return;
       }
-      if (m.t === "readfile" && typeof m.path === "string") { send({ t: "filecontent", reqId: m.reqId, ...readProjectFile(m.path, m.cwd) }); return; }
+      if (m.t === "readfile" && typeof m.path === "string") {
+        try { send({ t: "filecontent", reqId: m.reqId, rootId: m.rootId, ...workspace.read(m.path, typeof m.cwd === "string" ? m.cwd : undefined, typeof m.rootId === "string" ? m.rootId : undefined) }); }
+        catch (error) { send({ t: "filecontent", reqId: m.reqId, rootId: m.rootId, path: m.path, name: basename(String(m.path)), error: workspaceError(error).error }); }
+        return;
+      }
       // BRW-IDE-00 F3 — editor leve. A autorização (só o dono) é do Hub; aqui ficam as guardas do disco.
       if (m.t === "writefile" && typeof m.reqId === "string" && typeof m.path === "string" && typeof m.content === "string") {
         const reqId = m.reqId, path = m.path;
         // Gravar no meio de um update (git pull) sujaria o checkout e abortaria a atualização.
-        if (updateInProgress) { send({ t: "filesaved", reqId, path, ok: false, error: "máquina drenando para atualização — tente novamente após ela reconectar" }); return; }
-        void writeProjectFile(path, typeof m.cwd === "string" ? m.cwd : undefined, m.content, {
+        if (updateInProgress) { send({ t: "filesaved", reqId, path, rootId: m.rootId, ok: false, error: "máquina drenando para atualização — tente novamente após ela reconectar" }); return; }
+        void workspace.write(path, typeof m.cwd === "string" ? m.cwd : undefined, m.content, {
           expectedMtimeMs: typeof m.expectedMtimeMs === "number" ? m.expectedMtimeMs : undefined,
           expectedSize: typeof m.expectedSize === "number" ? m.expectedSize : undefined,
           force: m.force === true, create: m.create === true,
-        }).then((r) => send({ t: "filesaved", reqId, ...r }), (e) => send({ t: "filesaved", reqId, path, ok: false, error: String(e?.message ?? e).slice(0, 200) }));
+        }, typeof m.rootId === "string" ? m.rootId : undefined).then((r) => {
+          send({ t: "filesaved", reqId, rootId: m.rootId, ...r });
+          if (r.ok) { try { const root = workspace.store.rootForPath(r.path || path, typeof m.cwd === "string" ? m.cwd : undefined); workspace.emit({ rootId: root.root.id, kind: "changed", path: r.path || path }); } catch { /* result already delivered */ } }
+        }, (e) => send({ t: "filesaved", reqId, path, rootId: m.rootId, ok: false, error: String(e?.message ?? e).slice(0, 200) }));
         return;
       }
       if (m.t === "searchfiles" && typeof m.reqId === "string" && typeof m.cwd === "string" && typeof m.query === "string") {
         const reqId = m.reqId, cwd = m.cwd, query = m.query;
-        void searchProjectFiles(cwd, query, { regex: m.regex === true, caseSensitive: m.caseSensitive === true, max: typeof m.max === "number" ? m.max : undefined })
-          .then((r) => send({ t: "searchresults", reqId, cwd, query, ...r }), (e) => send({ t: "searchresults", reqId, cwd, query, results: [], truncated: false, error: String(e?.message ?? e).slice(0, 200) }));
+        void workspace.search(cwd, query, { regex: m.regex === true, caseSensitive: m.caseSensitive === true, max: typeof m.max === "number" ? m.max : undefined }, typeof m.rootId === "string" ? m.rootId : undefined)
+          .then((r) => send({ t: "searchresults", reqId, cwd, rootId: m.rootId, query, ...r }), (e) => send({ t: "searchresults", reqId, cwd, rootId: m.rootId, query, results: [], truncated: false, error: String(e?.message ?? e).slice(0, 200) }));
         return;
       }
       if (m.t === "readdiff" && typeof m.path === "string" && typeof m.sessionId === "string") {
@@ -1786,6 +1874,7 @@ function connect(): void {
         if (!s) { send({ t: "error", reqId: m.reqId, message: "sessão não encontrada" }); return; }
         const agentName = agents.names().includes(m.agent) ? m.agent : undefined;
         const cwd = (typeof m.cwd === "string" && m.cwd && existsSync(m.cwd)) ? m.cwd : undefined;
+        ensureWorkspaceRoot(cwd);
         if (!store.reconfigure(s.id, { agent: agentName, cwd })) { send({ t: "error", reqId: m.reqId, message: "sessão já iniciada — agente e pasta travados" }); return; }
         const ns = store.get(s.id)!;
         const all = store.history(ns.id);

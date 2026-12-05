@@ -60,8 +60,9 @@ import { QueueBlockRegistry, readPackDir, packDirLabel, pendingInstructions, bui
 import { embed, embedOne } from "./embed.js";
 import { RUNNER_PROTOCOL_VERSION, RUNNER_CAPABILITY_SINCE, isExecutionState, isPersonalClientMessage, type ContextActor, type ContextManifest, type RunnerInfo, type ExecutionEvent, type ExecutionNode, type ExecutionState, type ExecutionManifestEntry } from "@jarvis/protocol";
 import * as auth from "./auth.js";
-import { writeProjectFile, searchProjectFiles } from "@jarvis/core";
+import { writeProjectFile, searchProjectFiles, WorkspaceService } from "@jarvis/core";
 import { createFileEditRouter, type FileEditPendingMeta } from "./fileEdit.js";
+import { createWorkspaceRouter, type WorkspacePendingMeta } from "./workspaceRouter.js";
 import * as guard from "./guard.js";
 import { startAdminApi } from "./adminApi.js";
 import { runManagedTurn, type ManagedTurnInput, type TurnCtx } from "./turn.js";
@@ -464,6 +465,14 @@ store.ensure(WAKE_SESSION, { agent: process.env.JARVIS_WAKE_AGENT || agents.defa
 // + subscriptions live locally; the push protocol relays via the browser's FCM/APNs
 // (payload is encrypted). ----
 const JARVIS_DIR = join(process.env.JARVIS_HOME || homedir(), ".jarvis");
+const localWorkspace = new WorkspaceService({ stateFile: join(JARVIS_DIR, "workspace.json"), bootstrapRoot: CWD });
+localWorkspace.start((event) => {
+  for (const client of wss.clients) {
+    const ws = client as WebSocket;
+    if (runnerSockets.has(ws) || (auth.AUTH_ENABLED && principalOf(ws)?.role !== "owner")) continue;
+    send(ws, { t: "workspace_event", runnerId: LOCAL_ID, event });
+  }
+});
 const personalSessionBindings = new PersonalSessionBindings(join(JARVIS_DIR, "hub", "personal-session-bindings.json"));
 const ADAPTIVE_POLICY_FILE = join(JARVIS_DIR, "policies.json");
 let adaptivePolicyDoc: AdaptivePolicyDocument = loadAdaptivePolicyDocument(ADAPTIVE_POLICY_FILE);
@@ -1730,7 +1739,7 @@ const personalProactiveScheduler = createPersonalProactiveScheduler({
   },
   onError: (error, context) => console.warn("[personal] proatividade:", context.phase || "run", String((error as Error)?.message || error)),
 });
-runners.set(LOCAL_ID, { id: LOCAL_ID, ws: null, local: true, lastSeen: Date.now(), info: { runnerId: LOCAL_ID, host: hostname(), os: process.platform, agents: [], protocolVersion: RUNNER_PROTOCOL_VERSION, local: true } });
+runners.set(LOCAL_ID, { id: LOCAL_ID, ws: null, local: true, lastSeen: Date.now(), info: { runnerId: LOCAL_ID, host: hostname(), os: process.platform, agents: [], protocolVersion: RUNNER_PROTOCOL_VERSION, local: true, workspace: true } });
 // Labels are the durable machine inventory. Rebuild offline placeholders after every Hub restart so
 // they remain selectable and, critically, can retain a pending update until they reconnect.
 for (const [id, label] of Object.entries(runnerLabels)) if (id !== LOCAL_ID && !runners.has(id)) {
@@ -1790,6 +1799,7 @@ interface PendingRequestMetadata {
   rootExecutionId?: string;
   /** BRW-IDE-00 F3 — `reqId` do cliente + o que a auditoria da gravação precisa (nunca o conteúdo). */
   fileEdit?: FileEditPendingMeta;
+  workspace?: WorkspacePendingMeta;
 }
 const pendingReq = new PendingRequestRegistry<WebSocket, PendingRequestMetadata>();
 const dispatchReservations = new SessionDispatchReservations();
@@ -1828,7 +1838,7 @@ const fileEdit = createFileEditRouter<WebSocket>({
   actor: (ws) => ({ userId: principalOf(ws)?.userId, deviceId: principalOf(ws)?.deviceId }),
   canUseRunner: (ws, runnerId) => canUseRunner(ws, runnerId),
   defaultRunner: (ws) => activeRunner(ws),
-  runner: (runnerId) => { const rc = runners.get(runnerId); return rc ? { online: !!rc.ws && rc.ws.readyState === WebSocket.OPEN, protocolVersion: rc.info.protocolVersion || 1 } : undefined; },
+  runner: (runnerId) => { const rc = runners.get(runnerId); return rc ? { online: !!rc.ws && rc.ws.readyState === WebSocket.OPEN, protocolVersion: rc.info.protocolVersion || 1, workspace: rc.info.workspace === true } : undefined; },
   forward: (ws, runnerId, frame, meta) => {
     const rc = runners.get(runnerId); if (!rc) return false;
     const reqId = registerPendingRequest({ ws, runnerId, operation: meta.op, metadata: { fileEdit: meta } });
@@ -1837,8 +1847,25 @@ const fileEdit = createFileEditRouter<WebSocket>({
   },
   send: (ws, frame) => send(ws, frame),
   audit: (event, info) => auth.audit(event, info),
-  writeLocal: (path, cwd, content, opts) => writeProjectFile(path, cwd, content, opts),
-  searchLocal: (cwd, query, opts) => searchProjectFiles(cwd, query, opts),
+  writeLocal: (path, cwd, content, opts, rootId) => localWorkspace.write(path, cwd, content, opts, rootId),
+  searchLocal: (cwd, query, opts, rootId) => localWorkspace.search(cwd, query, opts, rootId),
+});
+const workspaceRouter = createWorkspaceRouter<WebSocket>({
+  localId: LOCAL_ID,
+  isOwner: (ws) => !auth.AUTH_ENABLED || principalOf(ws)?.role === "owner",
+  actor: (ws) => ({ userId: principalOf(ws)?.userId, deviceId: principalOf(ws)?.deviceId }),
+  defaultRunner: (ws) => activeRunner(ws),
+  canUseRunner: (ws, runnerId) => canUseRunner(ws, runnerId),
+  runner: (runnerId) => { const rc = runners.get(runnerId); return rc ? { online: !!rc.ws && rc.ws.readyState === WebSocket.OPEN, protocolVersion: rc.info.protocolVersion || 1, workspace: rc.info.workspace === true } : undefined; },
+  localService: (runnerId) => runnerId === LOCAL_ID ? localWorkspace : undefined,
+  forward: (ws, runnerId, frame, meta) => {
+    const rc = runners.get(runnerId); if (!rc) return false;
+    const reqId = registerPendingRequest({ ws, runnerId, operation: meta.op, metadata: { workspace: meta } });
+    if (sendToRunner(rc, { ...frame, reqId })) return true;
+    pendingReq.delete(reqId); return false;
+  },
+  send: (ws, frame) => send(ws, frame),
+  audit: (event, info) => auth.audit(event, info),
 });
 interface PendingMemoryConfirmation {
   runnerId: string;
@@ -2135,6 +2162,7 @@ function machineList(ws?: WebSocket): any[] {
       online, local: !!r.local, commit, hubCommit, build, hubBuild, stale, offlineMs, updatePending: pendingRunnerUpdates[r.id] || null,
       // BRW-IDE-00 F1 — só o dono enxerga a capacidade (membro nem fica sabendo que existe).
       browser: browserCapable(r) && (!ws || isOwnerSocket(ws)),
+      workspace: r.info.workspace === true && (!ws || isOwnerSocket(ws)),
       // F2 — a IA desta máquina tem browser (perfil "IA" no painel + "Deixar a IA dirigir") e a seleção
       // de pontos. `agentControl` = quantas sessões têm o nível 3 ligado AGORA (o 🌐 fica marcado).
       ...(browserCapable(r) && (!ws || isOwnerSocket(ws)) ? { browserAgent: browserAgentCapable(r), browserGrab: browserGrabCapable(r), agentControl: (browserAgentGrants.get(r.id) || []).length } : {}),
@@ -2980,6 +3008,25 @@ function relayRunner(rc: RunnerConn, m: any): void {
     broadcastMachines();
     return;
   }
+  if (m.t === "model_validated") {
+    const request = takePendingRequest(rc, m.reqId, ["validate_model"]);
+    if (Array.isArray(m.agents)) rc.info.agentDescriptors = m.agents;
+    if (!request) { broadcastMachines(); return; }
+    send(request.socket, {
+      t: "model_validated",
+      runnerId: rc.id,
+      ok: m.ok === true,
+      agent: typeof m.agent === "string" ? m.agent : "",
+      model: typeof m.model === "string" ? m.model : "auto",
+      ...(typeof m.activeModel === "string" ? { activeModel: m.activeModel } : {}),
+      source: ["cli_probe", "api_catalog", "unavailable", "unknown"].includes(m.source) ? m.source : "unknown",
+      message: typeof m.message === "string" ? m.message.slice(0, 500) : "A validação não retornou uma mensagem.",
+      checkedAt: Number.isFinite(Number(m.checkedAt)) ? Number(m.checkedAt) : Date.now(),
+      ...(Array.isArray(m.agents) ? { agents: m.agents } : {}),
+    });
+    broadcastMachines();
+    return;
+  }
   if (m.t === "session_search_result") {
     const cb = typeof m.reqId === "string" ? pendingRunnerSearch.get(m.reqId) : undefined;
     if (cb) { pendingRunnerSearch.delete(m.reqId); cb(m); }
@@ -3363,7 +3410,27 @@ function relayRunner(rc: RunnerConn, m: any): void {
     return;
   }
   if (m.t === "dirs") { const request = takePendingRequest(rc, m.reqId, ["listdir"]); if (request) send(request.socket, { t: "dirs", path: m.path, parent: m.parent, entries: m.entries, files: m.files, drives: m.drives, error: m.error, requested: m.requested }); return; }
-  if (m.t === "filecontent") { const request = takePendingRequest(rc, m.reqId, ["readfile"]); if (request) send(request.socket, { t: "filecontent", path: m.path, name: m.name, content: m.content, size: m.size, mtimeMs: m.mtimeMs, truncated: m.truncated, error: m.error, image: m.image, mime: m.mime, readOnlyReason: m.readOnlyReason }); return; }
+  if (m.t === "workspace_event") {
+    for (const client of clientsAuthorizedFor(rc.id)) {
+      if (auth.AUTH_ENABLED && principalOf(client)?.role !== "owner") continue;
+      send(client, { t: "workspace_event", runnerId: rc.id, event: m.event });
+    }
+    return;
+  }
+  if (m.t === "workspace_state" && typeof m.reqId !== "string") {
+    for (const client of clientsAuthorizedFor(rc.id)) {
+      if (auth.AUTH_ENABLED && principalOf(client)?.role !== "owner") continue;
+      send(client, { t: "workspace_state", runnerId: rc.id, state: m.state, error: m.error });
+    }
+    return;
+  }
+  if (["workspace_state", "workspace_listdir_result", "workspace_op_result", "git_file_status_result", "git_file_diff_result", "git_file_history_result"].includes(m.t)) {
+    const pending = pendingReq.get(m.reqId);
+    const request = pending ? takePendingRequest(rc, m.reqId, [pending.operation]) : undefined;
+    if (request?.metadata?.workspace) workspaceRouter.deliverRunnerReply(request.socket, rc.id, request.metadata.workspace, m);
+    return;
+  }
+  if (m.t === "filecontent") { const request = takePendingRequest(rc, m.reqId, ["readfile"]); if (request) send(request.socket, { t: "filecontent", path: m.path, rootId: m.rootId, name: m.name, content: m.content, size: m.size, mtimeMs: m.mtimeMs, truncated: m.truncated, error: m.error, image: m.image, mime: m.mime, readOnlyReason: m.readOnlyReason }); return; }
   if (m.t === "filesaved" || m.t === "searchresults") {
     const request = takePendingRequest(rc, m.reqId, [m.t === "filesaved" ? "writefile" : "searchfiles"]);
     if (request?.metadata?.fileEdit) fileEdit.deliverRunnerReply(request.socket, rc.id, request.metadata.fileEdit, m);
@@ -7464,6 +7531,8 @@ wss.on("connection", (ws: WebSocket, req: any) => {
 
     // --- machine selection + routing to remote runners -----------------------
     if (msg.t === "machines") { send(ws, { t: "machines", machines: machineList(ws) }); return; }
+    // IDE-WS-01 — explorer, operações de arquivo, eventos e Git read-only (só o dono).
+    if (await workspaceRouter.handleClient(ws, msg)) return;
     // BRW-IDE-00 F3 — gravar/buscar arquivos (só o dono; ver ./fileEdit.ts).
     if (msg.t === "writefile" || msg.t === "searchfiles") { await fileEdit.handleClient(ws, msg); return; }
     if (msg.t.startsWith("browser_")) { handleBrowserClient(ws, msg); return; }
@@ -7666,11 +7735,22 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       const explicitListRunner = (msg.t === "listdir" || msg.t === "readfile") && typeof msg.runnerId === "string" ? msg.runnerId : null;
       if (explicitListRunner && !canUseRunner(ws, explicitListRunner)) { send(ws, { t: "error", message: "sem acesso a esta máquina" }); return; }
       const ar = explicitListRunner || activeRunner(ws);
-      if (ar !== LOCAL_ID && (msg.t === "list" || msg.t === "open" || msg.t === "send" || msg.t === "new" || msg.t === "listdir" || msg.t === "configure" || msg.t === "readfile" || msg.t === "readdiff" || msg.t === "delete" || msg.t === "dropLast" || msg.t === "archive" || msg.t === "getWorktreePreview")) {
+      if (ar !== LOCAL_ID && (msg.t === "list" || msg.t === "open" || msg.t === "send" || msg.t === "new" || msg.t === "listdir" || msg.t === "configure" || msg.t === "readfile" || msg.t === "readdiff" || msg.t === "delete" || msg.t === "dropLast" || msg.t === "archive" || msg.t === "getWorktreePreview" || msg.t === "validate_model")) {
         const targeted = Array.isArray(msg.sessionIds) ? msg.sessionIds.filter((id: unknown): id is string => typeof id === "string") : (typeof msg.sessionId === "string" ? [msg.sessionId] : []);
         if (targeted.some((sid: string) => isInternalExecutionSession(ar, sid))) { send(ws, { t: "error", message: "sessão interna só pode ser acessada pelo painel Trabalhos" }); return; }
         const rc = runners.get(ar);
         if (!rc || !rc.ws || rc.ws.readyState !== 1) { send(ws, { t: "error", message: "máquina offline" }); return; }
+        if (msg.t === "validate_model") {
+          if (!requireOwner(ws)) return;
+          const agent = typeof msg.agent === "string" ? msg.agent.trim() : "";
+          if (!agent || !rc.info.agents.includes(agent)) { send(ws, { t: "error", message: "essa IA não está disponível na máquina selecionada" }); return; }
+          if ((rc.info.protocolVersion || 1) < RUNNER_CAPABILITY_SINCE.geminiModelValidation) { send(ws, { t: "error", message: `esta máquina está no protocolo ${rc.info.protocolVersion || 1}; validar modelo exige ${RUNNER_CAPABILITY_SINCE.geminiModelValidation} — atualize-a` }); return; }
+          const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "validate_model" });
+          if (!sendToRunner(rc, { t: "validate_model", reqId, agent, model: typeof msg.model === "string" && msg.model.trim() ? msg.model.trim() : undefined })) {
+            pendingReq.delete(reqId); send(ws, { t: "error", message: "não foi possível solicitar a validação na máquina" });
+          }
+          return;
+        }
         if (msg.t === "list") { sendToRunner(rc, { t: "list" }); return; }
         if (msg.t === "dropLast" && typeof msg.sessionId === "string") { activityBuf.delete(scopedSessionKey(ar, msg.sessionId)); sendToRunner(rc, { t: "dropLast", sessionId: msg.sessionId }); return; }
         if (msg.t === "archive" && (typeof msg.sessionId === "string" || Array.isArray(msg.sessionIds))) { sendToRunner(rc, { t: "archive", sessionId: msg.sessionId, sessionIds: msg.sessionIds, archived: msg.archived !== false }); return; }
@@ -7687,7 +7767,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         }
         if (msg.t === "readdiff" && typeof msg.path === "string" && typeof msg.sessionId === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "filediff", sessionIds: [msg.sessionId] }); if (!sendToRunner(rc, { t: "readdiff", reqId, sessionId: msg.sessionId, path: msg.path })) pendingReq.delete(reqId); return; }
         if (msg.t === "new") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "new" }); if (!sendToRunner(rc, { t: "new", reqId, agent: msg.agent, cwd: msg.cwd })) pendingReq.delete(reqId); return; }
-        if (msg.t === "readfile" && typeof msg.path === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "readfile" }); if (!sendToRunner(rc, { t: "readfile", reqId, path: msg.path, cwd: msg.cwd })) pendingReq.delete(reqId); return; }
+        if (msg.t === "readfile" && typeof msg.path === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "readfile" }); if (!sendToRunner(rc, { t: "readfile", reqId, path: msg.path, cwd: msg.cwd, rootId: msg.rootId })) pendingReq.delete(reqId); return; }
         if (msg.t === "listdir") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "listdir" }); if (!sendToRunner(rc, { t: "listdir", reqId, path: msg.path, files: msg.files })) pendingReq.delete(reqId); return; }
         if (msg.t === "getWorktreePreview" && typeof msg.sessionId === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "preview", sessionIds: [msg.sessionId] }); if (!sendToRunner(rc, { t: "preview_query", reqId, sessionId: msg.sessionId })) { pendingReq.delete(reqId); send(ws, { t: "worktree_preview", sessionId: msg.sessionId, candidates: [] }); } return; }
         if (msg.t === "configure" && typeof msg.sessionId === "string") { const reqId = registerPendingRequest({ ws, runnerId: ar, operation: "configure", sessionIds: [msg.sessionId] }); if (!sendToRunner(rc, { t: "configure", reqId, sessionId: msg.sessionId, agent: msg.agent, cwd: msg.cwd })) pendingReq.delete(reqId); return; }
@@ -7872,7 +7952,14 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     if (await handleVoiceDeviceMsg(ws, msg)) return;
     // read a file to view it ("ver antes de executar") — local machine
     if (msg.t === "readfile" && typeof msg.path === "string") {
-      send(ws, { t: "filecontent", ...readProjectFile(msg.path, typeof msg.cwd === "string" ? msg.cwd : undefined) });
+      try {
+        const content = typeof msg.rootId === "string" && msg.rootId
+          ? localWorkspace.read(msg.path, typeof msg.cwd === "string" ? msg.cwd : undefined, msg.rootId)
+          : readProjectFile(msg.path, typeof msg.cwd === "string" ? msg.cwd : undefined);
+        send(ws, { t: "filecontent", rootId: msg.rootId, ...content });
+      } catch (error: any) {
+        send(ws, { t: "filecontent", path: msg.path, rootId: msg.rootId, name: basename(String(msg.path)), error: String(error?.message || error).slice(0, 300) });
+      }
       return;
     }
     // read the diff of an edited file, reconstructed from the session's claude jsonl — local machine
@@ -8157,6 +8244,25 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     }
     // summary/digest one-shot config (which agent/model/effort — cheap by default)
     if (msg.t === "summary_cfg") { send(ws, { t: "summary_cfg", cfg: summaryCfg, agents: await agents.describe() }); return; }
+    if (msg.t === "validate_model") {
+      if (!requireOwner(ws)) return;
+      const agentName = typeof msg.agent === "string" ? msg.agent.trim() : "";
+      if (!agentName || !agents.has(agentName)) { send(ws, { t: "error", message: "IA não registrada nesta instalação" }); return; }
+      const adapter = agents.get(agentName);
+      if (!adapter.validateModel) {
+        send(ws, { t: "model_validated", runnerId: LOCAL_ID, ok: false, agent: agentName, model: typeof msg.model === "string" && msg.model.trim() ? msg.model.trim() : "auto", source: "unavailable", message: "Esta IA não expõe validação de modelo pelo Jarvis.", checkedAt: Date.now() });
+        return;
+      }
+      try {
+        const result = await adapter.validateModel(typeof msg.model === "string" && msg.model.trim() ? msg.model.trim() : undefined);
+        const catalog = result.ok ? await agents.refresh(agentName) : undefined;
+        if (result.ok) { await refreshLocalAgents(); broadcastMachines(); }
+        send(ws, { t: "model_validated", runnerId: LOCAL_ID, ...result, ...(catalog ? { agents: catalog } : {}) });
+      } catch (error: any) {
+        send(ws, { t: "model_validated", runnerId: LOCAL_ID, ok: false, agent: agentName, model: typeof msg.model === "string" && msg.model.trim() ? msg.model.trim() : "auto", source: "unknown", message: String(error?.message || error || "falha ao validar o modelo").slice(0, 500), checkedAt: Date.now() });
+      }
+      return;
+    }
     if (msg.t === "set_summary_cfg") {
       const requestedAgent = typeof msg.agent === "string" && localAgents.includes(msg.agent) ? msg.agent : undefined;
       const agentName = requestedAgent

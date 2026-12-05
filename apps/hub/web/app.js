@@ -17,14 +17,14 @@
     } catch {}
     const $ = (id) => document.getElementById(id);
     const E = ['log','dot','title','roBanner','offlineBar','aiBtn','agentBtn','agentName','cwdBtn','cwdName','modelBtn','modelName','effortBtn','effortName','usageBtn','usageName','pop','speak','recents','moreBtn','files',
-      'newSess','searchBtn','digestBtn','workBtn','cockpitBtn','workBadge','personalBtn','newsBtn','railToggleBtn','railPresenceDot','railPresenceLabel','treeBtn','treePanel','treeClose','treeRootPath','treeBody','workPanel','workClose','workBack','workMax','workLive','workTree','workMachine','workSession','workAgent','workCrumb','workNodeTitle','workNodeState','workQueue','workDetailBody','workMore','workNew','workAnnounce','cockpitPanel','cockpitClose','cockpitPrefsBtn','cockpitPrefs','cockpitEyebrow','cockpitTitle','cockpitMeta','cockpitPresence','cockpitPresenceGlyph','cockpitVoiceState','cockpitPresenceTitle','cockpitPresenceCopy','cockpitStatusCode','cockpitListen','cockpitNext','cockpitSessionCount','cockpitActivityCount','cockpitIdeState','cockpitSessions','cockpitActivity','cockpitBriefingMeta','cockpitBriefingGrid','termBtn','termMenuBtn','termPanel','termTabs','termBody','termEmpty','termMeta','termNew','termMax','termClose','fleetBody','tskConns','tskBindings','tskMcp','tskAddConn','solutionBtn','solutionName','solutionBar','solBarMode','solBarMeta','solBarOff','solutionChars','canvasModal','canvasTitle','canvasBody','canvasClose','sumHdr','tabRec','tabFiles','recPane','filesPane','recCnt','filesCnt','filesMore','qrImg','qrUrl','searchModal','searchInput','searchResults','searchGo','searchClose','sfAgent','sfDays','sfProject','sfMachine','searchStatus','memoryModal','memoryTarget','memoryNote','memoryMeta','memoryCancel','memoryApply','personalModal','personalModalTitle','personalClose','personalPurpose','personalQuery','personalRun','personalLocate','personalQueryStatus','personalReference','personalReferenceHint','personalRegionRow','personalRegion','personalRegionResolve','personalRegionResults','personalViewList','personalViewMap','personalResults','personalMap','personalDiagnostics','personalDiagnosticsCount','personalDiagnosticsBody','personalCalendarEditModal','personalCalendarEditHeading','personalCalendarEditClose','personalCalendarEditTitle','personalCalendarEditStart','personalCalendarEditEnd','personalCalendarEditLocation','personalCalendarEditDescription','personalCalendarEditCancel','personalCalendarEditPreview','personalActionModal','personalActionTitle','personalActionRisk','personalActionState','personalActionPreview','personalActionExpiry','personalActionClose','personalActionCancel','personalActionApprove','personalActionExecute','settingsBtn','settings','settingsContext','settingsFooter','settingsFooterTitle','settingsFooterHint','settingsSave','settingsHelpBtn','helpSheet','helpSheetTitle','helpSheetBody','helpSheetClose','setSearch','setSearchToggle','setSection','setLang','setUiScale','setUiMotion','setAgent','setModel','setEffort','setFastMode','setVoice','voiceCatalog','setContinue','setContinueSec','setSilenceSec','setSmartEnd','setVoiceAgent','setVoiceModel','setVoiceEffort','setVoiceFastMode','setVoiceEscalate','setVoiceGateLevel','setListenMode','listenOpts','setAudioMode','setAudioDays','setAudioHubMb','setAudioDeviceMb',
+      'newSess','searchBtn','digestBtn','workBtn','cockpitBtn','workBadge','personalBtn','newsBtn','railToggleBtn','railPresenceDot','railPresenceLabel','treeBtn','treePanel','treeClose','treeRootPath','treeRootSelect','treeAddRoot','treeRemoveRoot','treeRefresh','treeQuickLinks','treeBody','workspaceMenu','workPanel','workClose','workBack','workMax','workLive','workTree','workMachine','workSession','workAgent','workCrumb','workNodeTitle','workNodeState','workQueue','workDetailBody','workMore','workNew','workAnnounce','cockpitPanel','cockpitClose','cockpitPrefsBtn','cockpitPrefs','cockpitEyebrow','cockpitTitle','cockpitMeta','cockpitPresence','cockpitPresenceGlyph','cockpitVoiceState','cockpitPresenceTitle','cockpitPresenceCopy','cockpitStatusCode','cockpitListen','cockpitNext','cockpitSessionCount','cockpitActivityCount','cockpitIdeState','cockpitSessions','cockpitActivity','cockpitBriefingMeta','cockpitBriefingGrid','termBtn','termMenuBtn','termPanel','termTabs','termBody','termEmpty','termMeta','termNew','termMax','termClose','fleetBody','tskConns','tskBindings','tskMcp','tskAddConn','solutionBtn','solutionName','solutionBar','solBarMode','solBarMeta','solBarOff','solutionChars','canvasModal','canvasTitle','canvasBody','canvasClose','sumHdr','tabRec','tabFiles','recPane','filesPane','recCnt','filesCnt','filesMore','qrImg','qrUrl','searchModal','searchInput','searchResults','searchGo','searchClose','sfAgent','sfDays','sfProject','sfMachine','searchStatus','memoryModal','memoryTarget','memoryNote','memoryMeta','memoryCancel','memoryApply','personalModal','personalModalTitle','personalClose','personalPurpose','personalQuery','personalRun','personalLocate','personalQueryStatus','personalReference','personalRegionRow','personalRegion','personalRegionResolve','personalRegionResults','personalViewList','personalViewMap','personalResults','personalMap','personalDiagnostics','personalDiagnosticsCount','personalDiagnosticsBody','personalCalendarEditModal','personalCalendarEditHeading','personalCalendarEditClose','personalCalendarEditTitle','personalCalendarEditStart','personalCalendarEditEnd','personalCalendarEditLocation','personalCalendarEditDescription','personalCalendarEditCancel','personalCalendarEditPreview','personalActionModal','personalActionTitle','personalActionRisk','personalActionState','personalActionPreview','personalActionExpiry','personalActionClose','personalActionCancel','personalActionApprove','personalActionExecute','settingsBtn','settings','settingsContext','settingsFooter','settingsFooterTitle','settingsFooterHint','settingsSave','settingsHelpBtn','helpSheet','helpSheetTitle','helpSheetBody','helpSheetClose','setSearch','setSearchToggle','setSection','setLang','setLinkOpenMode','setUiScale','setUiMotion','setAgent','setModel','setEffort','geminiModelTools','geminiModelInput','validateModel','modelValidation','setFastMode','setVoice','voiceCatalog','setContinue','setContinueSec','setSilenceSec','setSmartEnd','setVoiceAgent','setVoiceModel','setVoiceEffort','setVoiceFastMode','setVoiceEscalate','setVoiceGateLevel','setListenMode','listenOpts','setAudioMode','setAudioDays','setAudioHubMb','setAudioDeviceMb',
       'setWake','setWakeModel','wakePhraseHint','wakeStatus','mobileWakeMode','wakeTriggerValue','setNoise','setPush','setBioLock','setGate','setSlash','personalEnabled','personalPaused','personalContextPolicyAlert','personalLocationMode','personalPrecision','personalSettingsLocate','personalLocationStatus','personalNativeStatus','personalProactiveEnabled','personalProactiveStatus','personalProactivePolicyStatus','personalDisabledKinds','personalQuietStart','personalQuietEnd','personalMaxPerDay','personalCooldown','personalMinScore','personalSave','personalOpenQuery','personalSourceList','personalConsentList','personalSourceForm','personalSourceType','personalSourceLabel','personalSourceEndpoint','personalSourceSecret','personalSourceResources','personalSourceActions','personalSourceHint','personalSourceDiscovery','personalSourceAdvanced','personalSourceCertification','personalSourceFormat','personalSourceAccessRow','personalSourceAccess','personalSourceTimeZone','personalSourceAttribution','personalSourcePurposes','personalSourceArgs','personalSourceCwd','personalSourceAttributes','personalSourceServiceFields','personalSourceOutputSchemaRow','personalSourceOutputSchema','personalSourceEnvGroup','personalSourceEnvName','personalSourceEnvValue','personalSourceEnvAdd','personalSourceEnvList','personalSourceRemoteHttps','personalSourceEnabled','personalSourceSave','personalSourceReset','personalDataSummary','personalDataCategories','personalFavoriteList','personalFavoriteLabel','personalFavoriteAddress','personalFavoriteAliases','personalFavoritePurposes','personalFavoriteLat','personalFavoriteLng','personalFavoriteGeofence','personalFavoriteGeofenceRadius','personalFavoriteEnter','personalFavoriteExit','personalGeofenceStatus','personalFavoriteFindAddress','personalFavoriteAddressResults','personalFavoriteLocationStatus','personalFavoriteLocate','personalFavoriteReset','personalFavoriteSave','personalVehicleList','personalVehicleForm','personalVehicleId','personalVehicleLabel','personalVehicleConnectors','personalVehicleMaxPower','personalVehicleRange','personalVehicleMinPower','personalVehicleOperators','personalVehicleDefault','personalVehicleReset','personalVehicleSave','personalPreferenceList','personalPreferenceKey','personalPreferenceValue','personalPreferencePolarity','personalPreferencePurpose','personalPreferenceExpires','personalPreferenceEditorNote','personalPreferenceReset','personalPreferenceSave','personalObservationsDays','personalDecisionsDays','personalInferencesDays','personalKeepRawLocation','personalRetentionSave','personalExport','personalPrune','personalErase','personalEraseCategory','personalEraseCategoryButton','policySettings','policyNote','setPolicyMode','setPolicyMemoryTarget','setPolicyRisk','setPolicyUnknown','setPolicyCost','setPolicyTokens','setPolicyRepoWrites','setPolicyDiff','setPolicyAutoplay','setPolicyBackground','setPolicyPersonalContext','setPolicyProject','setPolicySession','setPolicyOverrides','pushCfg','pushDone','pushError','pushMachine','pushMode','pushEvery','pushEveryRow','pushStatus','pushRefresh','pushTest','routinesSection','routinesList','rtName','rtPrompt','rtRunner','rtAgent','rtModel','rtEffort','rtCwd','rtBrowse','rtCron','rtCronHelp','rtCronExamples','rtSpeak','rtCancel','rtAdd','spkList','setEnroll','executionSettings','setExecEnabled','setExecRetention','setExecMaxEvents','setExecConcurrency','setExecDepth','setExecDefaultWrite','setExecWorktree','execCfgNote','frameworkSettings','setFwPref','setFwAutoFlow','setFwApplyInstr','fwSeed','fwImport','fwNewFile','fwVersion','fwPublish','fwStatus','fwHealth','fwInventory','fwRefresh','fwLog','fwLogClear','fwEditModal','fwEditTitle','fwEditDirty','fwEditPathRow','fwEditPath','fwEditFinding','fwEditWrap','fwEditGutter','fwEditBody','fwEditDelete','fwEditCancel','fwEditSave','fwEditFmt','fwEditWrapBtn','fwEditMax','fwEditClose','fwEditView','fwDiffModal','fwDiffTitle','fwDiffClose','fwDiffBody','fwZip','fwZipBtn','fwGh','fwGhBtn','fwDir','fwDirBtn','fwTplBtn','fwReset','fwUpdates','fwCatBtn','fwCatalog','fwWfBtn','fwWorkflows','fwSources','fwPreview','fwPreviewTitle','fwPreviewBody','fwPreviewForceRow','fwPreviewForce','fwPreviewMode','fwPreviewApply','fwPreviewCancel','fallbackSettings','fallbackEnabled','fallbackAgent','fallbackModel','fallbackEffort','fallbackSave','fallbackBlocks','logSettings','logEnabled','logLevel','logRetention','logMaxMb','logSave','setCancel','setClose','setX','composer','input','cmdPop','mic','micCancel','attach','file','attachRow','wfRun','wfStepBtn','wfStepName','bgJobs','queueRow','scrollBtn','usage','limit','sendBtn','stopBtn',
       'secRole','secTtl','secGen','secOut','secInvites','secDevices','secRevokeAll','secInviteLabel',
       'secRunLabel','secRunGen','secRunOut','secRunners',
       'secPassStatus','secPass','secPassRemember','secPassSet','secPassClear','machineBar',
       'setSumAgent','setSumModel','setSumEffort','setSumFastMode','updStatus','updActions','updAll','updApply','updCheck','updMachines',
       'appUpdBar','appUpdBox','appUpdStatus','appUpdCheck','appUpdInstall',
-      'filePanel','fileName','fileMeta','fileBody','fileStat','fileView','fileFmt','fileCopy','fileFull','fileClose','annoSend','annoCount','annoBar','annoSelLbl','annoAdd','annoCancelSel','fileResize','fileResizeV','fileLayoutSw','fileTabs','tabChatBtn','tabFileBtn','nativeChip',
+      'filePanel','fileName','fileMeta','fileBody','fileStat','fileView','fileFmt','fileCopy','fileFull','fileClose','fileGitBar','fileGit','fileGitCompare','fileGitCommit','fileGitRun','fileGitHistory','annoSend','annoCount','annoBar','annoSelLbl','annoAdd','annoCancelSel','fileResize','fileResizeV','fileLayoutSw','fileTabs','tabChatBtn','tabFileBtn','nativeChip',
       'designBtn','designPanel','designUrl','designDetect','designOpen','designGrab','designClose','designHost','designCompose','designSel','designCount','designClear','designSelList','designNote','designCoverage','designSend','designCancel','designStatus',
       'imgModal','imgModalPic','imgClose','fileModal','fileModalName','fileModalBody','fileModalClose',
       'dlg','dlgTitle','dlgInput','dlgOk','dlgCancel','sessionInfo','siAvatar','siTitle','siSub','siRows','siCopy','siClose','menuBtn','side','sideClose','backdrop','status','optsBtn','recOptsBtn','recOptsLabel','sideNavTabs','sideTabHistory','sideTabCommands','sideHistoryPane','sideCommandsPane'].reduce((o,k)=>(o[k]=$(k),o),{});
@@ -161,7 +161,7 @@
     // do card que o desenha, porque `refreshComposer` o consulta e roda antes daquele trecho do arquivo.
     const debateBySession={};
     // ---- config (persisted; refresh não perde estado) ----
-    const cfg = Object.assign({ voice:false, continue:false, continueSec:30, silenceSec:1.8, smartEnd:true, wake:false, wakeModel:'jarvis', wakeMode:'custom_stt', wakePhrase:'Jarvis', mobileWakeMode:'foreground', noise:true, voiceGate:false, push:false, pushEvents:['done','error'], pushMode:'each', pushEvery:15, lastCwd:'', tab:'rec', sideTab:'history', treeOpen:false, fileLayout:'side', editMain:true, fastMode:false }, JSON.parse(localStorage.getItem('jarvis')||'{}'));
+    const cfg = Object.assign({ voice:false, continue:false, continueSec:30, silenceSec:1.8, smartEnd:true, wake:false, wakeModel:'jarvis', wakeMode:'custom_stt', wakePhrase:'Jarvis', mobileWakeMode:'foreground', noise:true, voiceGate:false, push:false, pushEvents:['done','error'], pushMode:'each', pushEvery:15, lastCwd:'', tab:'rec', sideTab:'history', treeOpen:false, fileLayout:'side', editMain:true, fastMode:false, linkOpenMode:'system' }, JSON.parse(localStorage.getItem('jarvis')||'{}'));
     const WAKE_MODEL_OPTIONS=[{id:'jarvis',phrase:'Jarvis',android:true}];
     const WAKE_MODE_OPTIONS=[{id:'custom_stt',label:'Escuta em português (Jarvis)'}];
     function normalizeWakeModel(value,fallback='jarvis'){ const id=String(value||'').trim().toLowerCase(); return id==='jarvis'||id==='hey_jarvis'?'jarvis':fallback; }
@@ -634,6 +634,9 @@
     Object.assign(I18N.en,{proactiveDevicePolicy:'These limits belong only to this device; without an override, the profile uses the general policy.',proactiveDevicePolicyOverride:'This device uses its own limits. Changes here do not affect other devices.',proactiveDevicePolicyFallback:'This device still uses the general policy. Saving creates limits only for this device.',invalidDeviceNotificationPolicy:'Review this device notification times and limits.'});
     Object.assign(I18N.es,{proactiveDevicePolicy:'Estos límites pertenecen solo a este dispositivo; sin un override, el perfil usa la política general.',proactiveDevicePolicyOverride:'Este dispositivo usa límites propios. Los cambios aquí no afectan a otros dispositivos.',proactiveDevicePolicyFallback:'Este dispositivo todavía usa la política general. Guardar crea límites solo para este dispositivo.',invalidDeviceNotificationPolicy:'Revisa los horarios y límites de notificación de este dispositivo.'});
     I18N.pt.proactiveUnavailable='Abra o assistente para consultar dados atualizados e a procedência.';
+    Object.assign(I18N.pt,{geminiModelLabel:'Modelo Gemini para testar',validateModel:'Validar modelo',modelValidationIdle:'Valide a credencial e faça uma chamada curta com o modelo selecionado.',modelValidationBusy:'Validando modelo…',modelValidationOk:'Modelo respondeu e foi liberado para seleção.',modelValidationFail:'Modelo não validado.'});
+    Object.assign(I18N.en,{geminiModelLabel:'Gemini model to test',validateModel:'Validate model',modelValidationIdle:'Validate the credential and make a short call with the selected model.',modelValidationBusy:'Validating model…',modelValidationOk:'The model responded and is now selectable.',modelValidationFail:'Model was not validated.'});
+    Object.assign(I18N.es,{geminiModelLabel:'Modelo Gemini para probar',validateModel:'Validar modelo',modelValidationIdle:'Valida la credencial y haz una llamada breve con el modelo seleccionado.',modelValidationBusy:'Validando modelo…',modelValidationOk:'El modelo respondió y ahora se puede seleccionar.',modelValidationFail:'No se validó el modelo.'});
     I18N.en.proactiveUnavailable='Open the assistant to query updated data and provenance.';
     I18N.es.proactiveUnavailable='Abre el asistente para consultar datos actualizados y su procedencia.';
     Object.assign(I18N.pt,{referencePoint:'Ponto de referência',referenceAutomatic:'Usar localização disponível',referenceRegion:'Informar região',regionOrAddress:'Região ou endereço',regionOrAddressPh:'Ex.: Centro, São Paulo',findRegion:'Localizar região',referenceFallback:'Se a localização atual não estiver disponível, escolha um favorito ou informe uma região.',referenceFavoriteActive:'A consulta usará o favorito selecionado no lugar da localização atual.',referenceRegionActive:'Informe e localize uma região para esta consulta.',regionResults:'Regiões encontradas',favoriteReferences:'Locais favoritos',chooseRegion:'Usar esta região',regionResolved:'Região selecionada',noRegions:'Nenhuma região encontrada nas fontes autorizadas.'});
@@ -1262,7 +1265,7 @@
     // segura só o mais recente (celular lento nunca acumula fila).
     const BW=['brwBtn','brwPanel','brwProfiles','brwStatus','brwFit','brwKbd','brwMax','brwPower','brwClose','brwTabs','brwBack','brwFwd','brwReload','brwUrlForm','brwUrl','brwDialog','brwStage','brwCanvas','brwEmpty','brwIme',
       'brwWho','brwDrive','brwAgentBar','brwTakeover','brwGrab','brwMarks','brwGrabPanel','brwGrabList','brwGrabNote','brwGrabSend','brwGrabClear','brwGrabDone','brwGrabHint'].reduce((o,k)=>(o[k]=$(k),o),{});
-    const brw={open:false,runnerId:null,profile:'owner',state:null,pageId:null,viewingPage:null,sock:null,css:{w:0,h:0},dims:null,decoding:false,pending:null,frames:0,fpsAt:0,fps:0,q:0,err:'',seenPages:new Set(),autoFit:new Set(),fitMine:new Set(),wantNewTab:false,keysDown:new Set(),composing:false,touch:null,wheelAcc:null,moveAcc:null,lastDown:null,resizeT:0,
+    const brw={open:false,runnerId:null,profile:'owner',state:null,pageId:null,viewingPage:null,sock:null,css:{w:0,h:0},dims:null,decoding:false,pending:null,frames:0,fpsAt:0,fps:0,q:0,err:'',seenPages:new Set(),autoFit:new Set(),fitMine:new Set(),wantNewTab:false,pendingExternalUrl:'',keysDown:new Set(),composing:false,touch:null,wheelAcc:null,moveAcc:null,lastDown:null,resizeT:0,
       // F2: liberações do nível 3 por máquina (espelho do que a máquina decide), seleção de pontos
       grants:{}, lastActive:null, actT:0, grab:{on:false,points:[],pending:new Map(),seq:0}};
     const BRW_BTN=['left','middle','right'], BRW_IME_FILL='  ';
@@ -1437,6 +1440,7 @@
       if(!next){ brw.pageId=null; brwRender(); brwEmpty('Sem abas','Abra uma aba com ＋.'); return; }
       if(next!==brw.pageId) brwSelectPage(next,false);
       else { if(brw.viewingPage!==next) brwView(true); brwRender(); }
+      if(brw.pendingExternalUrl&&brw.pageId){ const url=brw.pendingExternalUrl; brw.pendingExternalUrl=''; tx({t:'browser_nav',runnerId:brw.runnerId,pageId:brw.pageId,url}); }
     }
     function brwOnError(m){ if(m.runnerId&&brw.runnerId&&m.runnerId!==brw.runnerId)return; const msg=m.message||'erro no browser'; brw.err=msg; brwSetStatus('⚠ '+msg,true);
       if(!brw.state||!brw.state.running) brwEmpty('O browser não abriu',msg); else if(m.reqId) toast('🌐 '+msg);
@@ -1562,7 +1566,7 @@
     if(BW.brwCanvas){ const c=BW.brwCanvas;
       c.addEventListener('pointerdown',brwPointerDown); c.addEventListener('pointermove',brwPointerMove); c.addEventListener('pointerup',brwPointerUp);
       c.addEventListener('pointercancel',()=>{ brw.touch=null; }); c.addEventListener('wheel',brwWheel,{passive:false});
-      c.addEventListener('contextmenu',e=>e.preventDefault()); c.addEventListener('keydown',e=>brwKey(e,'down')); c.addEventListener('keyup',e=>brwKey(e,'up')); c.addEventListener('blur',()=>brw.keysDown.clear()); }
+    c.addEventListener('contextmenu',e=>{ if(e.target===c) return; }); c.addEventListener('keydown',e=>brwKey(e,'down')); c.addEventListener('keyup',e=>brwKey(e,'up')); c.addEventListener('blur',()=>brw.keysDown.clear()); }
     if(BW.brwIme){ const t=BW.brwIme;
       t.addEventListener('keydown',e=>{ if(e.isComposing||e.key==='Unidentified'||e.key==='Process')return; if((e.ctrlKey||e.metaKey)&&(e.key==='v'||e.key==='V'))return;
         const special=['Enter','Backspace','Tab','Escape','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Delete','Home','End','PageUp','PageDown'].includes(e.key);
@@ -1643,7 +1647,7 @@
       // Adopt the server's permission-mode seed (new session: inherited/config; existing: stored) into
       // this session's pref so the picker reflects it — without clobbering an explicit local choice.
       { const spm=sess.permissionMode||m.permissionMode; if(spm){ const key=sessionStateKey(m.sessionId,targetRunner), pr=Object.assign({},sessionValue(sessionPrefs,m.sessionId,targetRunner)||{}); if(!pr.permissionMode){ pr.permissionMode=spm; sessionPrefs[key]=pr; saveSessionPrefs(); } } }
-      if(curCwd && !curNative){cfg.lastCwd=curCwd;saveCfg();} curStarted=(m.messages||[]).length>0; maybeRestoreTree();
+      if(curCwd && !curNative){cfg.lastCwd=curCwd;saveCfg();} curStarted=(m.messages||[]).length>0; maybeRestoreTree(); if(typeof requestWorkspaceState==='function'&&authUser&&authUser.role==='owner')requestWorkspaceState(targetRunner);
       E.title.textContent=sess.title||m.title||'Sessão'; refreshTitleInfo(); syncModelEffort(); clearLimitBanner(); clearPending(); streamErr(); seenAgentEvents.clear(); liveTurnId=null; debateProgressEl=null; debateProgressId=null; E.log.innerHTML='';
       askActive=null; askVoice=false; askPendingVoice=false;   // troca de sessão encerra qualquer card/wizard de decisão
       updateStopStatus();   // reflete o "parando…" da sessão ATUAL (por sessão, não global)
@@ -2082,7 +2086,7 @@
     // Painel de arquivo com DOIS modos: diff (só a alteração) e arquivo completo (igual no chat).
     // curFileDiffable = há um diff pra mostrar (aberto por uma edição, numa sessão). Guardado pra
     // o toggle poder recarregar o outro modo sem reabrir.
-    let curFilePath='', curFileView='full', curFileDiffable=false, curFileLine=0;
+    let curFilePath='', curFileRootId='', curFileRunnerId='', curFileView='full', curFileDiffable=false, curFileLine=0;
     let curFileFmt=(cfg.fileFmt==='raw')?'raw':'fmt', lastFileMsg=null, curFileSig='', fileLastLoadAt=0;
     const isMdName=(n)=>/\.(md|markdown|mdx)$/i.test(n||'');
     // Markdown → HTML seguro: escapa TUDO primeiro (conteúdo do repo é não-confiável) e só então
@@ -2136,6 +2140,10 @@
       }
       closeList(); closeQuote(); return html;
     }
+    // Links renderizados no chat/arquivos respeitam a preferência do usuário. O padrão continua sendo
+    // o navegador do sistema; o modo Jarvis usa o perfil persistente e isolado do Electron quando
+    // disponível e cai para uma nova aba no browser simples/Capacitor.
+    document.addEventListener('click',e=>{ if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return; const a=e.target&&e.target.closest&&e.target.closest('a[href]'); if(!a)return; let url=''; try{url=new URL(a.href,location.href).toString();}catch{return;} if(!/^https?:$/i.test(new URL(url).protocol)||cfg.linkOpenMode!=='jarvis')return; e.preventDefault(); const open=window.jarvis&&window.jarvis.browser&&window.jarvis.browser.openJarvisBrowser; if(typeof open==='function')Promise.resolve(open(url)).catch(()=>window.open(url,'_blank','noopener')); else if(typeof brwOpenPanel==='function'&&typeof brwMachines==='function'&&brwMachines().length){ brw.pendingExternalUrl=url; brwOpenPanel(); } else window.open(url,'_blank','noopener'); },true);
     // Libs pesadas (Mermaid ~3MB, KaTeX) são EMPACOTADAS localmente em /vendor (offline, sem CDN) e
     // carregadas SOB DEMANDA só quando um markdown tem diagrama/fórmula — não pesam no boot.
     const _asset={};
@@ -2149,7 +2157,7 @@
     }
     function setWorkFileSplit(on){ const app=document.getElementById('app'); if(app)app.classList.toggle('work-file-split',!!on); }
     const APP=()=>document.getElementById('app');
-    function closeFilePanel(){ E.filePanel.classList.add('hidden'); setWorkFileSplit(false); APP().classList.remove('file-full','file-open','tab-chat'); curFileSig=''; lastFileMsg=null; if(typeof findState!=='undefined'&&findState&&findState.container===E.fileBody)closeFind(); syncEditMainArea(); }
+    function closeFilePanel(){ E.filePanel.classList.add('hidden'); if(E.fileGitBar)E.fileGitBar.classList.add('hidden'); setWorkFileSplit(false); APP().classList.remove('file-full','file-open','tab-chat'); curFileSig=''; lastFileMsg=null; if(typeof findState!=='undefined'&&findState&&findState.container===E.fileBody)closeFind(); syncEditMainArea(); }
     function markFileOpen(){ APP().classList.add('file-open'); }
     // largura/altura persistidas do painel de arquivo (redimensionável) + modo de layout (lado a
     // lado / empilhado / abas), tudo salvo em cfg e reaplicado no reload.
@@ -2176,16 +2184,16 @@
     if(E.tabChatBtn) E.tabChatBtn.onclick=()=>{ APP().classList.add('tab-chat'); E.tabChatBtn.classList.add('on'); E.tabFileBtn&&E.tabFileBtn.classList.remove('on'); };
     if(E.tabFileBtn) E.tabFileBtn.onclick=()=>{ APP().classList.remove('tab-chat'); E.tabFileBtn.classList.add('on'); E.tabChatBtn&&E.tabChatBtn.classList.remove('on'); };
     function fileNorm(p){ return String(p||'').replace(/\\/g,'/').replace(/\/+$/,''); }
-    function fileMatchesOpen(path){ const a=fileNorm(path), b=fileNorm(curFilePath); return !!a && !!b && (a===b || a.endsWith('/'+b) || b.endsWith('/'+a)); }
+    function fileMatchesOpen(path,rootId){ if(rootId&&curFileRootId&&String(rootId)!==String(curFileRootId))return false; const a=fileNorm(path), b=fileNorm(curFilePath); return !!a && !!b && (a===b || a.endsWith('/'+b) || b.endsWith('/'+a)); }
     function fileSig(m){ return [m&&m.path||'', m&&m.mtimeMs!=null?m.mtimeMs:'', m&&m.size!=null?m.size:'', m&&m.truncated?'t':'', m&&m.image?'i':'', m&&m.error||''].join('|'); }
     function diffSig(m){ return [m&&m.path||'', m&&m.adds||0, m&&m.dels||0, (m&&m.rows||[]).map(r=>(r.t||'')+':'+(r.s||'')).join('\n'), m&&m.error||''].join('|'); }
     function fileOverlayCoversTree(){ return typeof matchMedia==='function' && matchMedia('(max-width:820px)').matches; }
     function openFile(path,action,opts){ if(typeof findRegion!=='undefined')findRegion='file'; const keep=!!(opts&&opts.keepWork); if(E.workPanel&&!E.workPanel.classList.contains('hidden')&&!keep)closeWorkPanel(); if(!keep&&fileOverlayCoversTree()&&E.treePanel&&!E.treePanel.classList.contains('hidden'))closeTree(); setWorkFileSplit(keep); E.filePanel.classList.remove('hidden'); markFileOpen(); APP().classList.remove('tab-chat'); if(E.tabFileBtn){E.tabFileBtn.classList.add('on');E.tabChatBtn&&E.tabChatBtn.classList.remove('on');} E.fileName.textContent=path.split(/[\\/]/).pop()||path; E.fileName.title=path;
-      curFilePath=path; curFileLine=Math.max(0,Number(opts&&opts.line)||0); curFileDiffable=(action==='edit' && !!currentSession); curFileView=curFileDiffable?'diff':'full';
+      curFilePath=path; curFileRootId=String(opts&&opts.rootId||''); curFileRunnerId=String(opts&&opts.runnerId||treeRunner()||sessionRunner()||''); curFileLine=Math.max(0,Number(opts&&opts.line)||0); curFileDiffable=(action==='edit' && !!currentSession); curFileView=curFileDiffable?'diff':'full'; if(E.fileGitBar)E.fileGitBar.classList.add('hidden'); if(E.fileGitCommitSelect)E.fileGitCommitSelect.remove();
       if(edOnOpenFile(path,opts))return; // F3: aba em edição mostra o editor (sem reler)
       renderFileViewBtns(); loadFileView(); }
     function loadFileView(opts){ const silent=!!(opts&&opts.silent); fileLastLoadAt=Date.now(); if(!silent){ curFileSig=''; E.fileStat.textContent=''; E.fileMeta.textContent=curFilePath; E.fileBody.className='filebody plain'; E.fileBody.textContent='Carregando…'; }
-      if(curFileView==='diff' && curFileDiffable){ tx({t:'readdiff',sessionId:currentSession,path:curFilePath}); } else { tx({t:'readfile',path:curFilePath,cwd:curCwd,...edReadExtra()}); } }
+      if(curFileView==='diff' && curFileDiffable){ tx({t:'readdiff',sessionId:currentSession,path:curFilePath,rootId:curFileRootId||undefined}); } else { tx({t:'readfile',runnerId:curFileRunnerId||sessionRunner(),path:curFilePath,cwd:curCwd,rootId:curFileRootId||undefined,...edReadExtra()}); } }
     function renderFileViewBtns(){ if(!E.fileView)return; E.fileView.classList.toggle('hidden',!curFileDiffable); // sem diff → sem toggle (só arquivo)
       E.fileView.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===curFileView)); }
     if(E.fileView) E.fileView.querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(curFileView===b.dataset.v)return; curFileView=b.dataset.v; renderFileViewBtns(); loadFileView(); });
@@ -2251,7 +2259,7 @@
           push(cls,w); i=j; prev=REGEX_KW.has(w)?w:'w'; continue; }
         out+=hlEsc(c); if(!/\s/.test(c))prev=c; i++; }
       return out; }
-    function showFile(m,opts){ if(E.filePanel.classList.contains('hidden')||!fileMatchesOpen(m.path))return; const sig=fileSig(m); if(!(opts&&opts.force)&&sig&&sig===curFileSig)return; curFileSig=sig; curFilePath=m.path||curFilePath; E.fileName.textContent=m.name||(m.path||'').split(/[\\/]/).pop()||'arquivo'; E.fileName.title=m.path||''; E.fileStat.textContent=''; E.fileBody.className='filebody plain';
+    function showFile(m,opts){ if(E.filePanel.classList.contains('hidden')||!fileMatchesOpen(m.path,m.rootId))return; const sig=fileSig(m); if(!(opts&&opts.force)&&sig&&sig===curFileSig)return; curFileSig=sig; curFilePath=m.path||curFilePath; E.fileName.textContent=m.name||(m.path||'').split(/[\\/]/).pop()||'arquivo'; E.fileName.title=m.path||''; E.fileStat.textContent=''; E.fileBody.className='filebody plain';
       if(m.error){ E.fileMeta.textContent=m.path||''; E.fileBody.textContent='⚠ '+m.error; return; }
       const kb=m.size?(m.size<1024?m.size+' B':(m.size/1024).toFixed(1)+' KB'):''; E.fileMeta.textContent=(m.path||'')+(kb?' · '+kb:'')+(m.truncated?' · (primeiros 512KB)':'');
       if(m.image&&m.content){ const src='data:'+(m.mime||'image/*')+';base64,'+m.content; E.fileBody.className='filebody plain'; E.fileBody.innerHTML='';
@@ -2264,7 +2272,7 @@
       E.fileBody.scrollTop=0; }
     function renderFileFmtBtns(){ if(!E.fileFmt)return; E.fileFmt.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.f===curFileFmt)); }
     if(E.fileFmt) E.fileFmt.querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(curFileFmt===b.dataset.f)return; curFileFmt=b.dataset.f; cfg.fileFmt=curFileFmt; saveCfg(); renderFileFmtBtns(); if(lastFileMsg) showFile(lastFileMsg,{force:true}); });
-    function showDiff(m){ if(E.filePanel.classList.contains('hidden')||!fileMatchesOpen(m.path))return; const sig=diffSig(m); if(sig&&sig===curFileSig)return; curFileSig=sig; curFilePath=m.path||curFilePath; E.fileName.textContent=m.name||(m.path||'').split(/[\\/]/).pop()||'arquivo'; E.fileName.title=m.path||''; E.fileMeta.textContent=m.path||'';
+    function showDiff(m){ if(E.filePanel.classList.contains('hidden')||!fileMatchesOpen(m.path,m.rootId))return; const sig=diffSig(m); if(sig&&sig===curFileSig)return; curFileSig=sig; curFilePath=m.path||curFilePath; E.fileName.textContent=m.name||(m.path||'').split(/[\\/]/).pop()||'arquivo'; E.fileName.title=m.path||''; E.fileMeta.textContent=m.path||'';
       if(m.error){ E.fileStat.textContent=''; E.fileBody.className='filebody plain'; E.fileBody.textContent='⚠ '+m.error; return; }
       E.fileStat.innerHTML=`<span class="add">+${m.adds||0}</span> <span class="del">-${m.dels||0}</span>`;
       E.fileBody.className='filebody lines'; E.fileBody.innerHTML='';
@@ -2276,6 +2284,20 @@
         row.append(g,c); frag.appendChild(row); });
       E.fileBody.appendChild(frag);
       annoSetup('diff', (m.path||'')+' (diff)'); E.fileBody.scrollTop=0; scrollFileLine(); }
+
+    function gitRunner(){ const t=edActive(); return t&&t.runnerId||curFileRunnerId||treeRunner(); }
+    function openGitBar(show=true){ if(!E.fileGitBar)return; E.fileGitBar.classList.toggle('hidden',!show); if(show){ requestGitStatus(); requestGitDiff(); } }
+    function gitRequest(kind,payload){ const reqId=uid(); gitPending.set(reqId,{kind,path:curFilePath,rootId:curFileRootId}); const ok=tx({t:kind,reqId,runnerId:gitRunner(),rootId:curFileRootId||undefined,path:curFilePath,...payload}); if(!ok){gitPending.delete(reqId);toast('Sem conexão com a máquina.');} return ok; }
+    function requestGitStatus(){ if(curFilePath)gitRequest('git_file_status',{}); }
+    function requestGitDiff(){ if(!curFilePath)return; const comparison=E.fileGitCompare&&E.fileGitCompare.value||'working-tree'; const commit=comparison==='commit'?(E.fileGitCommit&&E.fileGitCommit.value||'').trim():undefined; if(comparison==='commit'&&!commit){toast('Escolha um commit no histórico ou informe o SHA.');return;} gitRequest('git_file_diff',{comparison,commit}); }
+    function requestGitHistory(){ if(curFilePath)gitRequest('git_file_history',{}); }
+    function renderGitStatus(r){ if(!r||!E.fileStat)return; if(!r.ok){E.fileStat.textContent='Git: '+(r.error||'indisponível');return;} const labels={clean:'limpo',modified:'modificado',staged:'staged',untracked:'não rastreado',deleted:'apagado',unmerged:'conflito',unknown:'desconhecido'}; E.fileStat.textContent='Git: '+(labels[r.state]||r.state||'desconhecido'); }
+    function renderGitDiff(r){ if(!r||!fileMatchesOpen(r.path))return; curFileSig='git|'+(r.path||'')+'|'+(r.comparison||'')+'|'+(r.commit||'')+'|'+(r.adds||0)+'|'+(r.dels||0); E.fileMeta.textContent=(r.path||curFilePath)+' · Git '+(r.comparison||'working-tree')+(r.commit?' · '+r.commit:''); if(!r.ok){E.fileStat.textContent='';E.fileBody.className='filebody plain';E.fileBody.textContent='⚠ '+(r.error||'falha ao consultar o Git');return;} E.fileStat.innerHTML='<span class="add">+'+(r.adds||0)+'</span> <span class="del">-'+(r.dels||0)+'</span>'; E.fileBody.className='filebody lines'; E.fileBody.innerHTML=''; if(!r.changed){const z=document.createElement('div');z.className='tempty';z.textContent='Nenhuma alteração deste arquivo nessa comparação.';E.fileBody.appendChild(z);return;} (r.rows||[]).forEach((row,idx)=>{const t=String(row.t||' '), el=document.createElement('div');el.className='frow d-'+(t==='+'?'add':t==='-'?'del':t==='@'?'sec':'ctx');el.dataset.ln=String(idx+1);const g=document.createElement('span');g.className='fgutter';g.textContent=t==='@'?'':t;const c=document.createElement('span');c.className='fcontent';c.textContent=String(row.s||'');el.append(g,c);E.fileBody.appendChild(el);}); E.fileBody.scrollTop=0; }
+    function renderGitHistory(r){ if(!r||!E.fileGitCommit)return; if(!r.ok){toast('Git: '+(r.error||'não disponível'));return;} E.fileGitCommit.innerHTML=''; E.fileGitCommit.value=''; E.fileGitCommit.placeholder=r.commits&&r.commits.length?'SHA ou selecione um commit abaixo':'Nenhum commit encontrado'; const select=E.fileGitCompare; if(select){ let old=E.fileGitCommitSelect; if(old)old.remove(); old=document.createElement('select');old.id='fileGitCommitSelect';old.title='Escolher commit que alterou este arquivo';old.innerHTML='<option value="">Escolher commit…</option>'+(r.commits||[]).map(c=>'<option value="'+esc(c.hash)+'">'+esc(c.shortHash+' · '+c.subject)+'</option>').join(''); old.onchange=()=>{if(old.value){E.fileGitCommit.value=old.value;select.value='commit';requestGitDiff();}}; select.parentNode.insertBefore(old,E.fileGitRun); E.fileGitCommitSelect=old; } if(!r.commits||!r.commits.length)toast('Nenhum commit alterou este arquivo.'); }
+    if(E.fileGit)E.fileGit.onclick=()=>openGitBar(E.fileGitBar.classList.contains('hidden'));
+    if(E.fileGitRun)E.fileGitRun.onclick=requestGitDiff;
+    if(E.fileGitHistory)E.fileGitHistory.onclick=requestGitHistory;
+    if(E.fileGitCompare)E.fileGitCompare.onchange=()=>{if(E.fileGitCommit)E.fileGitCommit.disabled=E.fileGitCompare.value!=='commit';requestGitDiff();};
 
     // ---------- comentários/anotações no arquivo ou diff (Orca "Annotate AI Diffs" — Opção A) ----------
     // Ancora notas a uma linha ou faixa de linhas; junta várias e envia tudo para a IA escolhida.
@@ -2397,15 +2419,16 @@
       if(want && fileLayoutHeld==null && cfg.fileLayout!=='tabs'){ fileLayoutHeld=cfg.fileLayout; applyFileLayout('tabs',true); }
       else if(!want && fileLayoutHeld!=null){ const back=fileLayoutHeld; fileLayoutHeld=null; applyFileLayout(back,true); } }
     function edActiveText(){ const t=edActive(); return t&&t.mode==='edit'&&t.cm&&!E.filePanel.classList.contains('hidden')?t.cm.text('\n'):null; }
-    function edReadExtra(){ const t=edActive(); return t&&t.runnerId&&t.runnerId!==(routedMachine||'local')?{runnerId:t.runnerId}:{}; }
+    function edReadExtra(){ const t=edActive(); return { ...(t&&t.runnerId&&t.runnerId!==(routedMachine||'local')?{runnerId:t.runnerId}:{}), ...(curFileRootId?{rootId:curFileRootId}: {}) }; }
     function edOwnsKey(e){ return !!(EDX.host && e && e.target && EDX.host.contains && EDX.host.contains(e.target)); }
     function edDetectText(tab,raw){ let text=String(raw||''); tab.bom=text.charCodeAt(0)===0xFEFF; if(tab.bom) text=text.slice(1);
       const crlf=(text.match(/\r\n/g)||[]).length, lf=(text.match(/(^|[^\r])\n/g)||[]).length, cr=(text.match(/\r(?!\n)/g)||[]).length;
       tab.eol=crlf>lf?'\r\n':'\n'; tab.mixedEol=!!((crlf&&lf)||cr); return text; }
     // Chamado por openFile(): cria/ativa a aba. Aba em modo Editar mostra o editor e NÃO relê o arquivo.
     function edOnOpenFile(path,opts){ const byId=opts&&opts.edTab?edTabs.find(t=>t.id===opts.edTab):null;
-      const rid=byId?byId.runnerId:treeRunner(); let tab=byId||edFind(path,rid);
-      const fresh=!tab; if(!tab){ tab={id:'t'+(++edSeq), path, abs:'', name:String(path).split(/[\\/]/).pop()||path, runnerId:rid, cwd:curCwd||'', mode:'view', dirty:false}; edTabs.push(tab); edTrim(); }
+      const rid=byId?byId.runnerId:String(opts&&opts.runnerId||treeRunner()); let tab=byId||edFind(path,rid);
+      const fresh=!tab; if(!tab){ tab={id:'t'+(++edSeq), path, abs:'', name:String(path).split(/[\\/]/).pop()||path, runnerId:rid, rootId:curFileRootId||'', cwd:curCwd||'', mode:'view', dirty:false}; edTabs.push(tab); edTrim(); }
+      else if(curFileRootId) tab.rootId=curFileRootId;
       if(tab.mode!=='edit' && (edIntent || (fresh && edEditing()))){ tab.autoEdit=true; edIntent=false; }
       edActiveId=tab.id;
       if(tab.mode==='edit'&&tab.cm){ edShowEditor(tab); if(opts&&opts.line) tab.cm.gotoLine(opts.line); return true; }
@@ -2413,7 +2436,7 @@
     function edTrim(){ while(edTabs.length>ED_MAX_TABS){ const i=edTabs.findIndex(t=>t.id!==edActiveId && t.mode!=='edit'); if(i<0)break; edTabs.splice(i,1); } }
     function edShowViewer(){ E.filePanel.classList.remove('editing'); edTabs.forEach(t=>{ if(t.host)t.host.classList.add('hidden'); }); edRenderBanner(); edRenderTabs(); edRenderButtons(); syncEditMainArea(); }
     function edShowEditor(tab){ E.filePanel.classList.add('editing'); edTabs.forEach(t=>{ if(t.host)t.host.classList.toggle('hidden',t!==tab); });
-      curFilePath=tab.abs||tab.path; curFileView='full'; curFileDiffable=false; renderFileViewBtns(); annoTeardown();
+      curFilePath=tab.abs||tab.path; curFileRootId=tab.rootId||curFileRootId||''; curFileView='full'; curFileDiffable=false; renderFileViewBtns(); annoTeardown();
       E.fileStat.textContent=''; edRenderTitle(); edRenderBanner(); edRenderTabs(); edRenderButtons(); syncEditMainArea(); }
     function edRenderTitle(){ const t=edActive(); if(!t||t.mode!=='edit')return; E.fileName.textContent=(t.dirty?'● ':'')+t.name; E.fileName.title=t.abs||t.path;
       const kb=t.size!=null?(t.size<1024?t.size+' B':(t.size/1024).toFixed(1)+' KB'):'';
@@ -2444,7 +2467,7 @@
     function edDisposeEditor(tab){ if(tab.cm){ try{ tab.cm.destroy(); }catch(e){} tab.cm=null; } if(tab.host){ tab.host.remove(); tab.host=null; } tab.mode='view'; tab.dirty=false; tab.diskChanged=null; }
     // pede uma leitura FRESCA do arquivo da aba (na máquina da aba) e resolve com o `filecontent`
     function edFetch(tab){ return new Promise(res=>{ const w={tab,res,timer:0}; w.timer=setTimeout(()=>{ const k=edWaiters.indexOf(w); if(k>=0)edWaiters.splice(k,1); res(null); },15000); edWaiters.push(w);
-      if(!tx({t:'readfile',path:tab.abs||tab.path,cwd:tab.cwd||curCwd||undefined,runnerId:tab.runnerId})){ clearTimeout(w.timer); edWaiters.splice(edWaiters.indexOf(w),1); res(null); } }); }
+      if(!tx({t:'readfile',path:tab.abs||tab.path,cwd:tab.cwd||curCwd||undefined,runnerId:tab.runnerId,rootId:tab.rootId||curFileRootId||undefined})){ clearTimeout(w.timer); edWaiters.splice(edWaiters.indexOf(w),1); res(null); } }); }
     async function edEnterEdit(){ const tab=edActive(); if(!tab||tab.mode==='edit')return;
       const why=edEditBlock(tab); if(why){ toast('✏️ Não dá para editar: '+why); return; }
       if(EDX.edit){ EDX.edit.classList.add('off'); EDX.edit.innerHTML='⏳<span class="lbl"> Abrindo…</span>'; }
@@ -2474,7 +2497,7 @@
     function edSave(tab){ tab=tab||edActive(); if(!tab||tab.mode!=='edit'||!tab.cm||tab.saving)return; if(!tab.dirty){ toast('Nada para salvar.',{duration:1800}); return; } edWrite(tab,false); }
     function edWrite(tab,force){ const snap=tab.cm.doc(); const content=(tab.bom?'﻿':'')+tab.cm.text(tab.eol,snap);
       const reqId='w-'+Date.now().toString(36)+'-'+(++edSeq);
-      const frame={t:'writefile',reqId,runnerId:tab.runnerId,path:tab.abs||tab.path,content,expectedMtimeMs:tab.mtimeMs,expectedSize:tab.size}; if(tab.cwd)frame.cwd=tab.cwd; if(force)frame.force=true;
+      const frame={t:'writefile',reqId,runnerId:tab.runnerId,path:tab.abs||tab.path,content,expectedMtimeMs:tab.mtimeMs,expectedSize:tab.size,rootId:tab.rootId||curFileRootId||undefined}; if(tab.cwd)frame.cwd=tab.cwd; if(force)frame.force=true;
       if(!tx(frame)){ toast('Sem conexão — nada foi salvo. Suas alterações continuam aqui.'); return; }
       tab.saving=true; edRenderButtons();
       const timer=setTimeout(()=>{ if(!edPending.has(reqId))return; edPending.delete(reqId); tab.saving=false; edRenderButtons(); toast('A máquina não respondeu ao salvar — tente de novo (suas alterações continuam aqui).'); },30000);
@@ -2558,7 +2581,7 @@
         const ln=document.createElement('span'); ln.className='srln'; ln.textContent=hit.line; const pv=document.createElement('span'); pv.className='srpv';
         const s=String(hit.preview||''), a=Math.max(0,(hit.hl||[0,0])[0]), b=Math.max(a,(hit.hl||[0,0])[1]); const mk=document.createElement('mark'); mk.textContent=s.slice(a,b);
         pv.append(document.createTextNode(s.slice(0,a).replace(/^\s+/,'')), mk, document.createTextNode(s.slice(b))); r.append(ln,pv);
-        r.onclick=()=>{ box.querySelectorAll('.srhit.sel').forEach(z=>z.classList.remove('sel')); r.classList.add('sel'); openFile(hit.path,'read',{line:hit.line}); };
+        r.onclick=()=>{ box.querySelectorAll('.srhit.sel').forEach(z=>z.classList.remove('sel')); r.classList.add('sel'); openFile(hit.path,'read',{line:hit.line,rootId:hit.rootId,runnerId:hit.runnerId}); };
         box.appendChild(r); }); }
     if(EDX.sForm) EDX.sForm.addEventListener('submit',(e)=>{ e.preventDefault(); edRunSearch(); });
     [EDX.sCase,EDX.sRx].forEach(b=>{ if(b) b.onclick=()=>{ b.classList.toggle('on'); if(edSearchReq&&EDX.sQ&&EDX.sQ.value.trim())edRunSearch(); }; });
@@ -2738,8 +2761,8 @@
     function selectMachine(id){ const mm=document.getElementById('mmenu'); if(mm)mm.classList.add('hidden'); if(id===currentMachine) return;
       if(currentSession!=null){ draftBySession[sessionStateKey(currentSession,currentSessionRunner)]=E.input.value; saveDrafts(); }
       stashAttachments(currentSession,currentSessionRunner);
-      currentMachine=id; restoringMachine=false; openingSession=null; try{localStorage.setItem('jarvis_machine',id);}catch{} currentSession=null; currentSessionRunner=id==='all'?(routedMachine||'local'):id; activeRuns=activeRunsByRunner[currentSessionRunner]||[]; curStarted=false; attachments=[]; renderAttach(); clearQueue(); resetUsageMeter(); E.log.innerHTML=''; E.title.textContent='—'; refreshTitleInfo(); curNativeId=''; renderNativeChip(); setHash(''); renderMachines();
-      if(id==='all'){ tx({t:'listAll'}); } else { routedMachine=id; tx({t:'runner',runnerId:id}); } updateOfflineBanner(); }
+      currentMachine=id; treeClipboard=null; restoringMachine=false; openingSession=null; try{localStorage.setItem('jarvis_machine',id);}catch{} currentSession=null; currentSessionRunner=id==='all'?(routedMachine||'local'):id; activeRuns=activeRunsByRunner[currentSessionRunner]||[]; curStarted=false; attachments=[]; renderAttach(); clearQueue(); resetUsageMeter(); E.log.innerHTML=''; E.title.textContent='—'; refreshTitleInfo(); curNativeId=''; renderNativeChip(); setHash(''); renderMachines();
+      if(id==='all'){ tx({t:'listAll'}); } else { routedMachine=id; tx({t:'runner',runnerId:id}); if(authUser&&authUser.role==='owner'&&typeof requestWorkspaceState==='function')requestWorkspaceState(id); } updateOfflineBanner(); }
     // Per-session offline indicator: a persistent banner when the machine this session lives on is
     // offline, so the user knows WHY a turn won't go through (distinct from the transient "interrompido"
     // a mid-turn drop shows). routedMachine already tracks the current session's machine (incl. 'all').
@@ -2757,7 +2780,7 @@
     const capsFor = n => machineCaps().find(c=>c.name===n)||{models:[],defaultModel:null,autoModel:false};
     const routineCaps=()=>{ const m=machines.find(x=>x.id===(E.rtRunner.value||'local')), all=(m&&m.agentDescriptors&&m.agentDescriptors.length)?m.agentDescriptors:caps, declared=m&&Array.isArray(m.agents)?m.agents:null, available=declared||all.filter(c=>!['not_installed','unauthenticated'].includes(c.support)).map(c=>c.name); return all.filter(c=>available.includes(c.name)); };
     const routineCapsFor=n=>routineCaps().find(c=>c.name===n)||{models:[],defaultModel:null,autoModel:false};
-    function fillSel(sel,items,val){ sel.innerHTML=''; items.forEach(x=>{const o=document.createElement('option'); const isStr=typeof x==='string'; o.value=isStr?x:x.id; o.textContent=isStr?x:(x.label||x.id); if(o.value===val)o.selected=true; sel.appendChild(o);}); sel.classList.toggle('hidden',!items.length); }
+    function fillSel(sel,items,val){ sel.innerHTML=''; items.forEach(x=>{const o=document.createElement('option'); const isStr=typeof x==='string'; o.value=isStr?x:x.id; o.textContent=isStr?x:(x.label||x.id); if(!isStr)o.disabled=x.disabled===true; if(o.value===val&&!o.disabled)o.selected=true; sel.appendChild(o);}); sel.classList.toggle('hidden',!items.length); }
     const selectableModels=c=>(c.models||[]).filter(m=>m.selectable!==false);
     const modelControlOf=c=>c.modelControl||(c.capabilities&&c.capabilities.modelControl)||((c.models||[]).some(m=>m.selectable!==false)?'per_turn':'none');
   const FAST_AGENT_NAMES=new Set(['codex','claude-code']);
@@ -3816,45 +3839,89 @@
     E.agentBtn.onclick=()=>{ if(curStarted||curNative)return; agentPopShowAll=false; togglePop(E.agentBtn,buildAgentPop); };
     if(E.aiBtn) E.aiBtn.onclick=()=>togglePop(E.aiBtn,buildAiPop);
     E.cwdBtn.onclick=()=>{ if(curStarted||curNative)return; togglePop(E.cwdBtn,buildFolderPop); };
-    // ---------- árvore de arquivos (Orca #1) — explora a pasta da sessão, lazy por pasta ----------
-    let treeMode=false; const treePending=new Map(); // path -> nó de pasta aguardando o `dirs`
-    function treeJoin(base,name){ const sep=base.includes('\\')?'\\':'/'; return base.replace(/[\\/]$/,'')+sep+name; }
+    // ---------- Explorer de workspace: raízes explícitas, eventos, operações e Git ----------
+    let treeMode=false, treeRootId='', treePath='', treeClipboard=null, treeReloadTimer=0;
+    const treePending=new Map(), workspaceStates=new Map(), workspacePending=new Map(), workspaceSeq=new Map(), gitPending=new Map();
+    function treeJoin(base,name){ const sep=String(base).includes('\\')?'\\':'/'; return String(base).replace(/[\\/]$/,'')+sep+String(name).replace(/^[\\/]+/,''); }
     function treeRunner(){ return routedMachine||sessionRunner()||'local'; }
-    function makeFolderNode(fullpath,label,depth){
+    function workspaceReq(kind, payload){ const reqId=uid(); workspacePending.set(reqId,{kind,...payload}); const ok=tx({t:kind,reqId,runnerId:payload.runnerId||treeRunner(),...payload}); if(!ok){workspacePending.delete(reqId);toast('Sem conexão com a máquina.');} return ok; }
+    function workspaceState(){ return workspaceStates.get(treeRunner())||null; }
+    function treePathKey(path){ const normalized=normPathKey(path); return normalized.length>1?normalized.replace(/\/+$/,''):normalized; }
+    function findPendingTreeNode(runner,rootId,path){
+      const target=treePathKey(path);
+      for(const [key,node] of treePending){
+        const parts=key.split('|');
+        if(parts[0]!==runner||String(parts[1]||'')!==String(rootId||''))continue;
+        if(treePathKey(node.fullpath)===target||treePathKey(parts.slice(2).join('|'))===target)return [key,node];
+      }
+      return null;
+    }
+    function rootForPath(state,path){ const p=String(path||'').replace(/\\/g,'/').toLowerCase(); return (state&&state.roots||[]).slice().sort((a,b)=>b.path.length-a.path.length).find(r=>{const rp=String(r.path||'').replace(/\\/g,'/').toLowerCase().replace(/\/$/,''); return p===rp||p.startsWith(rp+'/');}); }
+    function renderWorkspaceHeader(){
+      const state=workspaceState(); if(!state)return;
+      const roots=(state.roots||[]).slice().sort((a,b)=>(a.id===state.activeRootId?-1:0)-(b.id===state.activeRootId?-1:0)||String(a.label).localeCompare(String(b.label)));
+      const root=(state.roots||[]).find(r=>r.id===treeRootId)||state.roots?.find(r=>r.id===state.activeRootId)||state.roots?.[0];
+      if(root&&!treeRootId){ treeRootId=root.id; treePath=root.path; }
+      if(E.treeRootSelect){ E.treeRootSelect.innerHTML=''; roots.forEach(r=>{ const o=document.createElement('option'); o.value=r.id; o.textContent=r.label; o.title=r.path; if(r.id===treeRootId)o.selected=true; E.treeRootSelect.appendChild(o); }); E.treeRootSelect.disabled=!roots.length; }
+      if(E.treeQuickLinks){ E.treeQuickLinks.innerHTML=''; (state.quickLinks||[]).slice(0,12).forEach(link=>{ const b=document.createElement('button'); b.type='button'; b.textContent='↗ '+link.label; b.title=link.path+' · '+link.useCount+' uso(s)'; b.onclick=()=>{ const root=rootForPath(state,link.path); if(!root){toast('Este link não pertence mais a uma raiz adicionada.');return;} treeRootId=root.id; treePath=link.path; workspaceReq('workspace_link_set',{path:link.path,label:link.label,rootId:root.id}); openTreeRoot(root.id,link.path); }; E.treeQuickLinks.appendChild(b); }); }
+      if(root&&E.treeRootPath){ E.treeRootPath.textContent=treePath||root.path; E.treeRootPath.title=treePath||root.path; }
+    }
+    function makeFolderNode(fullpath,label,depth,rootId){
       const row=document.createElement('div'); row.className='trow'; row.style.paddingLeft=(depth*14+6)+'px';
       const tw=document.createElement('span'); tw.className='tw'; tw.textContent='▸';
       const ti=document.createElement('span'); ti.className='ti'; ti.textContent='📁';
       const tn=document.createElement('span'); tn.className='tn'; tn.textContent=label; tn.title=fullpath;
       row.append(tw,ti,tn);
       const children=document.createElement('div'); children.className='tchildren';
-      const node={row,children,tw,fullpath,depth,loaded:false,open:false};
-      row.onclick=()=>toggleFolder(node);
+      const node={row,children,tw,fullpath,depth,rootId:rootId||treeRootId,loaded:false,open:false,isDirectory:true};
+      row.onclick=()=>toggleFolder(node); row.oncontextmenu=(e)=>workspaceContextMenu(e,node,true);
       return node;
     }
+    function treePendingKey(node){ return [treeRunner(),node.rootId||'',node.fullpath].join('|'); }
     function toggleFolder(node){
-      if(!node.loaded){ node.tw.textContent='⏳'; treePending.set(node.fullpath,node); tx({t:'listdir',runnerId:treeRunner(),path:node.fullpath,files:true}); return; }
+      if(!node.loaded){ node.tw.textContent='⏳'; treePending.set(treePendingKey(node),node); workspaceReq('workspace_listdir',{runnerId:treeRunner(),rootId:node.rootId,path:node.fullpath}); return; }
       node.open=!node.open; node.children.classList.toggle('open',node.open); node.tw.textContent=node.open?'▾':'▸';
     }
+    function workspaceAfterMutation(){ if(treeMode)reloadTreeRoot(); }
     function renderTreeChildren(node,m){
       node.loaded=true; node.open=true; node.tw.textContent='▾'; node.children.classList.add('open'); node.children.innerHTML='';
-      if(m.error){ node.loaded=false; const e=document.createElement('div'); e.className='tempty'; e.style.paddingLeft=((node.depth+1)*14+6)+'px'; e.textContent='⚠ '+m.error; node.children.appendChild(e); return; }   // clicar de novo tenta reler
+      if(m.error){ node.loaded=false; const e=document.createElement('div'); e.className='tempty'; e.style.paddingLeft=((node.depth+1)*14+6)+'px'; e.textContent='⚠ '+m.error; node.children.appendChild(e); return; }
       const dirs=m.entries||[], files=m.files||[];
-      if(!dirs.length && !files.length){ const e=document.createElement('div'); e.className='tempty'; e.style.paddingLeft=((node.depth+1)*14+6)+'px'; e.textContent='(vazio)'; node.children.appendChild(e); return; }
-      dirs.forEach(name=>{ const child=makeFolderNode(treeJoin(m.path,name),name,node.depth+1); node.children.append(child.row,child.children); });
+      if(!dirs.length&&!files.length){ const e=document.createElement('div'); e.className='tempty'; e.style.paddingLeft=((node.depth+1)*14+6)+'px'; e.textContent='(vazio)'; node.children.appendChild(e); return; }
+      dirs.forEach(name=>{ const child=makeFolderNode(treeJoin(m.path,name),name,node.depth+1,m.rootId||node.rootId); node.children.append(child.row,child.children); });
       files.forEach(name=>{ const r=document.createElement('div'); r.className='trow'; r.style.paddingLeft=((node.depth+1)*14+6)+'px';
         const ti=document.createElement('span'); ti.className='ti'; ti.textContent='📄'; const tn=document.createElement('span'); tn.className='tn'; tn.textContent=name; tn.title=treeJoin(m.path,name);
-        // No desktop a árvore permanece aberta; no mobile o painel de arquivo precisa virar o foco.
-        r.append(ti,tn); r.onclick=()=>{ treeSelectFile(r); openFile(treeJoin(m.path,name)); }; node.children.appendChild(r); });
+        const path=treeJoin(m.path,name); r.dataset.path=path; r.append(ti,tn); r.onclick=()=>{ treeSelectFile(r); openFile(path,'read',{rootId:node.rootId}); }; r.oncontextmenu=(e)=>workspaceContextMenu(e,{fullpath:path,rootId:node.rootId,row:r,isDirectory:false},false); node.children.appendChild(r); });
     }
-    function treeSelectFile(row){ E.treeBody.querySelectorAll('.trow.tsel').forEach(x=>x.classList.remove('tsel')); if(row) row.classList.add('tsel'); }
-    function closeTree(){ E.treePanel.classList.add('hidden'); treeMode=false; cfg.treeOpen=false; saveCfg(); }
-    function openTree(){ if(!E.treePanel.classList.contains('hidden')){ closeTree(); return; }   // clicar de novo fecha
-      if(!curCwd){ toast('Abra uma sessão com uma pasta de trabalho para explorar os arquivos.'); return; }
-      treeMode=true; treePending.clear(); E.treePanel.classList.remove('hidden'); E.treeRootPath.textContent=curCwd; E.treeRootPath.title=curCwd; E.treeBody.innerHTML='';
-      const root=makeFolderNode(curCwd, curCwd.split(/[\\/]/).filter(Boolean).pop()||curCwd, 0); E.treeBody.append(root.row,root.children); toggleFolder(root);
-      cfg.treeOpen=true; saveCfg(); edRenderSearchBox(); }
+    function treeSelectFile(row){ E.treeBody.querySelectorAll('.trow.tsel').forEach(x=>x.classList.remove('tsel')); if(row)row.classList.add('tsel'); }
+    function treeRootName(path){ return String(path||'').split(/[\\/]/).filter(Boolean).pop()||path; }
+    function openTreeRoot(rootId,startPath){ const state=workspaceState(), root=(state&&state.roots||[]).find(r=>r.id===rootId); if(!root)return; treeRootId=root.id; treePath=startPath||root.path; renderWorkspaceHeader(); E.treeRootPath.textContent=treePath; E.treeRootPath.title=treePath; E.treeBody.innerHTML=''; const node=makeFolderNode(treePath,treeRootName(treePath),0,root.id); E.treeBody.append(node.row,node.children); toggleFolder(node); }
+    function reloadTreeRoot(){ if(!treeMode||!treeRootId)return; openTreeRoot(treeRootId,treePath); }
+    function workspaceCloseMenu(){ if(E.workspaceMenu)E.workspaceMenu.classList.add('hidden'); }
+    function workspaceMenuButton(label,fn,cls){ const b=document.createElement('button'); b.type='button'; b.textContent=label; if(cls)b.className=cls; b.onclick=()=>{workspaceCloseMenu();fn();}; return b; }
+    function workspaceOp(op,data,after){ const reqId=uid(); workspacePending.set(reqId,{kind:'op',after}); if(!tx({t:'workspace_op',reqId,runnerId:treeRunner(),op,...data})){workspacePending.delete(reqId);toast('Sem conexão com a máquina.');} }
+    function workspaceContextMenu(ev,node,isDirectory){ ev.preventDefault(); ev.stopPropagation(); const menu=E.workspaceMenu; if(!menu)return; workspaceCloseMenu(); const path=node.fullpath, rootId=node.rootId||treeRootId, targetDir=isDirectory?path:String(path).replace(/[\\/][^\\/]*$/,''); menu.innerHTML='';
+      const add=(label,fn,cls)=>menu.appendChild(workspaceMenuButton(label,fn,cls));
+      if(!isDirectory)add('Abrir arquivo',()=>openFile(path,'read',{rootId}));
+      add('Copiar',()=>{treeClipboard={path,rootId,mode:'copy',name:treeRootName(path)};toast('Arquivo/pasta copiado para a área do Explorer.');});
+      add('Recortar',()=>{treeClipboard={path,rootId,mode:'move',name:treeRootName(path)};toast('Arquivo/pasta recortado. Escolha uma pasta e use Colar.');});
+      if(treeClipboard)add('Colar aqui',()=>{const dest=treeJoin(targetDir,treeClipboard.name);workspaceOp(treeClipboard.mode==='copy'?'copy':'move',{source:treeClipboard.path,destination:dest,rootId:treeClipboard.rootId,destinationRootId:rootId},()=>{treeClipboard=null;workspaceAfterMutation();});});
+      if(isDirectory){ add('Nova pasta',async()=>{const name=await dialog({title:'Nova pasta',input:true,placeholder:'Nome da pasta',okText:'Criar'});if(name&&name.trim())workspaceOp('mkdir',{destination:treeJoin(path,name.trim()),rootId},workspaceAfterMutation);}); add('Novo arquivo',async()=>{const name=await dialog({title:'Novo arquivo',input:true,placeholder:'Nome do arquivo',okText:'Criar'});if(name&&name.trim())workspaceOp('create',{destination:treeJoin(path,name.trim()),rootId,content:''},workspaceAfterMutation);}); }
+      add('Renomear',async()=>{const name=await dialog({title:'Renomear',input:true,value:treeRootName(path),okText:'Renomear'});if(name&&name.trim()&&name.trim()!==treeRootName(path))workspaceOp('rename',{source:path,destination:treeJoin(targetDir,name.trim()),rootId},workspaceAfterMutation);});
+      const state=workspaceState(), linked=!!(state&&state.quickLinks||[]).some(x=>String(x.path).toLowerCase()===String(path).toLowerCase()); add(linked?'Remover dos links rápidos':'Adicionar aos links rápidos',()=>workspaceReq('workspace_link_set',{path,label:treeRootName(path),rootId,remove:linked}));
+      if(!isDirectory){ add('Ver comparação Git',()=>{openFile(path,'read',{rootId});setTimeout(()=>openGitBar(true),0);}); add('Histórico Git',()=>{openFile(path,'read',{rootId});setTimeout(()=>requestGitHistory(),0);}); }
+      add('Excluir',()=>{if(confirm('Excluir “'+treeRootName(path)+'”'+(isDirectory?' e tudo dentro?':'')))workspaceOp('delete',{source:path,rootId,recursive:isDirectory},workspaceAfterMutation);},'danger');
+      menu.classList.remove('hidden'); menu.style.left=Math.min(ev.clientX,window.innerWidth-290)+'px'; menu.style.top=Math.min(ev.clientY,window.innerHeight-360)+'px'; }
+    document.addEventListener('pointerdown',e=>{if(E.workspaceMenu&&!E.workspaceMenu.classList.contains('hidden')&&!E.workspaceMenu.contains(e.target))workspaceCloseMenu();});
+    function closeTree(){ workspaceCloseMenu(); E.treePanel.classList.add('hidden'); treeMode=false; cfg.treeOpen=false; saveCfg(); }
+    function requestWorkspaceState(runner=treeRunner()){ const reqId=uid(); workspacePending.set(reqId,{kind:'state',runnerId:runner}); if(!tx({t:'workspace_list',reqId,runnerId:runner})){workspacePending.delete(reqId);toast('Sem conexão com a máquina.');} }
+    function openTree(){ if(!E.treePanel.classList.contains('hidden')){closeTree();return;} treeMode=true; treePending.clear(); E.treePanel.classList.remove('hidden'); E.treeBody.innerHTML='<div class="tempty">Carregando raízes autorizadas…</div>'; cfg.treeOpen=true; saveCfg(); requestWorkspaceState(treeRunner()); const state=workspaceState(); if(state&&state.roots.length){const r=state.roots.find(x=>x.id===state.activeRootId)||state.roots[0];openTreeRoot(r.id,r.path);} else { const machine=machines.find(x=>x.id===treeRunner()); if(machine&&treeRunner()!=='local'&&machine.workspace!==true)E.treeBody.innerHTML='<div class="tempty">Esta máquina não oferece o Explorer. Atualize o Runner.</div>'; } edRenderSearchBox(); }
     if(E.treeBtn) E.treeBtn.onclick=openTree;
     if(E.treeClose) E.treeClose.onclick=closeTree;
+    if(E.treeRootSelect) E.treeRootSelect.onchange=()=>{ const id=E.treeRootSelect.value,st=workspaceState(),r=(st&&st.roots||[]).find(x=>x.id===id); if(r){treeRootId=id;treePath=r.path;workspaceReq('workspace_activate',{rootId:id});openTreeRoot(id,r.path);} };
+    if(E.treeRefresh) E.treeRefresh.onclick=()=>{requestWorkspaceState(treeRunner());reloadTreeRoot();};
+    if(E.treeRemoveRoot) E.treeRemoveRoot.onclick=()=>{ const st=workspaceState(),r=(st&&st.roots||[]).find(x=>x.id===treeRootId); if(r&&confirm('Remover “'+r.label+'” da lista do Explorer? Os arquivos não serão apagados.'))workspaceReq('workspace_remove',{rootId:r.id}); };
+    if(E.treeAddRoot) E.treeAddRoot.onclick=async()=>{ let path=''; try{ if(window.jarvis&&window.jarvis.files&&window.jarvis.files.chooseDirectory)path=await window.jarvis.files.chooseDirectory(); }catch(e){} if(!path)path=await dialog({title:'Adicionar pasta ao Explorer',input:true,placeholder:'Caminho absoluto da pasta',okText:'Adicionar'}); if(path&&String(path).trim())workspaceReq('workspace_add',{path:String(path).trim(),label:treeRootName(String(path).trim())}); };
     if(E.termBtn) E.termBtn.onclick=()=>openTermPanel(true);
     if(E.termMenuBtn) E.termMenuBtn.onclick=()=>{ closeSide(); openTermPanel(true); };
     if(E.termNew) E.termNew.onclick=newTerminal;
@@ -4390,17 +4457,33 @@
     personalSourceTypeUi();personalResetFavorite();personalResetVehicle();personalResetPreference();
 
     // ---------- settings (persistente) ----------
-    E.settingsBtn.onclick=()=>{ E.settings.classList.remove('hidden'); const mc=availableMachineCaps(); fillSel(E.setAgent,mc.map(c=>({id:c.name,label:c.label||c.name})),cfg.agent||currentAgent); const c=mc.find(x=>x.name===E.setAgent.value)||capsFor(E.setAgent.value);
-      const sm=selectableModels(c), defaultModel=(sm.some(m=>m.id===cfg.model)&&cfg.model)||(sm.some(m=>m.id===c.defaultModel)&&c.defaultModel)||(sm[0]||{}).id||'';
-      fillSel(E.setModel,modelControlOf(c)==='per_turn'?sm:[],defaultModel); fillEfforts(E.setEffort,E.setAgent.value,E.setModel.value,cfg.effort);
-      setFastCheckbox(E.setFastMode,E.setAgent.value,cfg.fastMode);
+    function syncGeminiModelUi(){
+      const isGemini=!!E.setAgent&&E.setAgent.value==='gemini';
+      if(E.geminiModelTools)E.geminiModelTools.classList.toggle('hidden',!isGemini);
+      if(E.validateModel){ E.validateModel.disabled=!isGemini; E.validateModel.textContent=t('validateModel'); }
+      if(E.modelValidation&&isGemini&&!E.modelValidation.textContent.trim())E.modelValidation.textContent=t('modelValidationIdle');
+      if(E.modelValidation&&!isGemini)E.modelValidation.textContent='';
+    }
+    function renderDefaultModelControls(preferred){
+      const c=capsFor(E.setAgent.value),ms=selectableModels(c),shown=E.setAgent.value==='gemini'?(c.models||[]).map(m=>m.selectable===false?Object.assign({},m,{label:(m.label||m.id)+' · validar antes',disabled:true}):m):ms,wanted=typeof preferred==='string'?preferred:cfg.model;
+      const model=(wanted&&ms.some(m=>m.id===wanted)&&wanted)||(ms.some(m=>m.id===c.defaultModel)&&c.defaultModel)||(ms[0]||{}).id||'';
+      fillSel(E.setModel,modelControlOf(c)==='per_turn'?shown:[],model); fillEfforts(E.setEffort,E.setAgent.value,E.setModel.value,cfg.effort); setFastCheckbox(E.setFastMode,E.setAgent.value,cfg.fastMode);
+      if(E.geminiModelInput){
+        if(E.setAgent.value==='gemini'){
+          const configured=(c.models||[]).find(m=>m.selectable===false&&m.source==='config');
+          E.geminiModelInput.value=(E.setModel.value&&E.setModel.value!=='auto'?E.setModel.value:(configured&&configured.id)||'');
+        } else E.geminiModelInput.value='';
+      }
+      syncGeminiModelUi();
+    }
+    E.settingsBtn.onclick=()=>{ E.settings.classList.remove('hidden'); const mc=availableMachineCaps(); fillSel(E.setAgent,mc.map(c=>({id:c.name,label:c.label||c.name})),cfg.agent||currentAgent); renderDefaultModelControls();
       if(E.mobileWakeMode)E.mobileWakeMode.value=['disabled','foreground','background'].includes(cfg.mobileWakeMode)?cfg.mobileWakeMode:'foreground';
       E.setVoice.checked=cfg.voice; E.setContinue.checked=cfg.continue; E.setContinueSec.value=cfg.continueSec; if(E.setSilenceSec)E.setSilenceSec.value=cfg.silenceSec; if(E.setSmartEnd)E.setSmartEnd.checked=cfg.smartEnd!==false; E.setWake.checked=cfg.wake; renderWakeConfig(wakeCfgLocal||wakeCfgPending||wakeCfgDraft||{mode:cfg.wakeMode,model:cfg.wakeModel,phrase:cfg.wakePhrase}); E.setNoise.checked=cfg.noise; if(E.setSlash)E.setSlash.checked=(cfg.slashMenu!==false); E.setPush.checked=!!cfg.push; if(E.setBioLock)E.setBioLock.checked=!!cfg.bioLock; E.pushDone.checked=(cfg.pushEvents||[]).includes('done'); E.pushError.checked=(cfg.pushEvents||[]).includes('error'); E.pushMachine.checked=(cfg.pushEvents||[]).includes('machine'); E.pushMode.value=cfg.pushMode||'each'; E.pushEvery.value=cfg.pushEvery||15; renderPushCfg(); requestPushStatus(); E.setGate.checked=cfg.voiceGate; renderSpk(); tx({t:'speakers'}); tx({t:'list_voices'});
       fillSumSelects(); tx({t:'summary_cfg'});
       renderUpdate(); E.updStatus.textContent='Verificando…'; tx({t:'update_check'});
       const isOwner=authUser&&authUser.role==='owner'; E.routinesSection.classList.toggle('hidden',!isOwner); E.executionSettings.classList.toggle('hidden',!isOwner); if(E.frameworkSettings)E.frameworkSettings.classList.toggle('hidden',!isOwner); if(E.policySettings)E.policySettings.classList.toggle('hidden',!isOwner); if(E.fallbackSettings)E.fallbackSettings.classList.toggle('hidden',!isOwner); if(E.logSettings)E.logSettings.classList.toggle('hidden',!isOwner); if(isOwner){ fillRoutineMachines(); validateRoutineCron(); tx({t:'routines'}); tx({t:'execution_cfg'}); tx({t:'framework_cfg'}); tx({t:'framework_inventory'}); tx({t:'framework_updates'}); fwArmInventory(); tx({t:'fallback_cfg'}); tx({t:'log_cfg'}); tx({t:'policy_state',sessionId:currentSession}); }
       settingsSetupNav(isOwner);
-      tx({t:'voice_cfg'}); requestPersonalState(); if(E.setLang) E.setLang.value=lang; if(typeof applyUiPrefs==='function')applyUiPrefs(); };
+      tx({t:'voice_cfg'}); requestPersonalState(); if(E.setLang) E.setLang.value=lang; if(E.setLinkOpenMode)E.setLinkOpenMode.value=cfg.linkOpenMode==='jarvis'?'jarvis':'system'; if(typeof applyUiPrefs==='function')applyUiPrefs(); };
     // ---------- configurações: navegação lateral + busca (like Claude/VS Code) ----------
     // Nenhuma lógica de preencher/salvar muda: os IDs dos controles são os mesmos; aqui só
     // decidimos QUAL painel aparece. Owner-only: esconde os itens de nav e mostra um aviso.
@@ -4974,7 +5057,15 @@
     if(E.fwEditModal) E.fwEditModal.addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.stopPropagation(); fwCloseEdit(false); } });
     addEventListener('beforeunload',e=>{ if(E.fwEditModal && !E.fwEditModal.classList.contains('hidden') && fwEditDirtyNow()){ e.preventDefault(); e.returnValue=''; return ''; } });
     if(E.setLang) E.setLang.onchange=()=>setLang(E.setLang.value);
-    E.setAgent.onchange=()=>{ const c=capsFor(E.setAgent.value), ms=selectableModels(c), model=(ms.some(m=>m.id===c.defaultModel)&&c.defaultModel)||(ms[0]||{}).id||''; fillSel(E.setModel,modelControlOf(c)==='per_turn'?ms:[],model); fillEfforts(E.setEffort,E.setAgent.value,E.setModel.value); setFastCheckbox(E.setFastMode,E.setAgent.value,E.setFastMode&&E.setFastMode.checked); };
+    if(E.setLinkOpenMode) E.setLinkOpenMode.onchange=()=>{ cfg.linkOpenMode=E.setLinkOpenMode.value==='jarvis'?'jarvis':'system'; saveCfg(); toast(cfg.linkOpenMode==='jarvis'?'Links abrirão no navegador do Jarvis.':'Links abrirão no navegador padrão do sistema.'); };
+    E.setAgent.onchange=()=>{ renderDefaultModelControls(); };
+    if(E.validateModel) E.validateModel.onclick=()=>{
+      if(E.setAgent.value!=='gemini')return;
+      const model=(E.geminiModelInput&&E.geminiModelInput.value||E.setModel.value||'').trim();
+      E.validateModel.disabled=true;
+      if(E.modelValidation)E.modelValidation.textContent=t('modelValidationBusy');
+      if(!tx({t:'validate_model',agent:'gemini',model:model||undefined})){ E.validateModel.disabled=false; if(E.modelValidation)E.modelValidation.textContent='⚠ Não foi possível enviar a validação.'; }
+    };
     if(E.setFastMode) E.setFastMode.onchange=()=>{ setFastCheckbox(E.setFastMode,E.setAgent.value,E.setFastMode.checked); cfg.fastMode=checkedFast(E.setFastMode); saveCfg(); syncModelEffort(); };
     // IA secundária (fallback de limite/crédito) — owner.
     const fbFmt=(ms)=>{ try{ return new Date(ms).toLocaleString('pt-BR',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}); }catch(e){ return ''; } };
@@ -5096,7 +5187,7 @@
     if(E.setWakeMode) E.setWakeMode.onchange=()=>{ const next=wakeConfigOf(wakeCfgDraft||currentVoiceCfg||cfg); next.mode=normalizeWakeMode(E.setWakeMode.value); wakeCfgDraft=next; renderWakeConfig(next); };
     if(E.setWakeModel) E.setWakeModel.onchange=()=>{ const next=wakeConfigOf(wakeCfgDraft||currentVoiceCfg||cfg); next.model=normalizeWakeModel(E.setWakeModel.value); wakeCfgDraft=next; renderWakeConfig(next); };
     if(E.setWakePhrase) E.setWakePhrase.oninput=()=>{ const next=wakeConfigOf(wakeCfgDraft||currentVoiceCfg||cfg); next.phrase=normalizeWakePhrase(E.setWakePhrase.value); wakeCfgDraft=next; };
-    E.setModel.onchange=()=>fillEfforts(E.setEffort,E.setAgent.value,E.setModel.value);
+    E.setModel.onchange=()=>{ fillEfforts(E.setEffort,E.setAgent.value,E.setModel.value); if(E.geminiModelInput&&E.setAgent.value==='gemini')E.geminiModelInput.value=E.setModel.value==='auto'?'':E.setModel.value; syncGeminiModelUi(); };
     // resumo/digest one-shot config (roda no Hub; barato por padrão)
     let sumCfg={agent:'claude-code',model:'haiku',effort:'low',fastMode:false};
     function fillSumSelects(){ if(!E.setSumAgent||!caps.length)return; const local=machines.find(m=>m.id==='local'), names=local&&Array.isArray(local.agents)?local.agents:caps.map(c=>c.name), available=caps.filter(c=>names.includes(c.name)); fillSel(E.setSumAgent,available.map(c=>({id:c.name,label:c.label||c.name})),available.some(c=>c.name===sumCfg.agent)?sumCfg.agent:(available[0]||{}).name); const c=localCapsFor(E.setSumAgent.value); fillSel(E.setSumModel,c.models,sumCfg.model); const m=(c.models||[]).find(x=>x.id===E.setSumModel.value); fillSel(E.setSumEffort,(m&&m.efforts)||[],sumCfg.effort); setFastCheckbox(E.setSumFastMode,E.setSumAgent.value,sumCfg.fastMode); }
@@ -6026,6 +6117,18 @@
         else if(m.t==='hello'){ caps=m.agents||[]; if(!cfg.agent){cfg.agent=m.default;saveCfg();} if(!currentAgent) currentAgent=cfg.agent||m.default||(caps[0]||{}).name||null; syncModelEffort(); clearLimitBanner(); enter(); tx({t:'get_session_defaults'}); }
         else if(m.t==='agent_catalog'){ caps=m.agents||caps; if(m.default&&!cfg.agent){cfg.agent=m.default;saveCfg();} if(!currentAgent) currentAgent=cfg.agent||m.default||(caps[0]||{}).name||null; syncModelEffort(); if(E.settings&&!E.settings.classList.contains('hidden')&&authUser&&authUser.role==='owner') tx({t:'routines'}); }
         else if(m.t==='models_synced'){ caps=m.agents||caps; if(typeof syncModelEffort==='function') syncModelEffort(); const ch=m.changes||[]; toast(ch.length?('✅ Modelos sincronizados — '+ch.length+' ajuste'+(ch.length>1?'s':'')):'✅ Modelos sincronizados — nada a ajustar'); if(ch.length) syncReport(ch); if(E.settings&&!E.settings.classList.contains('hidden')&&authUser&&authUser.role==='owner') tx({t:'routines'}); }
+        else if(m.t==='model_validated'){
+          const target=typeof m.runnerId==='string'&&m.runnerId?m.runnerId:'local';
+          if(Array.isArray(m.agents)){
+            if(target==='local')caps=m.agents;
+            const machine=machines.find(x=>x.id===target); if(machine)machine.agentDescriptors=m.agents;
+          }
+          if(E.validateModel)E.validateModel.disabled=false;
+          const ok=m.ok===true, message=String(m.message||t(ok?'modelValidationOk':'modelValidationFail'));
+          if(E.modelValidation&&E.setAgent.value==='gemini')E.modelValidation.textContent=(ok?'✅ ':'⚠ ')+message;
+          toast((ok?'✅ ':'⚠ ')+message);
+          if(settingsPanelOpen('geral')&&E.setAgent.value==='gemini')renderDefaultModelControls(ok?m.model:undefined); else syncModelEffort();
+        }
         else if(m.t==='command_list'){ cmdList=m.commands||[]; cmdListFor=(m.runnerId||routedMachine||currentMachine||'local')+'|'+(m.cwd||curCwd||''); cmdReqPending=false; if(trigOpen()&&trigMode==='cmd') updateTrig(); }
         else if(m.t==='mention_list'){ if(findState&&findState.mode==='finder'){ findFinderRender(m.files||[]); return; } fileList=m.files||[]; if(trigOpen()&&trigMode==='file'){ trigItems=fileList.slice(0,50); trigIdx=trigItems.length?0:-1; renderTrig(); } }
         else if(m.t==='worktree_preview'){ if(pendingPreview){ const f=pendingPreview; pendingPreview=null; f(m.candidates||[]); } }
@@ -6055,6 +6158,24 @@
         else if(m.t==='terminal_closed'){ const k=termKey(m.runnerId||selectedRunner(),m.terminalId); if(termMap[k])closeTermLocal(k); }
         else if(m.t==='terminal_list'){ (m.terminals||[]).forEach(ti=>ensureTerm(ti,m.runnerId||selectedRunner())); renderTermTabs(); }
         else if(m.t==='terminal_error'){ const msg=m.message||'erro'; toast('⚠ Terminal: '+msg); const rec=termMap[termKey(m.runnerId||selectedRunner(),m.terminalId)]; if(rec&&rec.term)rec.term.writeln('\r\n[erro] '+msg); else { if(E.termPanel){ E.termPanel.classList.remove('hidden'); E.termPanel.setAttribute('aria-hidden','false'); } setTermEmpty('Terminal não abriu',msg); } }
+        else if(m.t==='workspace_state'){
+          const runner=m.runnerId||treeRunner(), pending=m.reqId?workspacePending.get(m.reqId):null; if(m.state)workspaceStates.set(runner,m.state); workspaceSeq.set(runner,0); if(m.reqId)workspacePending.delete(m.reqId); if(pending&&pending.kind==='workspace_add'&&m.state&&m.state.activeRootId){treeRootId=m.state.activeRootId;treePath='';} renderWorkspaceHeader();
+          if(treeMode&&runner===treeRunner()){ const st=workspaceStates.get(runner); const root=(st&&st.roots||[]).find(r=>r.id===treeRootId)||((st&&st.roots||[]).find(r=>r.id===st.activeRootId)||st&&st.roots&&st.roots[0]); if(root)openTreeRoot(root.id,treePath&&rootForPath(st,treePath)?treePath:root.path); else E.treeBody.innerHTML='<div class="tempty">Nenhuma pasta foi adicionada. Use ＋ para adicionar uma raiz.</div>'; }
+        }
+        else if(m.t==='workspace_event'){
+          const runner=m.runnerId||treeRunner(), event=m.event||{}, seq=Number(event.seq)||0, previous=workspaceSeq.get(runner)||0; if(seq&&previous&&seq!==previous+1)requestWorkspaceState(runner); if(seq)workspaceSeq.set(runner,seq); if(runner===treeRunner()&&treeMode){ clearTimeout(treeReloadTimer); treeReloadTimer=setTimeout(()=>reloadTreeRoot(),event.kind==='resync'?0:120); }
+        }
+        else if(m.t==='workspace_listdir_result'){
+          const runner=m.runnerId||treeRunner(); let hitKey=[runner,m.rootId||'',m.path||''].join('|'), node=treePending.get(hitKey);
+          if(!node){ for(const [key,value] of treePending){ if(key.startsWith(runner+'|'+String(m.rootId||'')+'|')&&String(key.split('|').slice(2).join('|')).toLowerCase()===String(m.path||'').toLowerCase()){hitKey=key;node=value;break;} } }
+          if(node){treePending.delete(hitKey);renderTreeChildren(node,m);}
+        }
+        else if(m.t==='workspace_op_result'){
+          const p=workspacePending.get(m.reqId); if(p)workspacePending.delete(m.reqId); const r=m.result||{}; if(r.ok){toast('✓ '+({copy:'Copiado',move:'Movido',rename:'Renomeado',mkdir:'Pasta criada',create:'Arquivo criado',delete:'Excluído'}[r.op]||'Operação concluída')); if(p&&typeof p.after==='function')p.after(r); else workspaceAfterMutation();} else toast('⚠ '+(r.error||m.error||'operação não concluída'));
+        }
+        else if(m.t==='git_file_status_result'){ const p=gitPending.get(m.reqId); if(p)gitPending.delete(m.reqId); if(!p||fileMatchesOpen(p.path,p.rootId))renderGitStatus(m.result||m); }
+        else if(m.t==='git_file_diff_result'){ const p=gitPending.get(m.reqId); if(p)gitPending.delete(m.reqId); if(!p||fileMatchesOpen(p.path,p.rootId))renderGitDiff(m.result||m); }
+        else if(m.t==='git_file_history_result'){ const p=gitPending.get(m.reqId); if(p)gitPending.delete(m.reqId); if(!p||fileMatchesOpen(p.path,p.rootId))renderGitHistory(m.result||m); }
         else if(m.t==='filecontent'){ edOnFileContent(m); showFile(m); edAfterShowFile(); }
         else if(m.t==='filesaved'){ edOnSaved(m); }
         else if(m.t==='searchresults'){ edOnSearchResults(m); }
@@ -6062,8 +6183,8 @@
         else if(m.t==='dirs'){
           // Orca #1: resposta pra árvore de arquivos. Casa pelo caminho PEDIDO (`requested`): o `path`
           // volta normalizado e pode diferir do que a árvore guardou. Runner antigo não manda `requested`.
-          const asked=typeof m.requested==='string'&&treePending.has(m.requested)?m.requested:m.path;
-          if(treePending.has(asked)){ const node=treePending.get(asked); treePending.delete(asked); renderTreeChildren(node,m); return; }
+          const runner=m.runnerId||treeRunner(), pending=findPendingTreeNode(runner,m.rootId||'',m.requested||m.path);
+          if(pending){ const [key,node]=pending; treePending.delete(key); renderTreeChildren(node,m); return; }
           // Só o seletor mexe em `browsePath` — antes, uma resposta da árvore trocava a pasta que "Usar" aplicava.
           if(popMode==='folder') renderFolderListing(m); }
         else if(m.t==='cron_validation'){ if(String(m.cron||'').trim()!==(E.rtCron.value||'').trim())return; cronOk=!!m.ok; E.rtAdd.disabled=!cronOk; E.rtCronHelp.className='cron-help '+(cronOk?'ok':'err'); E.rtCronHelp.textContent=cronOk?('✓ '+m.description+' · '+m.expression+' · fuso '+routineTimezone):('⚠ '+m.error); }
@@ -6221,7 +6342,7 @@
         else if(m.t==='voices'){ voiceList=m.voices||[]; voiceCur=m.current||''; renderVoiceCatalog(); }   // catálogo de vozes (Gap 6)
         else if(m.t==='voice_preview'){ if(m.audio) playAudioOnce(m.audio); }                                // ouvir amostra da voz
         else if(m.t==='enrolled'){ note('✓ Voz cadastrada: '+m.name+' ('+m.samples+' amostras).'); }
-        else if(m.t==='error'){ creatingSession=false; pendingNewSession=null; endVoiceOp(); clearPending(); onTurnEnd(currentSession); clearLimitBanner(); addErr(m.message||'Falha na execução',{limit:!!m.limit}); } };
+        else if(m.t==='error'){ if(m.reqId&&(workspacePending.has(m.reqId)||gitPending.has(m.reqId))){workspacePending.delete(m.reqId);gitPending.delete(m.reqId);toast('⚠ '+(m.message||'operação de workspace falhou'));return;} creatingSession=false; pendingNewSession=null; endVoiceOp(); clearPending(); onTurnEnd(currentSession); clearLimitBanner(); addErr(m.message||'Falha na execução',{limit:!!m.limit}); } };
     }
     // VOZ-00 F3 (RN-G1): cópia da fala NESTE aparelho até o Hub confirmar a transcrição. Sobrevive a
     // queda de conexão e a fechar o app; ao reconectar, o que ficou sem confirmação é reenviado (o Hub

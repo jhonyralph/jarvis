@@ -6,11 +6,11 @@
 //   - It reaches the Hub only over the operator's private network (Tailscale/loopback).
 //     LEI 5: no cloud relay, no external endpoint.
 //   - Phase 0 exposes ONLY shell identity via preload (window.jarvis). Design Mode (webviewTag,
-//     capturePage, the browser bridge) lands in Phase 1 — webviewTag stays OFF here.
+//     capturePage, the browser bridge) is kept behind the audited preload surface.
 //
 // Runs with no build step: `npm install && npm start`.
 
-const { app, BrowserWindow, shell, ipcMain, webContents } = require("electron")
+const { app, BrowserWindow, shell, ipcMain, webContents, Menu, clipboard, dialog } = require("electron")
 const path = require("node:path")
 const http = require("node:http")
 const { spawn } = require("node:child_process")
@@ -70,6 +70,10 @@ const RELOAD_MAX_MS = 15000
 
 /** @type {BrowserWindow | null} */
 let mainWindow = null
+/** @type {BrowserWindow | null} */
+let jarvisBrowserWindow = null
+const JARVIS_BROWSER_PARTITION = "persist:jarvis-browser"
+const browserDownloadSessions = new WeakSet()
 let reloadTimer = null
 let reloadDelay = RELOAD_BASE_MS
 /** @type {{destroy:()=>void}|null} */
@@ -86,6 +90,90 @@ function quitApp() {
   app.isQuitting = true
   if (tray) { tray.destroy(); tray = null }
   app.quit()
+}
+
+function webUrl(value) {
+  try { const u = new URL(String(value || "")); return /^https?:$/.test(u.protocol) ? u.toString() : "" }
+  catch { return "" }
+}
+
+/** Native context menu for the Hub and the persistent Jarvis browser. */
+function installNativeContextMenu(win) {
+  if (!win || win.isDestroyed()) return
+  win.webContents.on("context-menu", (_event, params) => {
+    const items = []
+    if (params.isEditable) items.push({ role: "cut" }, { role: "copy" }, { role: "paste" }, { type: "separator" }, { role: "selectAll" })
+    else if (params.selectionText) items.push({ role: "copy" })
+    if (params.linkURL) {
+      if (items.length) items.push({ type: "separator" })
+      items.push({ label: "Copiar link", click: () => clipboard.writeText(params.linkURL) })
+      items.push({ label: "Abrir link no navegador do sistema", click: () => { const u = webUrl(params.linkURL); if (u) void shell.openExternal(u) } })
+    }
+    if (params.mediaType === "image" && params.srcURL) {
+      if (items.length) items.push({ type: "separator" })
+      items.push({ label: "Copiar imagem", click: () => { try { win.webContents.copyImageAt(params.x, params.y) } catch { clipboard.writeText(params.srcURL) } } })
+      items.push({ label: "Abrir imagem no navegador do sistema", click: () => { const u = webUrl(params.srcURL); if (u) void shell.openExternal(u) } })
+    }
+    if (process.env.NODE_ENV !== "production") {
+      if (items.length) items.push({ type: "separator" })
+      items.push({ role: "toggleDevTools" })
+    }
+    if (!items.length) items.push({ role: "reload" })
+    Menu.buildFromTemplate(items).popup({ window: win })
+  })
+}
+
+function installBrowserWindow(win) {
+  installNativeContextMenu(win)
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    const safe = webUrl(url)
+    if (!safe) { if (url) void shell.openExternal(url); return { action: "deny" } }
+    return {
+      action: "allow",
+      overrideBrowserWindowOptions: {
+        webPreferences: { partition: JARVIS_BROWSER_PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
+      },
+    }
+  })
+  win.webContents.on("will-navigate", (event, url) => {
+    if (!webUrl(url)) { event.preventDefault(); if (url) void shell.openExternal(url) }
+  })
+  const browserSession = win.webContents.session
+  if (!browserDownloadSessions.has(browserSession)) {
+    browserDownloadSessions.add(browserSession)
+    browserSession.on("will-download", (event, item, contents) => {
+      const owner = BrowserWindow.fromWebContents(contents) || jarvisBrowserWindow || win
+      const defaultPath = path.join(app.getPath("downloads"), item.getFilename())
+      void dialog.showSaveDialog(owner, { defaultPath, title: "Salvar download" }).then(({ canceled, filePath }) => {
+        if (canceled || !filePath) { item.cancel(); return }
+        item.setSavePath(filePath)
+      }).catch(() => item.cancel())
+    })
+  }
+  win.on("closed", () => { if (jarvisBrowserWindow === win) jarvisBrowserWindow = null })
+}
+
+async function openJarvisBrowser(url) {
+  const safe = webUrl(url)
+  if (!safe) return { ok: false, error: "URL inválida; o navegador do Jarvis aceita apenas http(s)." }
+  if (!jarvisBrowserWindow || jarvisBrowserWindow.isDestroyed()) {
+    jarvisBrowserWindow = new BrowserWindow({
+      show: false,
+      width: 1280,
+      height: 860,
+      minWidth: 800,
+      minHeight: 600,
+      title: "Navegador Jarvis",
+      autoHideMenuBar: false,
+      webPreferences: { partition: JARVIS_BROWSER_PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
+    })
+    installBrowserWindow(jarvisBrowserWindow)
+    jarvisBrowserWindow.once("ready-to-show", () => { if (jarvisBrowserWindow && !jarvisBrowserWindow.isDestroyed()) jarvisBrowserWindow.show() })
+  }
+  if (jarvisBrowserWindow.webContents.getURL() !== safe) await jarvisBrowserWindow.loadURL(safe)
+  if (!jarvisBrowserWindow.isVisible()) jarvisBrowserWindow.show()
+  jarvisBrowserWindow.focus()
+  return { ok: true }
 }
 
 // Falha de carga pintava a janela de `backgroundColor` e pronto: preto, para sempre, sem UMA palavra.
@@ -189,6 +277,7 @@ function createWindow(show = true) {
       /* malformed URL — let Electron handle it */
     }
   })
+  installNativeContextMenu(mainWindow)
 
   mainWindow.webContents.on("did-finish-load", () => {
     if (showingError) return          // a tela de erro nao conta como conexao: nao zera o backoff
@@ -292,6 +381,12 @@ app.whenReady().then(async () => {
     hubState: () => hubTarget,
     lastError: () => lastLoadError,
     rereadAndReload,
+  })
+  ipcMain.handle("jarvis:browser:openJarvisBrowser", (_event, url) => openJarvisBrowser(url))
+  ipcMain.handle("jarvis:files:chooseDirectory", async (event) => {
+    const owner = BrowserWindow.fromWebContents(event.sender) || mainWindow
+    const result = await dialog.showOpenDialog(owner, { title: "Adicionar pasta ao Explorer", properties: ["openDirectory", "createDirectory"] })
+    return result.canceled ? "" : (result.filePaths[0] || "")
   })
   registerBrowserIpc({ ipcMain, webContents })
   // Auto-update is driven by the web UI (banner + "check" + "restart and install"), so the user

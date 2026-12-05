@@ -1,6 +1,6 @@
 // Contract for window.jarvis — the feature-detected bridge the Hub-served web UI reads.
-// Mirrors docs/specs/DSK-01-12-desktop-design-mode.md §4.1–§4.2. Phase 0 ships only the
-// identity + capability flags; the `browser` surface is Phase 1.
+// Mirrors docs/specs/DSK-01-12-desktop-design-mode.md §4.1–§4.2 plus the persistent isolated
+// browser and workspace directory picker.
 
 export interface JarvisBridge {
   /** "browser" is the implicit shell when window.jarvis is absent. */
@@ -13,9 +13,11 @@ export interface JarvisBridge {
   capabilities: {
     designMode: boolean
     autoUpdate: boolean
+    jarvisBrowser: boolean
   }
-  /** Present only when capabilities.designMode is true (Phase 1). */
+  /** Present in Electron; callers still feature-detect it for browser/Capacitor shells. */
   browser?: BrowserBridge
+  files?: FilesBridge
 }
 
 export interface Rect {
@@ -33,6 +35,8 @@ export interface Rect {
  * only operates on it.
  */
 export interface BrowserBridge {
+  /** Open a URL in the persistent, isolated Jarvis browser profile. */
+  openJarvisBrowser(url: string): Promise<{ ok: boolean; error?: string }>
   /** Arm/disarm the element picker overlay in the guest. */
   setGrabMode(webContentsId: number, on: boolean): Promise<void>
   /** Resolves with the selection on the next click; rejects on cancel/Escape. */
@@ -52,6 +56,10 @@ export interface BrowserBridge {
     unsupported?: boolean
     error?: string
   }>
+}
+
+export interface FilesBridge {
+  chooseDirectory(): Promise<string>
 }
 
 export interface GrabSelection {

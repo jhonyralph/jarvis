@@ -67,6 +67,9 @@
     button.ghost { background:var(--panel); color:var(--text); border:1px solid #ffffff1f; font-weight:500; }
     button.on { background:#22c55e; color:#04210f; }
     #newSess { width:100%; }
+    #cockpitBtn.rail-main-action { width:100%; margin-top:7px; display:flex; align-items:center; gap:9px; justify-content:flex-start; min-height:40px; padding:8px 11px; border:1px solid #38658a; border-radius:11px; background:linear-gradient(90deg,#1b3d5a,#122334); color:#effbff; text-align:left; }
+    #cockpitBtn.rail-main-action .qic { width:22px; min-width:22px; color:var(--accent); }
+    #cockpitBtn.rail-main-action .qtx { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     #limit { padding:10px 14px; background:#7c2d12; color:#fed7aa; font-size:13px; overflow-wrap:anywhere; max-height:30dvh; overflow:auto; }
     #log { flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; padding:18px; display:flex; flex-direction:column; gap:14px; scrollbar-gutter:stable both-edges; min-width:0; -webkit-overflow-scrolling:touch; }
     #log > .msg, #log > .restorebar { flex:0 0 auto; }
@@ -453,6 +456,22 @@
     #filePanel.hidden, #treePanel.hidden { display:none; }
     #treePanel .fphead { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); }
     #treePanel .fpname { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .workspace-tools { display:flex; align-items:center; gap:6px; padding:8px 10px 6px; border-bottom:1px solid #ffffff12; background:#ffffff03; }
+    .workspace-tools select { flex:1; min-width:0; height:32px; padding:4px 8px; font-size:12px; }
+    .workspace-tools button { min-width:32px; height:32px; padding:4px 8px; }
+    .treequick { display:flex; gap:5px; padding:6px 10px; overflow:auto hidden; scrollbar-width:thin; border-bottom:1px solid #ffffff12; }
+    .treequick button { flex:none; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:5px 8px; font-size:11px; border:1px solid #ffffff18; background:#ffffff05; color:var(--mut); }
+    .treequick button:hover { color:var(--text); background:#ffffff0d; }
+    .gitbar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:7px 10px; border-bottom:1px solid var(--line); background:#ffffff03; }
+    .gitbar select, .gitbar input { min-width:0; height:30px; box-sizing:border-box; padding:4px 7px; font-size:11.5px; }
+    .gitbar select { flex:0 0 132px; }
+    .gitbar input { flex:1 1 150px; background:#0d1117; color:var(--text); border:1px solid #ffffff1f; border-radius:8px; }
+    .gitbar button { min-height:30px; padding:4px 8px; font-size:11.5px; }
+    .workspace-menu { position:fixed; z-index:120; min-width:190px; max-width:280px; padding:5px; border:1px solid #ffffff24; border-radius:10px; background:#101820f5; box-shadow:0 16px 42px #0009; backdrop-filter:blur(14px); }
+    .workspace-menu.hidden { display:none; }
+    .workspace-menu button { display:block; width:100%; padding:8px 10px; border-radius:7px; background:transparent; color:var(--text); text-align:left; font-size:12px; font-weight:500; }
+    .workspace-menu button:hover { background:#2563eb33; }
+    .workspace-menu button.danger { color:#fecaca; }
     @media (max-width:820px){ #treePanel { position:fixed; top:var(--safe-top); right:var(--safe-right); bottom:var(--safe-bottom); left:var(--safe-left); z-index:46; flex:none; border-left:0; } }
     /* Design Mode (Electron only) — side panel hosting the preview <webview> + selection notes. */
     #designPanel { flex:0 0 var(--design-w,clamp(440px,48%,860px)); min-width:0; min-height:0; border-left:1px solid var(--line); background:var(--panel); display:flex; flex-direction:column; order:4; }
@@ -2283,6 +2302,7 @@
       </div>
       <div id="machineBar" style="display:none"></div>
       <button id="newSess" data-i18n="newSession" data-i18n-aria="newSession" data-i18n-title="newSession">＋ Nova sessão</button>
+      <button type="button" class="link rail-main-action" id="cockpitBtn" title="Abrir cockpit de acompanhamento"><span class="qic">◈</span><span class="qtx">Cockpit</span></button>
       <div id="sideNavTabs" role="tablist" aria-label="Navegação lateral">
         <button type="button" class="side-nav-tab active" id="sideTabHistory" role="tab" aria-selected="true" aria-controls="sideHistoryPane">Histórico &amp; contexto</button>
         <button type="button" class="side-nav-tab" id="sideTabCommands" role="tab" aria-selected="false" aria-controls="sideCommandsPane">Comando</button>
@@ -2309,7 +2329,6 @@
           <button type="button" class="link" id="searchBtn" title="Buscar texto e contexto entre sessões"><span class="qic">🔎</span><span class="qtx" data-i18n="searchSessions">buscar entre sessões</span></button>
           <button type="button" class="link" id="digestBtn" title="Gerar panorama falado do que está acontecendo nas sessões"><span class="qic">🎧</span><span class="qtx" data-i18n="whatsUp">o que está rolando</span></button>
           <button type="button" class="link" id="workBtn" title="Acompanhar trabalhos, subagentes, filas e processos em background"><span class="qic">🧩</span><span class="qtx" data-i18n="works">Trabalhos</span><span id="workBadge" class="wbadge hidden" aria-hidden="true"></span></button>
-          <button type="button" class="link" id="cockpitBtn" title="Abrir cockpit de acompanhamento"><span class="qic">◈</span><span class="qtx">Cockpit</span></button>
           <button type="button" class="link" id="termMenuBtn" title="Abrir terminal nesta máquina e pasta"><span class="qic">⌘</span><span class="qtx">Terminal</span></button>
           <button type="button" class="link hidden" id="newsBtn" title="Notícias dos seus temas, com as fontes de cada frase"><span class="qic">📰</span><span class="qtx">Notícias</span></button>
           <button type="button" class="link" id="personalBtn" title="Consultar contexto pessoal consentido"><span class="qic">⌖</span><span class="qtx" data-i18n="personalAssistant">Assistente pessoal</span></button>
@@ -2400,6 +2419,18 @@
       </div>
       <div id="edTabs" class="edtabs hidden" role="tablist" aria-label="Arquivos abertos"></div>
       <div id="fileMeta" class="fpmeta"></div>
+      <div id="fileGitBar" class="gitbar hidden" aria-label="Comparação Git">
+        <button id="fileGit" class="ghost" type="button" title="Comparar este arquivo com o Git">Git</button>
+        <select id="fileGitCompare" aria-label="Comparação Git">
+          <option value="working-tree">Working tree</option>
+          <option value="staged">Staged</option>
+          <option value="head-parent">HEAD vs pai</option>
+          <option value="commit">Commit escolhido</option>
+        </select>
+        <input id="fileGitCommit" type="text" placeholder="SHA do commit" autocomplete="off" spellcheck="false" aria-label="Commit Git">
+        <button id="fileGitRun" class="ghost" type="button">Ver diff</button>
+        <button id="fileGitHistory" class="ghost" type="button">Histórico</button>
+      </div>
       <div id="edBanner" class="edbanner hidden" role="status"></div>
       <pre id="fileBody" class="filebody"></pre>
       <div id="fileEditor" class="fileeditor"></div>
@@ -2463,6 +2494,13 @@
         <span id="treeRootPath" class="fpname" style="font-weight:400;font-size:11.5px;color:var(--mut)">—</span>
         <button id="treeClose" class="ghost" type="button" title="Fechar">✕</button>
       </div>
+      <div class="workspace-tools">
+        <select id="treeRootSelect" aria-label="Projeto ativo"><option value="">Projetos</option></select>
+        <button id="treeAddRoot" class="ghost" type="button" title="Adicionar pasta raiz">＋</button>
+        <button id="treeRemoveRoot" class="ghost" type="button" title="Remover projeto da lista">−</button>
+        <button id="treeRefresh" class="ghost" type="button" title="Atualizar árvore">↻</button>
+      </div>
+      <div id="treeQuickLinks" class="treequick" aria-label="Links rápidos"></div>
       <form id="treeSearch" class="treesearch hidden" autocomplete="off" role="search">
         <input id="treeSearchQ" type="search" placeholder="Buscar no projeto…" spellcheck="false" enterkeyhint="search" aria-label="Buscar texto nos arquivos do projeto">
         <button id="treeSearchCase" class="ghost" type="button" title="Diferenciar maiúsculas/minúsculas">Aa</button>
@@ -2471,6 +2509,7 @@
       <div id="treeSearchRes" class="treesearchres hidden" aria-live="polite"></div>
       <div id="treeBody" style="flex:1;min-height:0;overflow:auto;font-size:13px;padding:6px 4px">—</div>
     </aside>
+    <div id="workspaceMenu" class="workspace-menu hidden" role="menu"></div>
     <aside id="designPanel" class="hidden" aria-label="Design Mode">
       <div class="fphead">
         <b title="Design Mode">🎯</b>
@@ -2769,6 +2808,7 @@
 
         <section class="spanel" data-panel="geral">
           <label><span data-i18n="language">Idioma</span> <select id="setLang"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select></label>
+          <label><span>Links do chat</span> <select id="setLinkOpenMode"><option value="system">Navegador padrão do sistema</option><option value="jarvis">Navegador do Jarvis</option></select></label>
           <div class="sec">Aparência e acessibilidade</div>
           <div class="appearance-grid">
             <label><span>Escala de texto</span><select id="setUiScale"><option value="normal">Normal</option><option value="large">Grande</option></select></label>
@@ -2778,6 +2818,11 @@
           <div class="sec" data-i18n="secDefaults">Padrões</div>
           <label><span data-i18n="lblAgent">Agente padrão</span> <select id="setAgent"></select></label>
           <label><span data-i18n="lblModel">Modelo padrão</span> <select id="setModel"></select></label>
+          <div id="geminiModelTools" class="hidden" style="display:flex;align-items:end;gap:8px;flex-wrap:wrap">
+            <label style="flex:1;min-width:220px"><span data-i18n="geminiModelLabel">Modelo Gemini para testar</span><input id="geminiModelInput" type="text" maxlength="160" autocomplete="off" placeholder="gemini-2.5-flash"></label>
+            <button id="validateModel" type="button" class="ghost" data-i18n="validateModel">Validar modelo</button>
+          </div>
+          <div id="modelValidation" class="mut" role="status" aria-live="polite" data-i18n="modelValidationIdle"></div>
           <label><span data-i18n="lblEffort">Esforço padrão</span> <select id="setEffort"></select></label>
           <label class="row"><input type="checkbox" id="setFastMode"> <span data-i18n="lblDefaultFastMode">Modo rápido por padrão</span></label>
           <label class="row"><input type="checkbox" id="setSlash" checked> <span data-i18n="lblSlash">Autocomplete e sugestões ao digitar “/”, “@”, “#” e “!”</span></label>
