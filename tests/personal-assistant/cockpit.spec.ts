@@ -73,6 +73,49 @@ test("cockpit routes activity and IDE to their actual surfaces", async ({ page }
   await expect(page.locator("#workPanel")).toBeVisible();
 });
 
+test("terminal workspace uses the selected machine tab for a new terminal", async ({ page }) => {
+  await page.waitForFunction(() => typeof (window as any).__jarvisTest?.emit === "function");
+  await page.evaluate(() => {
+    const fixture = (window as any).__jarvisTest;
+    fixture.sent.length = 0;
+    fixture.emit({
+      t: "machines",
+      machines: [
+        { id: "local", label: "Servidor", online: true },
+        { id: "notebook", label: "Notebook", online: true },
+      ],
+    });
+  });
+
+  if (await page.locator("#termBtn").isVisible()) {
+    await page.locator("#termBtn").click();
+  } else {
+    await page.locator("#menuBtn").click();
+    await page.locator("#sideTabCommands").click();
+    await page.locator("#termMenuBtn").click();
+  }
+  await expect(page.locator("#termPanel")).toBeVisible();
+  await expect(page.locator("#termMachines [role=tab]")).toHaveCount(2);
+  await expect(page.locator('#termMachines [role="tab"][aria-selected="true"]')).toHaveAttribute("data-runner", "local");
+
+  await page.locator('#termMachines [data-runner="notebook"]').click();
+  await expect(page.locator('#termMachines [role="tab"][aria-selected="true"]')).toHaveAttribute("data-runner", "notebook");
+  await expect.poll(async () => page.evaluate(() => {
+    const sent = (window as any).__jarvisTest.sent as Array<Record<string, unknown>>;
+    return [...sent].reverse().find(frame => frame.t === "terminal_list")?.runnerId;
+  })).toBe("notebook");
+
+  await page.locator("#termNew").click();
+  await expect.poll(async () => page.evaluate(() => {
+    const sent = (window as any).__jarvisTest.sent as Array<Record<string, unknown>>;
+    return [...sent].reverse().find(frame => frame.t === "terminal_open")?.runnerId;
+  })).toBe("notebook");
+  await expect.poll(async () => page.evaluate(() => {
+    const sent = (window as any).__jarvisTest.sent as Array<Record<string, unknown>>;
+    return [...sent].reverse().find(frame => frame.t === "terminal_open")?.cwd;
+  })).toBe("");
+});
+
 test("cockpit keeps the session surface usable on narrow screens", async ({ page }) => {
   await page.evaluate(() => {
     (window as any).__jarvisTest.emit({

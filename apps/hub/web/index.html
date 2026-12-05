@@ -1369,6 +1369,15 @@
     .termhead .tmtitle { display:flex; flex-direction:column; min-width:0; flex:1; }
     .termhead .tmtitle b { font-size:13px; line-height:1.2; }
     .termhead .tmtitle span { color:var(--mut); font-size:11.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .termmachines { display:flex; gap:6px; padding:7px 8px 4px; border-bottom:1px solid #1a2633; background:#080b10; overflow-x:auto; }
+    .termmachine { display:inline-flex; align-items:center; gap:6px; min-height:34px; flex:0 0 auto; max-width:220px; padding:5px 10px; border:1px solid #263748; border-radius:9px; background:#101923; color:#9fb1c1; cursor:pointer; font-size:12px; }
+    .termmachine:hover { border-color:#4b6b84; color:#e8f3f8; }
+    .termmachine[aria-selected="true"] { border-color:#4f9bd8; background:#153451; color:#f4fbff; box-shadow:inset 0 -2px 0 #70b7ee; }
+    .termmachine:disabled { cursor:not-allowed; opacity:.58; }
+    .termmachine .tmdot { width:7px; height:7px; flex:none; border-radius:50%; background:#718096; }
+    .termmachine .tmdot.on { background:#42d392; box-shadow:0 0 0 3px #42d39220; }
+    .termmachine .tmdot.off { background:#a87936; }
+    .termmachine .tmlabel { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .termtabs { display:flex; gap:5px; padding:6px 7px; border-bottom:1px solid var(--line); background:#080b10; overflow-x:auto; }
     .termtab { display:inline-flex; align-items:center; gap:6px; max-width:220px; flex:none; background:#ffffff0d; color:#cbd5e1; border:1px solid var(--line); border-radius:8px; padding:5px 7px; font-size:12px; cursor:pointer; }
     .termtab.active { border-color:#2563eb99; background:#2563eb22; color:#fff; }
@@ -2616,12 +2625,13 @@
     <aside id="termPanel" class="hidden" aria-label="Terminais" aria-hidden="true">
       <div class="termhead">
         <div class="tmtitle"><b>⌘ Terminais</b><span id="termMeta">Máquina atual · pasta da sessão</span></div>
-        <button id="termNew" class="ghost" type="button" title="Abrir nova aba na máquina atual">＋ Novo</button>
+        <button id="termNew" class="ghost" type="button" title="Abrir novo terminal na máquina selecionada">＋ Novo</button>
         <button id="termMax" class="ghost" type="button" title="Maximizar">⛶</button>
         <button id="termClose" class="ghost" type="button" title="Fechar painel">✕</button>
       </div>
-      <div id="termTabs" class="termtabs"></div>
-      <div id="termBody"><div id="termEmpty" class="termempty"><b>Nenhum terminal aberto</b><span>Use “＋ Novo” para abrir uma aba na máquina atual.</span></div></div>
+      <div id="termMachines" class="termmachines" role="tablist" aria-label="Máquinas do terminal"></div>
+      <div id="termTabs" class="termtabs" role="tablist" aria-label="Terminais abertos"></div>
+      <div id="termBody"><div id="termEmpty" class="termempty"><b>Nenhum terminal aberto</b><span>Escolha uma máquina acima e use “＋ Novo”.</span></div></div>
     </aside>
     <!-- BRW-IDE-00 F1: browser remoto. Um "perfil" por máquina; só aparece para o dono e só se alguma
          máquina oferece a capacidade. Só pixels e input atravessam a rede. -->
@@ -3226,7 +3236,7 @@
             <label><span data-i18n="lblAudioDeviceMb">Máx. neste aparelho (MB)</span> <input type="number" id="setAudioDeviceMb" min="5" max="2000" step="5" style="width:6em"></label>
           </div>
           <div class="sec"><span data-i18n="secAdvListen">Escuta avançada</span></div>
-          <label class="row"><input type="checkbox" id="setWake"> <span data-i18n="lblWake">Escuta contínua pelo gatilho Jarvis (PC/APK)</span> <span class="soon">requer listener</span></label>
+          <label class="row" id="pcWakeRow"><input type="checkbox" id="setWake"> <span data-i18n="lblWake">Escuta contínua pelo gatilho Jarvis no PC</span> <span class="soon">requer listener</span></label>
           <label id="wakeTriggerRow"><span data-i18n="lblWakePhrase">Gatilho de escuta</span> <input id="wakeTriggerValue" value="Jarvis" readonly aria-describedby="wakePhraseHint"></label>
           <select id="setWakeMode" hidden aria-hidden="true"><option value="custom_stt">Escuta em português (Jarvis)</option></select>
           <select id="setWakeModel" hidden aria-hidden="true"><option value="jarvis">Jarvis</option></select>
@@ -3239,6 +3249,8 @@
             <option value="background">Em segundo plano / tela bloqueada</option>
           </select></label>
           <div id="mobileWakeHint" class="mut nativeonly" style="font-size:12px;margin:-4px 0 6px">No Android, o modo em segundo plano usa um serviço de microfone visível e pode ser limitado pelo fabricante ou pelo sistema.</div>
+          <div id="mobileWakeStatus" class="mut nativeonly" style="font-size:12px;margin:-2px 0 6px"></div>
+          <button id="mobileWakeGrant" class="ghost nativeonly" type="button" hidden>Permitir microfone e ativar</button>
           <label class="row"><input type="checkbox" id="setNoise"> <span data-i18n="lblNoise">Filtro anti-ruído / detecção de fala (VAD)</span></label>
           <div class="sec">Identificação de voz (multiusuário)</div>
           <label class="row"><input type="checkbox" id="setGate"> Exigir voz cadastrada (bloquear vozes desconhecidas)</label>

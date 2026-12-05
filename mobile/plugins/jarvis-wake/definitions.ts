@@ -23,5 +23,9 @@ export interface JarvisWakePlugin {
     eventName: "wake",
     listenerFunc: (data: { at: number }) => void,
   ): Promise<PluginListenerHandle> & PluginListenerHandle;
+  addListener(
+    eventName: "status",
+    listenerFunc: (data: { supported: boolean; running: boolean; permission?: string; permissionGranted?: boolean; mode?: string; error?: string }) => void,
+  ): Promise<PluginListenerHandle> & PluginListenerHandle;
   removeAllListeners(): Promise<void>;
 }

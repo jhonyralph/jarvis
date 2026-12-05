@@ -142,9 +142,9 @@ class JarvisWakeService : Service() {
             return START_NOT_STICKY
         }
 
-        mode = normalizeMode(intent?.getStringExtra(EXTRA_MODE))
-        startForeground(NOTIFICATION_ID, notification("Escutando Jarvis · $mode"))
         return try {
+            mode = normalizeMode(intent?.getStringExtra(EXTRA_MODE))
+            startForeground(NOTIFICATION_ID, notification("Escutando Jarvis · $mode"))
             startWake(intent)
             START_STICKY
         } catch (ex: Exception) {
@@ -185,12 +185,26 @@ class JarvisWakeService : Service() {
     }
 
     private val listener = object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) {}
+        override fun onReadyForSpeech(params: Bundle?) {
+            lastError = ""
+            broadcastStatus(true, "")
+        }
         override fun onBeginningOfSpeech() {}
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() { scheduleRestart(220L) }
-        override fun onError(error: Int) { scheduleRestart(650L) }
+        override fun onError(error: Int) {
+            if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                lastError = "Permissão de microfone não concedida pelo Android."
+                broadcastStatus(false, lastError)
+                stopWake(lastError)
+                stopSelf()
+                return
+            }
+            lastError = recognizerError(error).orEmpty()
+            broadcastStatus(running, lastError)
+            scheduleRestart(650L)
+        }
         override fun onEvent(eventType: Int, params: Bundle?) {}
 
         override fun onPartialResults(results: Bundle?) {
@@ -230,8 +244,21 @@ class JarvisWakeService : Service() {
             recognizer?.startListening(intent)
         } catch (ex: Exception) {
             lastError = ex.message ?: ex.toString()
-            broadcastStatus(false, lastError)
+            broadcastStatus(running, lastError)
             scheduleRestart(1_500L)
+        }
+    }
+
+    private fun recognizerError(error: Int): String? {
+        return when (error) {
+            SpeechRecognizer.ERROR_NO_MATCH,
+            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> null
+            SpeechRecognizer.ERROR_AUDIO -> "O Android não conseguiu abrir o microfone."
+            SpeechRecognizer.ERROR_NETWORK,
+            SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "O reconhecimento de fala do Android está sem rede; tentando novamente."
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "O reconhecedor de fala do Android está ocupado; tentando novamente."
+            SpeechRecognizer.ERROR_SERVER -> "O serviço de reconhecimento do Android falhou; tentando novamente."
+            else -> "O reconhecedor Android está reiniciando (código $error)."
         }
     }
 
@@ -401,6 +428,7 @@ public class JarvisWakePlugin extends Plugin {
                     if (nextMode != null && !nextMode.isEmpty()) {
                         mode = nextMode;
                     }
+                    notifyWakeStatus();
                 }
             }
         };
@@ -414,6 +442,7 @@ public class JarvisWakePlugin extends Plugin {
             ContextCompat.RECEIVER_NOT_EXPORTED
         );
         emitPendingWake();
+        notifyWakeStatus();
     }
 
     @Override
@@ -439,6 +468,8 @@ public class JarvisWakePlugin extends Plugin {
     @PluginMethod
     public void start(PluginCall call) {
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            lastError = "microphone_permission_required";
+            notifyWakeStatus();
             requestPermissionForAlias("microphone", call, "microphonePermissionCallback");
             return;
         }
@@ -448,6 +479,8 @@ public class JarvisWakePlugin extends Plugin {
     @PermissionCallback
     private void microphonePermissionCallback(PluginCall call) {
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            lastError = "Permissão de microfone negada. Abra as configurações do Android para permitir o microfone.";
+            notifyWakeStatus();
             call.reject("Permissao de microfone negada.");
             return;
         }
@@ -461,6 +494,7 @@ public class JarvisWakePlugin extends Plugin {
         running = false;
         lastError = "";
         call.resolve(baseStatus());
+        notifyWakeStatus();
     }
 
     private void startService(PluginCall call) {
@@ -483,17 +517,28 @@ public class JarvisWakePlugin extends Plugin {
         Intent intent = new Intent(getContext(), JarvisWakeService.class).setAction(JarvisWakeService.ACTION_START);
         intent.putExtra(JarvisWakeService.EXTRA_KEYWORD, keyword);
         intent.putExtra(JarvisWakeService.EXTRA_MODE, requestedMode);
-        mode = requestedMode;
-        ContextCompat.startForegroundService(getContext(), intent);
-        running = true;
-        lastError = "";
-        call.resolve(baseStatus());
+        try {
+            mode = requestedMode;
+            ContextCompat.startForegroundService(getContext(), intent);
+            running = true;
+            lastError = "";
+            call.resolve(baseStatus());
+            notifyWakeStatus();
+        } catch (Exception error) {
+            running = false;
+            lastError = error.getMessage() == null ? error.toString() : error.getMessage();
+            notifyWakeStatus();
+            call.reject("Não consegui iniciar o serviço de escuta: " + lastError);
+        }
     }
 
     private JSObject baseStatus() {
         JSObject result = new JSObject();
         result.put("supported", SpeechRecognizer.isRecognitionAvailable(getContext()));
         result.put("running", running);
+        PermissionState permission = getPermissionState("microphone");
+        result.put("permission", permission == PermissionState.GRANTED ? "granted" : "not_granted");
+        result.put("permissionGranted", permission == PermissionState.GRANTED);
         result.put("keyword", "jarvis");
         result.put("phrase", "Jarvis");
         result.put("mode", mode);
@@ -502,6 +547,10 @@ public class JarvisWakePlugin extends Plugin {
             result.put("error", lastError);
         }
         return result;
+    }
+
+    private void notifyWakeStatus() {
+        notifyListeners("status", baseStatus(), true);
     }
 
     private void notifyWake(long at) {
@@ -524,8 +573,15 @@ public class JarvisWakePlugin extends Plugin {
 
 write(join(javaDir, "MainActivity.java"), `package chat.jarvis.app;
 
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.PermissionRequest;
+import android.webkit.WebView;
+import android.webkit.WebView.HitTestResult;
 import java.util.ArrayList;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
@@ -555,6 +611,40 @@ public class MainActivity extends BridgeActivity {
                     else request.grant(grant.toArray(new String[0]));
                 });
             }
+        });
+
+        // Some Android WebView/ROM combinations do not expose the default long-press
+        // context menu for links loaded from the remote Hub origin. Keep the native
+        // behavior for text/images, but provide the essential link actions explicitly.
+        WebView webView = getBridge().getWebView();
+        webView.setLongClickable(true);
+        webView.setOnLongClickListener(view -> {
+            HitTestResult hit = ((WebView) view).getHitTestResult();
+            String link = hit == null ? null : hit.getExtra();
+            if (link == null || link.trim().isEmpty()) return false;
+            int type = hit.getType();
+            if (type != HitTestResult.ANCHOR_TYPE && type != HitTestResult.SRC_ANCHOR_TYPE
+                    && type != HitTestResult.IMAGE_TYPE && type != HitTestResult.SRC_IMAGE_ANCHOR_TYPE) return false;
+
+            final String target = link.trim();
+            new AlertDialog.Builder(MainActivity.this)
+                    .setItems(new String[] { "Copiar link", "Abrir link" }, (dialog, which) -> {
+                        if (which == 0) {
+                            ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                            if (clipboard != null) {
+                                clipboard.setPrimaryClip(ClipData.newPlainText("link", target));
+                                android.widget.Toast.makeText(MainActivity.this, "Link copiado", android.widget.Toast.LENGTH_SHORT).show();
+                            }
+                        } else if (which == 1) {
+                            try {
+                                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(target)));
+                            } catch (Exception ignored) {
+                                android.widget.Toast.makeText(MainActivity.this, "Não foi possível abrir o link", android.widget.Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                    })
+                    .show();
+            return true;
         });
     }
 }

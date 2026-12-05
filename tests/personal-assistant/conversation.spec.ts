@@ -163,6 +163,43 @@ test("wake settings reject arbitrary phrase edits and keep Jarvis canonical", as
   await expect(page.locator("#wakeTriggerValue")).toHaveValue("Jarvis");
 });
 
+test("Android wake settings request native permission and report the Android listener", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("jarvis", JSON.stringify({ mobileWakeMode: "disabled" }));
+    const listeners: Record<string, (value: unknown) => void> = {};
+    const state: any = { supported: true, running: false, permission: "not_granted", permissionGranted: false, mode: "foreground", engine: "test" };
+    const copy = () => ({ ...state });
+    const wake = {
+      isSupported: async () => copy(),
+      status: async () => copy(),
+      start: async (options: any) => { state.mode = options?.mode || "foreground"; state.running = true; state.permission = "granted"; state.permissionGranted = true; listeners.status?.(copy()); return copy(); },
+      stop: async () => { state.running = false; listeners.status?.(copy()); return copy(); },
+      addListener: async (name: string, fn: (value: unknown) => void) => { listeners[name] = fn; return { remove: async () => { delete listeners[name]; } }; },
+    };
+    (window as any).__nativeWakeCalls = [];
+    const originalStart = wake.start;
+    wake.start = async (options: any) => { (window as any).__nativeWakeCalls.push(options); return originalStart(options); };
+    (window as any).Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { JarvisWake: wake } };
+  });
+  await page.reload();
+  if (await page.locator("#menuBtn").isVisible()) await page.locator("#menuBtn").click();
+  await page.locator("#settingsBtn").click();
+  const compactSection = page.locator("#setSection");
+  if (await compactSection.isVisible()) await compactSection.selectOption("voz");
+  else await page.locator('.snav[data-goto="voz"]').click();
+  await expect(page.locator("#pcWakeRow")).toBeHidden();
+  await expect(page.locator("#wakeStatus")).toBeHidden();
+  await page.locator("#mobileWakeMode").selectOption("foreground");
+  await expect(page.locator("#mobileWakeStatus")).toContainText("permissão de microfone");
+  await expect(page.locator("#mobileWakeGrant")).toBeVisible();
+  await page.locator("#mobileWakeGrant").click();
+  await expect(page.locator("#mobileWakeStatus")).toContainText("escuta ativa");
+  await page.locator("#mobileWakeMode").selectOption("background");
+  await page.locator("#settingsSave").click();
+  await expect.poll(async () => page.evaluate(() => (window as any).__nativeWakeCalls.at(-1)?.mode)).toBe("background");
+  await expect(page.locator("#mobileWakeStatus")).toContainText("segundo plano");
+});
+
 test("invalid playback reports error, never successful completion", async ({ page }) => {
   await expect(page.getByRole('button',{name:'Conversa e resultados',exact:true})).toBeVisible();
   await page.evaluate(()=>(window as any).__jarvisTest.emit({t:'tts',qid:'invalid-audio',audio:'%%%invalid',sessionId:'session-live',runnerId:'local'}));

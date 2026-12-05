@@ -28,6 +28,8 @@
       'designBtn','designPanel','designUrl','designDetect','designOpen','designGrab','designClose','designHost','designCompose','designSel','designCount','designClear','designSelList','designNote','designCoverage','designSend','designCancel','designStatus',
       'imgModal','imgModalPic','imgClose','fileModal','fileModalName','fileModalBody','fileModalClose',
       'dlg','dlgTitle','dlgInput','dlgOk','dlgCancel','sessionInfo','siAvatar','siTitle','siSub','siRows','siCopy','siClose','menuBtn','side','sideClose','backdrop','status','optsBtn','recOptsBtn','recOptsLabel','sideNavTabs','sideTabHistory','sideTabCommands','sideHistoryPane','sideCommandsPane'].reduce((o,k)=>(o[k]=$(k),o),{});
+    E.mobileWakeStatus=$('mobileWakeStatus'); E.mobileWakeGrant=$('mobileWakeGrant'); E.mobileWakeHint=$('mobileWakeHint'); E.pcWakeRow=$('pcWakeRow');
+    E.termMachines=$('termMachines');
     E.setWakeMode=$('setWakeMode'); E.setWakePhrase=$('setWakePhrase'); E.wakeCustomPhraseRow=$('wakeCustomPhraseRow');
     const MIC_ICON_IDLE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="currentColor" opacity=".12" stroke="none"></circle><rect x="9" y="4.5" width="6" height="10" rx="3"></rect><path d="M19 11a7 7 0 0 1-14 0"></path><path d="M12 18v3"></path><path d="M8.5 21h7"></path><path d="M5.5 5.5 7 7"></path><path d="m19 5.5-1.5 1.5"></path></svg>';
     const MIC_ICON_RECORDING='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="currentColor" opacity=".16" stroke="none"></circle><rect x="8.5" y="8.5" width="7" height="7" rx="1.5" fill="currentColor" stroke="none"></rect><path d="M5.5 5.5 7 7"></path><path d="m19 5.5-1.5 1.5"></path><path d="M5.5 18.5 7 17"></path><path d="m19 18.5-1.5-1.5"></path></svg>';
@@ -284,10 +286,13 @@
     Object.assign(I18N.pt,{lblWake:'Escuta contínua por palavra de ativação (PC/APK)',lblWakePhrase:'Comando de ativação',wakePhraseHint:'Escolha um detector disponível. Um nome personalizado exige um modelo .onnx treinado; trocar o texto sozinho não cria essa escuta.',wakeStOff:'PC: listener da escuta não está conectado (rode scripts/install-wake.ps1 nesta máquina).',wakeStMic:'PC: listener conectado, mas sem microfone',wakeStSilent:'PC: o microfone da escuta não entrega som',wakeStOn:'PC: listener conectado e armado',wakeStIdle:'PC: listener conectado, desarmado',wakeStApplying:'PC: aplicando o novo comando de ativação…',wakeStLast:'última detecção'});
     Object.assign(I18N.en,{lblWake:'Continuous wake-word listening (PC/APK)',lblWakePhrase:'Wake command',wakePhraseHint:'Choose an available detector. A custom name requires a trained .onnx model; changing the text alone cannot create that detector.',wakeStOff:'PC: wake listener is not connected (run scripts/install-wake.ps1 on this machine).',wakeStMic:'PC: listener connected, but no microphone',wakeStSilent:'PC: wake microphone delivers no sound',wakeStOn:'PC: listener connected and armed',wakeStIdle:'PC: listener connected, disarmed',wakeStApplying:'PC: applying the new wake command…',wakeStLast:'last detection'});
     Object.assign(I18N.es,{lblWake:'Escucha continua por palabra de activación (PC/APK)',lblWakePhrase:'Comando de activación',wakePhraseHint:'Elige un detector disponible. Un nombre personalizado requiere un modelo .onnx entrenado; cambiar solo el texto no crea ese detector.',wakeStOff:'PC: el listener de activación no está conectado (ejecute scripts/install-wake.ps1 en esta máquina).',wakeStMic:'PC: listener conectado, pero sin micrófono',wakeStSilent:'PC: el micrófono de activación no entrega sonido',wakeStOn:'PC: listener conectado y armado',wakeStIdle:'PC: listener conectado, desarmado',wakeStApplying:'PC: aplicando el nuevo comando de activación…',wakeStLast:'última detección'});
-    Object.assign(I18N.pt,{lblWake:'Escuta contínua pelo gatilho Jarvis (PC/APK)',lblWakePhrase:'Gatilho de escuta',lblWakeMode:'Modo de escuta',lblWakeCustomPhrase:'Gatilho de escuta',wakeModeModel:'Escuta em português (Jarvis)',wakeModeCustom:'Escuta em português (Jarvis)',wakePhraseHint:'O gatilho é fixo como “Jarvis”, sem “Hey”. O reconhecimento aceita as variações naturais do português brasileiro.',wakeCustomHint:'Jarvis é validado em português brasileiro por VAD + STT local antes de abrir a escuta do pedido.',wakeCustomPlaceholder:'Jarvis'});
-    Object.assign(I18N.en,{lblWake:'Continuous listening with the Jarvis trigger (PC/APK)',lblWakePhrase:'Wake trigger',lblWakeMode:'Listening mode',lblWakeCustomPhrase:'Wake trigger',wakeModeModel:'Portuguese listening (Jarvis)',wakeModeCustom:'Portuguese listening (Jarvis)',wakePhraseHint:'The trigger is fixed as “Jarvis”, without “Hey”. Recognition accepts natural Brazilian Portuguese variations.',wakeCustomHint:'Jarvis is checked in Brazilian Portuguese with local VAD + STT before the request is captured.',wakeCustomPlaceholder:'Jarvis'});
-    Object.assign(I18N.es,{lblWake:'Escucha continua con el activador Jarvis (PC/APK)',lblWakePhrase:'Activador de escucha',lblWakeMode:'Modo de escucha',lblWakeCustomPhrase:'Activador de escucha',wakeModeModel:'Escucha en portugués (Jarvis)',wakeModeCustom:'Escucha en portugués (Jarvis)',wakePhraseHint:'El activador es fijo: “Jarvis”, sin “Hey”. El reconocimiento acepta variaciones naturales del portugués brasileño.',wakeCustomHint:'Jarvis se valida en portugués brasileño con VAD + STT local antes de capturar el pedido.',wakeCustomPlaceholder:'Jarvis'});
+    Object.assign(I18N.pt,{lblWake:'Escuta contínua pelo gatilho Jarvis no PC',lblWakePhrase:'Gatilho de escuta',lblWakeMode:'Modo de escuta',lblWakeCustomPhrase:'Gatilho de escuta',wakeModeModel:'Escuta em português (Jarvis)',wakeModeCustom:'Escuta em português (Jarvis)',wakePhraseHint:'O gatilho é fixo como “Jarvis”, sem “Hey”. O reconhecimento aceita as variações naturais do português brasileiro.',wakeCustomHint:'Jarvis é validado em português brasileiro por VAD + STT local antes de abrir a escuta do pedido.',wakeCustomPlaceholder:'Jarvis'});
+    Object.assign(I18N.en,{lblWake:'Continuous listening with the Jarvis trigger on PC',lblWakePhrase:'Wake trigger',lblWakeMode:'Listening mode',lblWakeCustomPhrase:'Wake trigger',wakeModeModel:'Portuguese listening (Jarvis)',wakeModeCustom:'Portuguese listening (Jarvis)',wakePhraseHint:'The trigger is fixed as “Jarvis”, without “Hey”. Recognition accepts natural Brazilian Portuguese variations.',wakeCustomHint:'Jarvis is checked in Brazilian Portuguese with local VAD + STT before the request is captured.',wakeCustomPlaceholder:'Jarvis'});
+    Object.assign(I18N.es,{lblWake:'Escucha continua con el activador Jarvis en el PC',lblWakePhrase:'Activador de escucha',lblWakeMode:'Modo de escucha',lblWakeCustomPhrase:'Activador de escucha',wakeModeModel:'Escucha en portugués (Jarvis)',wakeModeCustom:'Escucha en portugués (Jarvis)',wakePhraseHint:'El activador es fijo: “Jarvis”, sin “Hey”. El reconocimiento acepta variaciones naturales del portugués brasileño.',wakeCustomHint:'Jarvis se valida en portugués brasileño con VAD + STT local antes de capturar el pedido.',wakeCustomPlaceholder:'Jarvis'});
     I18N.pt.hWake='Mostra o gatilho único Jarvis e o estado do listener local ou do APK.';
+    Object.assign(I18N.pt,{wakeAndroidChecking:'Android: verificando a escuta…',wakeAndroidOff:'Android: escuta desativada',wakeAndroidPermission:'Android: permissão de microfone necessária',wakeAndroidActive:'Android: escuta ativa',wakeAndroidStarting:'Android: iniciando a escuta…',wakeAndroidUnavailable:'Android: gatilho indisponível',wakeAndroidError:'Android: a escuta falhou',wakeAndroidForeground:'app aberto',wakeAndroidBackground:'segundo plano',wakeAndroidGrant:'Permitir microfone e ativar'});
+    Object.assign(I18N.en,{wakeAndroidChecking:'Android: checking wake listener…',wakeAndroidOff:'Android: wake listener disabled',wakeAndroidPermission:'Android: microphone permission required',wakeAndroidActive:'Android: wake listener active',wakeAndroidStarting:'Android: starting wake listener…',wakeAndroidUnavailable:'Android: wake trigger unavailable',wakeAndroidError:'Android: wake listener failed',wakeAndroidForeground:'app open',wakeAndroidBackground:'background',wakeAndroidGrant:'Allow microphone and activate'});
+    Object.assign(I18N.es,{wakeAndroidChecking:'Android: comprobando la escucha…',wakeAndroidOff:'Android: escucha desactivada',wakeAndroidPermission:'Android: se necesita permiso de micrófono',wakeAndroidActive:'Android: escucha activa',wakeAndroidStarting:'Android: iniciando la escucha…',wakeAndroidUnavailable:'Android: activador no disponible',wakeAndroidError:'Android: falló la escucha',wakeAndroidForeground:'app abierta',wakeAndroidBackground:'segundo plano',wakeAndroidGrant:'Permitir micrófono y activar'});
     I18N.en.hWake='Shows the fixed Jarvis trigger and the local listener or APK status.';
     I18N.es.hWake='Muestra el activador fijo Jarvis y el estado del listener local o del APK.';
     Object.assign(I18N.en,{hVoicePanel:'Voice, Jarvis trigger, timbre, identification and continuous listening.',hWake:'Listens for “Jarvis” through the local listener or Android APK.',wakeDetected:'Jarvis detected. You can speak.',wakeDetectedToast:'Jarvis detected. Listening...'});
@@ -1255,34 +1260,75 @@
     }
     const optimisticSessions=new Map();
     function machineLabel(id){ const m=machines.find(x=>x.id===id); return (m&&m.label)||id||'local'; }
-    const termMap={}, termOrder=[]; let termActive='';
+    const termMap={}, termOrder=[]; let termActive='', termRunnerActive='';
     const termKey=(runner,id)=>(runner||'local')+'\0'+id;
     function termMachineLabel(runner){ return machineLabel(runner||selectedRunner()); }
-    function termCwd(){ return curCwd||cfg.lastCwd||''; }
+    function termMachines(){
+      const out=[], seen=new Set();
+      const add=(id,label,online=true)=>{ const rid=String(id||'local'); if(seen.has(rid))return; seen.add(rid); out.push({id:rid,label:String(label||rid),online:online!==false}); };
+      (machines||[]).forEach(m=>{ if(m&&m.id) add(m.id,m.label||m.id,m.online); });
+      if(!out.length) add(selectedRunner()||'local',machineLabel(selectedRunner()||'local'),true);
+      return out;
+    }
+    function termMachineChoice(runner){ return termMachines().find(m=>m.id===runner)||null; }
+    function termCwd(runner){
+      const rid=runner||termRunnerActive||selectedRunner();
+      // A session path belongs to its owner machine. Do not send that path to a different
+      // runner just because the user changed the terminal machine tab.
+      if(currentSession&&sessionRunner()===rid) return curCwd||'';
+      return currentSession?'' :(rid===selectedRunner()?(cfg.lastCwd||''):'');
+    }
     function setTermEmpty(title,text){
       if(!E.termEmpty)return;
       E.termEmpty.classList.remove('hidden');
       E.termEmpty.innerHTML='<b></b><span></span>';
       E.termEmpty.querySelector('b').textContent=title||'Nenhum terminal aberto';
-      E.termEmpty.querySelector('span').textContent=text||'Use “＋ Novo” para abrir uma aba na máquina atual.';
+      E.termEmpty.querySelector('span').textContent=text||'Escolha uma máquina acima e use “＋ Novo”.';
     }
     function termFit(rec){
       if(!rec||!rec.term||!rec.fit)return;
       try{ rec.fit.fit(); tx({t:'terminal_resize',runnerId:rec.runnerId,terminalId:rec.id,cols:rec.term.cols,rows:rec.term.rows}); }catch(e){}
     }
+    function renderTermMachines(){
+      if(!E.termMachines)return;
+      const choices=termMachines();
+      if(!choices.some(m=>m.id===termRunnerActive)) termRunnerActive=choices.find(m=>m.id===selectedRunner())?.id||choices[0]?.id||'';
+      E.termMachines.innerHTML='';
+      choices.forEach(m=>{
+        const b=document.createElement('button'); b.type='button'; b.className='termmachine'; b.dataset.runner=m.id; b.setAttribute('role','tab'); b.setAttribute('aria-selected',String(m.id===termRunnerActive)); b.title=(m.online?'Abrir terminais em ':'Máquina offline: ')+m.label;
+        const dot=document.createElement('span'); dot.className='tmdot '+(m.online?'on':'off'); dot.setAttribute('aria-hidden','true'); b.appendChild(dot);
+        const label=document.createElement('span'); label.className='tmlabel'; label.textContent=m.label; b.appendChild(label);
+        b.onclick=()=>selectTermMachine(m.id); E.termMachines.appendChild(b);
+      });
+      if(E.termNew){ const selected=termMachineChoice(termRunnerActive); E.termNew.disabled=!!(selected&&!selected.online); E.termNew.title=selected&&!selected.online?'A máquina está offline':'Abrir novo terminal na máquina selecionada'; }
+    }
     function renderTermTabs(){
-      if(!E.termTabs)return; E.termTabs.innerHTML='';
-      termOrder.filter(k=>termMap[k]).forEach(k=>{
+      if(!E.termTabs)return; E.termTabs.innerHTML=''; renderTermMachines();
+      const runner=termRunnerActive||selectedRunner();
+      const visible=termOrder.filter(k=>termMap[k]&&termMap[k].runnerId===runner);
+      if(!visible.includes(termActive)) termActive=visible[0]||'';
+      Object.keys(termMap).forEach(k=>{ if(termMap[k].pane)termMap[k].pane.classList.toggle('hidden',k!==termActive); });
+      visible.forEach(k=>{
         const rec=termMap[k], b=document.createElement('button'); b.type='button'; b.className='termtab'+(k===termActive?' active':''); b.title=(rec.cwd||'')+' · '+termMachineLabel(rec.runnerId);
         const lbl=document.createElement('span'); lbl.className='tlbl'; lbl.textContent=(rec.title||'Terminal')+' · '+termMachineLabel(rec.runnerId); b.appendChild(lbl);
         const x=document.createElement('button'); x.type='button'; x.className='tx'; x.textContent='✕'; x.title='Fechar terminal'; x.onclick=(e)=>{ e.stopPropagation(); tx({t:'terminal_close',runnerId:rec.runnerId,terminalId:rec.id}); closeTermLocal(k,false); };
         b.appendChild(x); b.onclick=()=>selectTerm(k); E.termTabs.appendChild(b);
       });
-      if(E.termEmpty)E.termEmpty.classList.toggle('hidden',termOrder.some(k=>termMap[k]));
-      if(E.termMeta){ const rec=termMap[termActive]; E.termMeta.textContent=rec?`${termMachineLabel(rec.runnerId)} · ${rec.cwd||'pasta padrão'}`:`${machineLabel(selectedRunner())} · pasta da sessão`; }
+      if(E.termEmpty)E.termEmpty.classList.toggle('hidden',visible.length>0);
+      if(E.termMeta){ const rec=termMap[termActive]; E.termMeta.textContent=rec?`${termMachineLabel(rec.runnerId)} · ${rec.cwd||'pasta padrão'}`:`${termMachineLabel(runner)} · nenhum terminal aberto`; }
+    }
+    function selectTermMachine(runner){
+      const choice=termMachineChoice(runner); if(!choice)return;
+      termRunnerActive=choice.id;
+      const next=termOrder.find(k=>termMap[k]&&termMap[k].runnerId===choice.id)||'';
+      termActive=next;
+      Object.keys(termMap).forEach(x=>{ if(termMap[x].pane)termMap[x].pane.classList.toggle('hidden',x!==termActive); });
+      renderTermTabs();
+      if(!next) setTermEmpty('Nenhum terminal aberto','Use “＋ Novo” para abrir um terminal em '+choice.label+'.');
+      tx({t:'terminal_list',runnerId:choice.id});
     }
     function selectTerm(k){
-      if(!termMap[k])return; termActive=k;
+      if(!termMap[k])return; termRunnerActive=termMap[k].runnerId; termActive=k;
       Object.keys(termMap).forEach(x=>{ if(termMap[x].pane)termMap[x].pane.classList.toggle('hidden',x!==k); });
       renderTermTabs(); setTimeout(()=>{ const rec=termMap[k]; if(rec){ termFit(rec); try{rec.term.focus();}catch(e){} } },0);
     }
@@ -1291,11 +1337,11 @@
       try{ rec.term.dispose(); }catch(e){}
       if(rec.pane&&rec.pane.parentNode)rec.pane.parentNode.removeChild(rec.pane);
       delete termMap[k]; const i=termOrder.indexOf(k); if(i>=0)termOrder.splice(i,1);
-      if(termActive===k) termActive=termOrder.find(x=>termMap[x])||'';
+      if(termActive===k) termActive=termOrder.find(x=>termMap[x]&&termMap[x].runnerId===termRunnerActive)||'';
       if(termActive) selectTerm(termActive); else renderTermTabs();
     }
     function ensureTerm(terminal,runnerId){
-      if(!terminal||!terminal.id||!E.termBody)return null; const runner=runnerId||selectedRunner(), k=termKey(runner,terminal.id);
+      if(!terminal||!terminal.id||!E.termBody)return null; const runner=runnerId||termRunnerActive||selectedRunner(), k=termKey(runner,terminal.id);
       let rec=termMap[k]; if(rec){ Object.assign(rec,{title:terminal.title||rec.title,cwd:terminal.cwd||rec.cwd,shell:terminal.shell||rec.shell,runnerId:runner}); renderTermTabs(); return rec; }
       const pane=document.createElement('div'); pane.className='termpane hidden'; pane.dataset.key=k; E.termBody.appendChild(pane);
       const Term=window.Terminal, Fit=window.FitAddon&&window.FitAddon.FitAddon;
@@ -1306,15 +1352,21 @@
       rec=termMap[k]={ id:terminal.id, title:terminal.title||'Terminal', cwd:terminal.cwd||'', shell:terminal.shell||'', runnerId:runner, term, fit, pane };
       term.onData(data=>tx({t:'terminal_input',runnerId:runner,terminalId:terminal.id,data}));
       term.onResize(size=>tx({t:'terminal_resize',runnerId:runner,terminalId:terminal.id,cols:size.cols,rows:size.rows}));
-      termOrder.push(k); if(E.termPanel){ E.termPanel.classList.remove('hidden'); E.termPanel.setAttribute('aria-hidden','false'); } selectTerm(k); setTimeout(()=>termFit(rec),50); return rec;
+      termOrder.push(k); if(E.termPanel){ E.termPanel.classList.remove('hidden'); E.termPanel.setAttribute('aria-hidden','false'); }
+      if(!termRunnerActive||termRunnerActive===runner) selectTerm(k); else { pane.classList.add('hidden'); renderTermTabs(); }
+      setTimeout(()=>termFit(rec),50); return rec;
     }
     function openTermPanel(){
-      if(!E.termPanel)return; E.termPanel.classList.remove('hidden'); E.termPanel.setAttribute('aria-hidden','false'); renderTermTabs();
-      tx({t:'terminal_list',runnerId:selectedRunner()});
+      if(!E.termPanel)return; E.termPanel.classList.remove('hidden'); E.termPanel.setAttribute('aria-hidden','false');
+      if(!termMachineChoice(termRunnerActive)) termRunnerActive=termMachineChoice(selectedRunner())?.id||termMachines()[0]?.id||selectedRunner();
+      termActive=termOrder.find(k=>termMap[k]&&termMap[k].runnerId===termRunnerActive)||'';
+      renderTermTabs();
+      tx({t:'terminal_list',runnerId:termRunnerActive});
     }
     function closeTermPanel(){ if(!E.termPanel)return; E.termPanel.classList.add('hidden'); E.termPanel.setAttribute('aria-hidden','true'); }
     function newTerminal(){
-      const runnerId=selectedRunner(), cwd=termCwd();
+      const runnerId=termRunnerActive||selectedRunner(), machine=termMachineChoice(runnerId); if(machine&&!machine.online){ toast('⚠ A máquina selecionada está offline.'); return; }
+      const cwd=termCwd(runnerId);
       const reqId='term-'+uid(); tx({t:'terminal_open',reqId,runnerId,cwd,cols:100,rows:30,title:machineLabel(runnerId)});
       if(E.termMeta)E.termMeta.textContent='Abrindo terminal em '+machineLabel(runnerId)+'…';
       setTermEmpty('Abrindo terminal…','Aguardando resposta de '+machineLabel(runnerId)+'.');
@@ -2823,6 +2875,7 @@
           it.appendChild(pen); }
         menu.appendChild(it); });
       E.machineBar.appendChild(menu);
+      if(E.termPanel&&!E.termPanel.classList.contains('hidden')) renderTermTabs();
     }
     function selectMachine(id){ const mm=document.getElementById('mmenu'); if(mm)mm.classList.add('hidden'); if(id===currentMachine) return;
       if(currentSession!=null){ draftBySession[sessionStateKey(currentSession,currentSessionRunner)]=E.input.value; saveDrafts(); }
@@ -3459,9 +3512,16 @@
       //      native always-on detector to the voice flow. Web stub → unsupported → clean no-op. ----
       var Wake=P.JarvisWake;
       if(Wake){
-        N.wakeStart=async function(options){ try{ if(Wake.isSupported){ var s=await Wake.isSupported(); if(s&&s.supported===false) return false; } var o=typeof options==='string'?{keyword:options}:Object.assign({keyword:'jarvis',mode:cfg.mobileWakeMode||'foreground'},options||{}); o.keyword='jarvis'; o.mode=['foreground','background'].includes(o.mode)?o.mode:'foreground'; N._wakeMode=o.mode; await Wake.start(o); return true; }catch(e){ return false; } };
-        N.wakeStop=async function(){ try{ await Wake.stop(); }catch(e){} };
+        N._wakeStatus=null; N._wakeError='';
+        N.wakeStatus=async function(){ try{ const s=Wake.status?await Wake.status():(Wake.isSupported?await Wake.isSupported():null); N._wakeStatus=s||null; if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return N._wakeStatus; }catch(e){ N._wakeError=(e&&e.message)||String(e||'falha ao consultar o gatilho'); N._wakeStatus={supported:false,running:false,error:N._wakeError}; if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return N._wakeStatus; } };
+        N.wakeStart=async function(options){ try{
+          const before=Wake.status?await Wake.status():(Wake.isSupported?await Wake.isSupported():null); N._wakeStatus=before||null;
+          if(before&&before.supported===false){ N._wakeError=before.error||before.reason||'gatilho não suportado neste aparelho'; if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return false; }
+          var o=typeof options==='string'?{keyword:options}:Object.assign({keyword:'jarvis',mode:cfg.mobileWakeMode||'foreground'},options||{}); o.keyword='jarvis'; o.mode=['foreground','background'].includes(o.mode)?o.mode:'foreground'; N._wakeMode=o.mode; const result=await Wake.start(o); N._wakeStatus=(result&&typeof result==='object')?result:(Wake.status?await Wake.status():Object.assign({},before||{},{running:true,mode:o.mode})); N._wakeError=N._wakeStatus&&N._wakeStatus.error||''; if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return true;
+        }catch(e){ N._wakeError=(e&&e.message)||String(e||'não consegui iniciar o gatilho'); N._wakeStatus=Object.assign({},N._wakeStatus||{},{supported:true,running:false,error:N._wakeError}); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return false; } };
+        N.wakeStop=async function(){ try{ await Wake.stop(); N._wakeStatus=Wake.status?await Wake.status():Object.assign({},N._wakeStatus||{},{running:false}); N._wakeError=''; if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); }catch(e){ N._wakeError=(e&&e.message)||String(e||'não consegui parar o gatilho'); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); } };
         try{ Wake.addListener&&Wake.addListener('wake',function(){ try{ onNativeWake(); }catch(e){} }); }catch(e){}
+        try{ Wake.addListener&&Wake.addListener('status',function(s){ N._wakeStatus=s||null; N._wakeError=s&&s.error||''; try{ renderNativeWakeStatus(N._wakeStatus); }catch(e){} }); }catch(e){}
         if(P.App) P.App.addListener('appStateChange',function(s){
           if(N._wakeMode!=='foreground') return;
           if(s&&s.isActive){ if(cfg.mobileWakeMode==='foreground'&&N.wakeStart) N.wakeStart({keyword:'jarvis',mode:'foreground'}); }
@@ -4632,6 +4692,9 @@
     }
     E.settingsBtn.onclick=()=>{ E.settings.classList.remove('hidden'); const mc=availableMachineCaps(); fillSel(E.setAgent,mc.map(c=>({id:c.name,label:c.label||c.name})),cfg.agent||currentAgent); renderDefaultModelControls();
       if(E.mobileWakeMode)E.mobileWakeMode.value=['disabled','foreground','background'].includes(cfg.mobileWakeMode)?cfg.mobileWakeMode:'foreground';
+      if(E.pcWakeRow){ const hide=!!(window.__jarvisNative&&window.__jarvisNative.platform); E.pcWakeRow.hidden=hide; E.pcWakeRow.classList.toggle('hidden',hide); }
+      if(E.wakeStatus){ const hide=!!(window.__jarvisNative&&window.__jarvisNative.platform); E.wakeStatus.hidden=hide; E.wakeStatus.classList.toggle('hidden',hide); }
+      if(E.mobileWakeMode){ const native=window.__jarvisNative, supported=!!(native&&native.platform), modeLabel=E.mobileWakeMode.closest('label'); if(modeLabel){ modeLabel.toggleAttribute('hidden',!supported); modeLabel.classList.toggle('hidden',!supported); } if(E.mobileWakeHint){ E.mobileWakeHint.hidden=!supported; E.mobileWakeHint.classList.toggle('hidden',!supported); } if(native&&native.wakeStatus) void native.wakeStatus(); else if(typeof renderNativeWakeStatus==='function') renderNativeWakeStatus(native?native._wakeStatus:null); }
       E.setVoice.checked=cfg.voice; E.setContinue.checked=cfg.continue; E.setContinueSec.value=cfg.continueSec; if(E.setSilenceSec)E.setSilenceSec.value=cfg.silenceSec; if(E.setSmartEnd)E.setSmartEnd.checked=cfg.smartEnd!==false; E.setWake.checked=cfg.wake; renderWakeConfig(wakeCfgLocal||wakeCfgPending||wakeCfgDraft||{mode:cfg.wakeMode,model:cfg.wakeModel,phrase:cfg.wakePhrase}); E.setNoise.checked=cfg.noise; if(E.setSlash)E.setSlash.checked=(cfg.slashMenu!==false); E.setPush.checked=!!cfg.push; if(E.setBioLock)E.setBioLock.checked=!!cfg.bioLock; E.pushDone.checked=(cfg.pushEvents||[]).includes('done'); E.pushError.checked=(cfg.pushEvents||[]).includes('error'); E.pushMachine.checked=(cfg.pushEvents||[]).includes('machine'); E.pushMode.value=cfg.pushMode||'each'; E.pushEvery.value=cfg.pushEvery||15; renderPushCfg(); requestPushStatus(); E.setGate.checked=cfg.voiceGate; renderSpk(); tx({t:'speakers'}); tx({t:'list_voices'});
       fillSumSelects(); tx({t:'summary_cfg'});
       renderUpdate(); E.updStatus.textContent='Verificando…'; tx({t:'update_check'});
@@ -5465,7 +5528,7 @@
       // O wake do PC só muda quando ESTE toggle mudou de verdade — salvar qualquer outro ajuste mandava o
       // cfg.wake local e desarmava o PC. No APK o toggle é o wake do próprio aparelho, não o do PC.
       saveCfg(); speak=cfg.voice; setSpeakBtn(); if(!nativeWakeDevice()&&hubWake!==null&&cfg.wake!==hubWake) tx({t:'wake',enabled:cfg.wake}); tx({t:'voicecfg',gate:cfg.voiceGate}); if(wakeCfgPending) tx({t:'set_voice_cfg',wakeModel:selectedWake.model,wakeMode:selectedWake.mode,wakePhrase:selectedWake.phrase});
-      if(window.__jarvisNative){ if(cfg.mobileWakeMode!=='disabled'&&window.__jarvisNative.wakeStart){ const ok=await window.__jarvisNative.wakeStart({keyword:'jarvis',mode:cfg.mobileWakeMode}); if(ok===false) toast('Não consegui iniciar a escuta do APK. Confira a permissão de microfone e o modo escolhido.'); } else if(cfg.mobileWakeMode==='disabled'){ window.__jarvisNative.wakeStop&&window.__jarvisNative.wakeStop(); } }
+      if(window.__jarvisNative) await applyNativeWakeMode(cfg.mobileWakeMode,true);
       const pp=pushPrefs(); cfg.pushEvents=pp.events; cfg.pushMode=pp.mode; cfg.pushEvery=pp.everyMin;
       const wantPush=E.setPush.checked;
       try{
@@ -6106,7 +6169,7 @@
       if(currentMachine!=='local'&&currentMachine!=='all'){ restoringMachine=true; }
       else if(currentSession) openSession(currentSession,currentSessionRunner);
       if(cfg.push) enablePush(); requestCommands(); if(hashWork())openWorkPanel({fromHash:true}); }
-    function enter(){ if(enteredConn)return; enteredConn=true; authed=true; hideGate(); tx({t:'speech_caps',queue:1}); if((location.hash||'').indexOf('invite=')>=0){ try{ history.replaceState(null,'','/'); }catch(e){} } postAuth(); resendPendingVoice(); initializePersonalNativeBridge();setTimeout(()=>{if(!consumePendingPersonalDeepLink())applyDeepLink();},0); if(window.__jarvisNative){ if(window.__jarvisNative.reregister&&cfg.push) window.__jarvisNative.reregister(); if(window.__jarvisNative.wakeStart&&cfg.mobileWakeMode!=='disabled') window.__jarvisNative.wakeStart({keyword:'jarvis',mode:cfg.mobileWakeMode||'foreground'}); } }
+    function enter(){ if(enteredConn)return; enteredConn=true; authed=true; hideGate(); tx({t:'speech_caps',queue:1}); if((location.hash||'').indexOf('invite=')>=0){ try{ history.replaceState(null,'','/'); }catch(e){} } postAuth(); resendPendingVoice(); initializePersonalNativeBridge();setTimeout(()=>{if(!consumePendingPersonalDeepLink())applyDeepLink();},0); if(window.__jarvisNative){ if(window.__jarvisNative.reregister&&cfg.push) window.__jarvisNative.reregister(); if(window.__jarvisNative.wakeStart&&cfg.mobileWakeMode!=='disabled') void applyNativeWakeMode(cfg.mobileWakeMode,false); } }
 
     function connect(){ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
       ws.binaryType='arraybuffer'; // frames do browser remoto (BRW-IDE-00) chegam binários
@@ -6647,7 +6710,49 @@
     // hubWake = o que o Hub diz (persistido lá); null até o primeiro wake_state.
     let hubWake=null, hubWakeListener=null;
     function nativeWakeDevice(){ return !!(window.__jarvisNative&&window.__jarvisNative.wakeStart); }
+    function nativeWakeModeLabel(mode){ return mode==='background'?t('wakeAndroidBackground'):t('wakeAndroidForeground'); }
+    function renderNativeWakeStatus(s){
+      const N=window.__jarvisNative, el=E.mobileWakeStatus, button=E.mobileWakeGrant;
+      if(!el)return;
+      const isNative=!!(N&&N.platform);
+      el.hidden=!isNative; el.classList.toggle('hidden',!isNative);
+      if(button){ button.hidden=true; button.classList.add('hidden'); }
+      if(!isNative)return;
+      if(!N.wakeStart){
+        el.textContent=N.platform==='ios'?'iOS: o gatilho Jarvis nativo ainda não está disponível nesta versão.':'O gatilho nativo não está disponível neste build.';
+        el.style.color='var(--warn, #c80)';
+        if(E.mobileWakeMode)E.mobileWakeMode.disabled=true;
+        return;
+      }
+      if(E.mobileWakeMode)E.mobileWakeMode.disabled=false;
+      const mode=E.mobileWakeMode&&E.mobileWakeMode.value||cfg.mobileWakeMode||'foreground';
+      let text,color='';
+      if(mode==='disabled')text=t('wakeAndroidOff');
+      else if(!s)text=t('wakeAndroidChecking');
+      else if(s.supported===false) { text=t('wakeAndroidUnavailable')+(s.error?' — '+s.error:''); color='var(--warn, #c80)'; }
+      else if(s.permission&&s.permission!=='granted') { text=t('wakeAndroidPermission'); color='var(--warn, #c80)'; }
+      else if(s.running)text=t('wakeAndroidActive')+' · '+nativeWakeModeLabel(mode);
+      else if(s.error) { text=t('wakeAndroidError')+' — '+s.error; color='var(--warn, #c80)'; }
+      else { text=t('wakeAndroidStarting')+' · '+nativeWakeModeLabel(mode); }
+      el.textContent=text; el.style.color=color;
+      if(button){ const hide=mode==='disabled'||s?.supported===false||!!s?.running; button.textContent=t('wakeAndroidGrant'); button.hidden=hide; button.classList.toggle('hidden',hide); }
+    }
+    async function applyNativeWakeMode(mode,notify){
+      const N=window.__jarvisNative;
+      if(!N||!N.platform)return true;
+      if(!N.wakeStart){ renderNativeWakeStatus(N._wakeStatus||null); if(notify)toast('O gatilho Jarvis ainda não está implementado nesta plataforma.'); return false; }
+      if(mode==='disabled'){ await N.wakeStop(); renderNativeWakeStatus(N._wakeStatus||null); return true; }
+      renderNativeWakeStatus(N._wakeStatus||null);
+      const ok=await N.wakeStart({keyword:'jarvis',mode:mode||'foreground'});
+      renderNativeWakeStatus(N._wakeStatus||null);
+      if(!ok&&notify)toast(N._wakeError||'Não consegui iniciar a escuta do APK. Confira a permissão de microfone e o modo escolhido.');
+      return ok;
+    }
+    if(E.mobileWakeGrant)E.mobileWakeGrant.onclick=async()=>{ const N=window.__jarvisNative; if(!N)return; const mode=E.mobileWakeMode&&E.mobileWakeMode.value||'foreground'; cfg.mobileWakeMode=mode; saveCfg(); E.mobileWakeGrant.disabled=true; try{ await applyNativeWakeMode(mode,true); }finally{ if(E.mobileWakeGrant)E.mobileWakeGrant.disabled=false; } };
+    if(E.mobileWakeMode)E.mobileWakeMode.onchange=()=>renderNativeWakeStatus(window.__jarvisNative&&window.__jarvisNative._wakeStatus||null);
     function renderWakeStatus(){
+      if(window.__jarvisNative&&window.__jarvisNative.platform){ if(E.wakeStatus){ E.wakeStatus.hidden=true; E.wakeStatus.classList.add('hidden'); } renderNativeWakeStatus(window.__jarvisNative._wakeStatus||null); return; }
+      if(E.wakeStatus){ E.wakeStatus.hidden=false; E.wakeStatus.classList.remove('hidden'); }
       if(!E.wakeStatus)return; const l=hubWakeListener,phrase=(l&&l.wakePhrase)||wakePhraseFor(l&&l.wakeMode,(l&&l.wakeModel)||cfg.wakeModel,(l&&l.wakePhrase)||cfg.wakePhrase); let txt;
       if(l&&l.wakeRestarting) txt=t('wakeStApplying');
       else if(!l||!l.connected) txt=t('wakeStOff');
