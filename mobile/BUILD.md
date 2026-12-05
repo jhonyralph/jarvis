@@ -118,6 +118,21 @@ from `ANDROID_HOME`, `ANDROID_SDK_ROOT`, or standard install paths, writes
    ```
 Install a debug/release APK on a plugged-in phone: `adb install -r app-debug.apk`.
 
+### GitHub Actions signing
+
+The public GitHub Release uses the `sideloadRelease` variant and a persistent keystore. Configure
+these repository Actions secrets once; never commit the keystore or its passwords:
+
+- `ANDROID_KEYSTORE_BASE64` — base64 of `jarvis-release.keystore`;
+- `ANDROID_KEYSTORE_PASSWORD` — store password;
+- `ANDROID_KEY_ALIAS` — normally `jarvis`;
+- `ANDROID_KEY_PASSWORD` — key password.
+
+The workflow derives a monotonically increasing Android `versionCode` from the semantic-release
+version. Keep the keystore backed up: losing it prevents future APK updates over the installed app.
+The old releases were debug-signed with ephemeral CI keys, so upgrading from one of those releases
+requires one uninstall; subsequent stable-signed releases update in place.
+
 ## 4B. iOS — build the IPA (macOS only)
 
 ```sh

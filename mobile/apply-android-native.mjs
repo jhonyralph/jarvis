@@ -8,6 +8,25 @@ const app = join(android, "app");
 const main = join(app, "src", "main");
 const assetsDir = join(main, "assets");
 const javaDir = join(main, "java", "chat", "jarvis", "app");
+const androidVersionCode = process.env.JARVIS_ANDROID_VERSION_CODE?.trim() || "";
+const androidVersionName = process.env.JARVIS_ANDROID_VERSION_NAME?.trim() || "";
+const androidSigningRequired = process.env.JARVIS_ANDROID_SIGNING_REQUIRED === "true";
+const androidSigningEnv = {
+  path: process.env.JARVIS_ANDROID_KEYSTORE_PATH || "",
+  storePassword: process.env.JARVIS_ANDROID_KEYSTORE_PASSWORD || "",
+  alias: process.env.JARVIS_ANDROID_KEY_ALIAS || "",
+  keyPassword: process.env.JARVIS_ANDROID_KEY_PASSWORD || "",
+};
+
+if (androidVersionCode && (!/^\d+$/.test(androidVersionCode) || Number(androidVersionCode) < 1 || Number(androidVersionCode) > 2147483647)) {
+  throw new Error(`Invalid JARVIS_ANDROID_VERSION_CODE: ${androidVersionCode}`);
+}
+if (androidVersionName && !/^[0-9A-Za-z][0-9A-Za-z.+_-]*$/.test(androidVersionName)) {
+  throw new Error(`Invalid JARVIS_ANDROID_VERSION_NAME: ${androidVersionName}`);
+}
+if (androidSigningRequired && (Object.values(androidSigningEnv).some((value) => !value) || !existsSync(androidSigningEnv.path))) {
+  throw new Error("Android release signing is required, but the keystore environment is incomplete");
+}
 
 // The Android trigger is deliberately not backed by the old `hey_jarvis.onnx` asset. The native
 // service uses Android's Portuguese SpeechRecognizer and accepts only the bare word Jarvis, so a
@@ -721,7 +740,48 @@ patch(join(app, "build.gradle"), (text) => {
   } else {
     out = out.replace(/jvmTarget\s*=\s*["'][^"']+["']/, 'jvmTarget = "21"');
   }
+  const signingPreamble = `def jarvisKeystorePath = System.getenv("JARVIS_ANDROID_KEYSTORE_PATH") ?: ""
+def jarvisKeystorePassword = System.getenv("JARVIS_ANDROID_KEYSTORE_PASSWORD") ?: ""
+def jarvisKeyAlias = System.getenv("JARVIS_ANDROID_KEY_ALIAS") ?: ""
+def jarvisKeyPassword = System.getenv("JARVIS_ANDROID_KEY_PASSWORD") ?: ""
+def jarvisSigningEnabled = jarvisKeystorePath && jarvisKeystorePassword && jarvisKeyAlias && jarvisKeyPassword
+`;
+  out = insertBefore(out, "android {", signingPreamble);
+  out = insertBefore(
+    out,
+    "    buildTypes {",
+    `    signingConfigs {
+        if (jarvisSigningEnabled) {
+            jarvisRelease {
+                storeFile file(jarvisKeystorePath)
+                storePassword jarvisKeystorePassword
+                keyAlias jarvisKeyAlias
+                keyPassword jarvisKeyPassword
+            }
+        }
+    }
+`
+  );
+  out = insertAfter(
+    out,
+    "            minifyEnabled false",
+    "            if (jarvisSigningEnabled) signingConfig signingConfigs.jarvisRelease"
+  );
+  if (androidVersionCode) {
+    const replaced = out.replace(/versionCode\s+\d+/, `versionCode ${androidVersionCode}`);
+    if (replaced === out) throw new Error("Could not locate Android versionCode in generated build.gradle");
+    out = replaced;
+  }
+  if (androidVersionName) {
+    const replaced = out.replace(/versionName\s+["'][^"']*["']/, `versionName "${androidVersionName}"`);
+    if (replaced === out) throw new Error("Could not locate Android versionName in generated build.gradle");
+    out = replaced;
+  }
   return out;
 });
 
-console.log("[android-native] applied JarvisWake Android native plugin with Portuguese Jarvis trigger");
+console.log(
+  `[android-native] applied JarvisWake Android native plugin with Portuguese Jarvis trigger` +
+    (androidSigningEnv.path ? " and stable release signing" : "") +
+    (androidVersionName ? ` (${androidVersionName}, code ${androidVersionCode})` : "")
+);

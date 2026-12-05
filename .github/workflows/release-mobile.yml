@@ -16,9 +16,10 @@ name: Release mobile
 # THAT platform. Android and iOS keep separate baselines, so turning iOS on later is not blocked by an
 # Android build that already published the same fingerprint.
 #
-# The Android artifact is the SIDELOAD DEBUG apk (debug-signed, installable via "unknown sources") — no
-# release keystore required. To ship a store/signed build, add a keystore and switch to
-# `assembleSideloadRelease` / the `aab` task (see mobile/BUILD.md).
+# The Android artifact is a SIDELOAD RELEASE APK. It is signed with the persistent Android keystore
+# stored in GitHub Actions secrets, so a new release can update the previous installation instead of
+# producing a package-signature conflict. The first transition from the old debug-signed APK still
+# requires one uninstall because that old runner-generated key cannot be recovered.
 on:
   workflow_dispatch:
     inputs:
@@ -142,16 +143,45 @@ jobs:
         working-directory: mobile
         run: npx cap add android || echo "android platform already present"
 
+      - name: Configure Android release version
+        env:
+          TAG: ${{ needs.decide.outputs.tag }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Unsupported Android release version: $VERSION" >&2
+            exit 1
+          fi
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          VERSION_CODE=$((10#$MAJOR * 1000000 + 10#$MINOR * 1000 + 10#$PATCH))
+          if (( VERSION_CODE < 1 || VERSION_CODE > 2147483647 )); then
+            echo "Android versionCode is out of range: $VERSION_CODE" >&2
+            exit 1
+          fi
+          echo "JARVIS_ANDROID_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "JARVIS_ANDROID_VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/mobile/android/jarvis-release.keystore"
+          chmod 600 "$GITHUB_WORKSPACE/mobile/android/jarvis-release.keystore"
+
       # GENERIC build: JARVIS_APP_HUB_URL is intentionally UNSET → no URL baked → the in-app launcher asks
-      # the user for their Hub. build-mobile.mjs runs sync-web + cap sync + Gradle assembleSideloadDebug.
-      - name: Build APK (server-agnostic, unsigned/sideload)
-        run: node scripts/build-mobile.mjs android
+      # the user for their Hub. build-mobile.mjs runs sync-web + cap sync + Gradle assembleSideloadRelease.
+      - name: Build APK (server-agnostic, stable signed sideload)
+        env:
+          JARVIS_ANDROID_SIGNING_REQUIRED: "true"
+          JARVIS_ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/mobile/android/jarvis-release.keystore
+          JARVIS_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          JARVIS_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          JARVIS_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: node scripts/build-mobile.mjs android-release
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: jarvis-android-apk
-          path: mobile/android/app/build/outputs/apk/sideload/debug/app-sideload-debug.apk
+          path: mobile/android/app/build/outputs/apk/sideload/release/app-sideload-release.apk
           if-no-files-found: error
 
       - name: Attach APK to the Release
@@ -161,7 +191,7 @@ jobs:
           TAG: ${{ needs.decide.outputs.tag }}
           HASH: ${{ needs.decide.outputs.hash }}
         run: |
-          cp mobile/android/app/build/outputs/apk/sideload/debug/app-sideload-debug.apk "Jarvis-${TAG}-android.apk"
+          cp mobile/android/app/build/outputs/apk/sideload/release/app-sideload-release.apk "Jarvis-${TAG}-android.apk"
           gh release upload "$TAG" "Jarvis-${TAG}-android.apk" --clobber
           # Save the fingerprint of THIS app as the baseline the next run's gate compares against.
           printf '%s' "$HASH" > mobile-app-hash.txt

@@ -52,9 +52,13 @@ points it at **their own** Hub:
 
 ## Building & distributing
 
-- **Android:** CI workflow **"Release mobile"** (`.github/workflows/release-mobile.yml`) builds the
-  **sideload-debug APK** (debug-signed → installable via "unknown sources", no release keystore) and
+- **Android:** CI workflow **"Release mobile"** (`.github/workflows/release-mobile.yml`) builds a
+  **sideload-release APK** with the persistent Android keystore stored in GitHub Actions secrets and
   attaches it to the GitHub Release as `Jarvis-<tag>-android.apk`. Locally: `npm run build:android`.
+  The first install after migrating from the old debug-signed releases requires one uninstall; after
+  that, the stable signature and release `versionCode` allow normal in-place updates. Configure the
+  `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and
+  `ANDROID_KEY_PASSWORD` repository secrets before the first signed release.
 - **When it runs:** `release.yml` calls it after every published release (job `mobile`, next to
   `desktop`), and you can run it by hand from **Actions → "Release mobile" → Run workflow** (tick
   `publish` to attach/upload to the latest Release, `force` to ignore the gate below).
