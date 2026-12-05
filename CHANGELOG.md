@@ -1,3 +1,10 @@
+## [0.60.3](https://github.com/jhonyralph/jarvis/compare/v0.60.2...v0.60.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* **mobile:** stabilize Android wake microphone ([7c0e7d0](https://github.com/jhonyralph/jarvis/commit/7c0e7d0d67ec359c35c46ed352e9f76b8f9b73ed))
+
 ## [0.60.2](https://github.com/jhonyralph/jarvis/compare/v0.60.1...v0.60.2) (2026-12-05)
 
 
