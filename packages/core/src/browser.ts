@@ -20,7 +20,7 @@
  * normalização de URL, controle de qualidade).
  */
 import { spawn, execFile, execFileSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir, platform as osPlatform } from "node:os";
 import { basename, join } from "node:path";
 import type { BrowserInput, BrowserPageInfo, BrowserProfileName, BrowserStateInfo } from "@jarvis/protocol";
@@ -151,7 +151,15 @@ export function userDataDirsInCmdline(cmdline: string): string[] {
 
 function normDir(p: string, platform: string): string {
   let s = String(p || "").replace(/^"|"$/g, "");
-  if (platform === "win32") s = s.replace(/\\/g, "/").toLowerCase();
+  if (platform === "win32") {
+    s = s.replace(/\\/g, "/");
+    // Windows may expose the temp root as an 8.3 alias (RUNNER~1) while Chrome
+    // reports the long form (runneradmin), or the other way around. Resolve
+    // existing profile directories before comparing so orphan reaping does not
+    // miss the process that still owns the profile lock.
+    try { s = realpathSync.native(s).replace(/\\/g, "/"); } catch { /* synthetic/test paths */ }
+    s = s.toLowerCase();
+  }
   return s.replace(/\/+$/, "");
 }
 

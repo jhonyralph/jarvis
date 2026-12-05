@@ -1,7 +1,8 @@
 /** Read-only Git inspection for one authorized workspace file. */
 import { execFile } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { promisify } from "node:util";
-import { relative, resolve } from "node:path";
+import { basename, dirname, relative, resolve } from "node:path";
 
 const execFileAsync = promisify(execFile);
 const MAX_DIFF = 512 * 1024;
@@ -59,8 +60,17 @@ export interface GitFileHistoryResult {
   code?: string;
 }
 
+function canonicalPath(path: string): string {
+  const abs = resolve(path);
+  try { return realpathSync.native(abs); } catch {
+    // A deleted file cannot be realpathed itself; canonicalize its existing parent so
+    // Windows 8.3 aliases (e.g. RUNNER~1) do not make Git reject an otherwise valid path.
+    try { return resolve(realpathSync.native(dirname(abs)), basename(abs)); } catch { return abs; }
+  }
+}
+
 function cleanPath(root: string, path: string): string {
-  const absRoot = resolve(root), absPath = resolve(path);
+  const absRoot = canonicalPath(root), absPath = canonicalPath(path);
   const rel = relative(absRoot, absPath);
   return rel.replace(/\\/g, "/");
 }
