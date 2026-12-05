@@ -1,3 +1,33 @@
+## [0.59.2](https://github.com/jhonyralph/jarvis/compare/v0.59.1...v0.59.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **web:** restore history list scrolling ([a98b490](https://github.com/jhonyralph/jarvis/commit/a98b4900066edb4d959b9ef7fafeb62d1a7e24e2))
+
+## [0.59.1](https://github.com/jhonyralph/jarvis/compare/v0.59.0...v0.59.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **mobile:** align Android Kotlin toolchain ([966dcb9](https://github.com/jhonyralph/jarvis/commit/966dcb97269b3ac16b259b56632571f084ef634e))
+
+# [0.59.0](https://github.com/jhonyralph/jarvis/compare/v0.58.0...v0.59.0) (2026-12-05)
+
+
+### Bug Fixes
+
+* normalize Windows browser and Git paths ([8553a7e](https://github.com/jhonyralph/jarvis/commit/8553a7e3b96f7d876af0a1117f6b6a5e29651a4f))
+* protect browser profile handoff from stale hosts ([3e7344c](https://github.com/jhonyralph/jarvis/commit/3e7344ca0032a11ea4176158778fbbc3f4595f03))
+
+
+### Features
+
+* add workspace explorer and provider validation ([f4fcb6e](https://github.com/jhonyralph/jarvis/commit/f4fcb6e12e7067ae07cd65f323aac5ab52f80e9b))
+* **hub:** aplica redesign visual transversal ([9e96244](https://github.com/jhonyralph/jarvis/commit/9e9624432bc61ebbb3795834fed0b5c7a6b7e950))
+* **hub:** repagina cockpit e configuracoes ([1b6e88a](https://github.com/jhonyralph/jarvis/commit/1b6e88a45b1a1b7b226f4d8c4ec0927519e2e5df))
+* **voice:** add GPT Realtime across desktop web and Android ([0bef679](https://github.com/jhonyralph/jarvis/commit/0bef6798677bd250935a5cb1f2a8928f83afca0a))
+
 # [0.58.0](https://github.com/jhonyralph/jarvis/compare/v0.57.0...v0.58.0) (2026-12-03)
 
 
