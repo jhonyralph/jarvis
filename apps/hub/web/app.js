@@ -95,6 +95,74 @@
         if(target) target.focus();
       }catch(e){}
     }
+    // Modais criados sob demanda (seletor de máquina, tarefas e conflitos do editor) não têm um
+    // elemento estático no HTML para receber as regras de foco. Eles precisam do mesmo contrato dos
+    // modais fixos: ficam no topo, capturam Tab/Esc e devolvem o foco para a ação que os abriu.
+    function modalFocusable(root){
+      if(!root||!root.querySelectorAll)return [];
+      return Array.from(root.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')).filter(el=>{
+        if(!el||el.hidden)return false;
+        try{
+          if(el.classList.contains('hidden')||el.getAttribute('aria-hidden')==='true')return false;
+          if(el.closest&&el.closest('.hidden,[aria-hidden="true"]'))return false;
+          if(el.getClientRects&&el.getClientRects().length===0)return false;
+          return true;
+        }catch(e){ return true; }
+      });
+    }
+    function trapDynamicModalKey(event,modal,close){
+      if(event.key==='Escape'){ event.preventDefault(); event.stopPropagation(); close(); return; }
+      if(event.key!=='Tab')return;
+      const rows=modalFocusable(modal);
+      if(!rows.length){ event.preventDefault(); return; }
+      const first=rows[0],last=rows[rows.length-1];
+      if(!modal.contains(document.activeElement)){ event.preventDefault(); (event.shiftKey?last:first).focus(); }
+      else if(event.shiftKey&&document.activeElement===first){ event.preventDefault(); last.focus(); }
+      else if(!event.shiftKey&&document.activeElement===last){ event.preventDefault(); first.focus(); }
+    }
+    function restoreDynamicModalFocus(target,modal){
+      try{
+        if(target&&target!==document.body&&target.isConnected!==false&&typeof target.focus==='function'){ target.focus(); return; }
+      }catch(e){}
+      restoreFocusAfterModal(modal);
+    }
+    function mountDynamicModal(modal,close,initialFocus){
+      const keyHandler=event=>trapDynamicModalKey(event,modal,close);
+      const previous=document.activeElement;
+      modal.setAttribute('role','dialog'); modal.setAttribute('aria-modal','true');
+      modal.dataset.modalManaged='true';
+      modal.addEventListener('keydown',keyHandler);
+      document.body.appendChild(modal);
+      setTimeout(()=>{
+        if(!modal.isConnected)return;
+        const target=typeof initialFocus==='function'?initialFocus():initialFocus||modalFocusable(modal)[0];
+        if(target&&typeof target.focus==='function')target.focus();
+      },0);
+      return ()=>{ modal.removeEventListener('keydown',keyHandler); restoreDynamicModalFocus(previous,modal); };
+    }
+    function topVisibleModal(){
+      if(!document.querySelectorAll)return null;
+      let top=null,best=-Infinity;
+      document.querySelectorAll('.modal:not(.hidden)').forEach((modal,index)=>{
+        let z=0; try{ z=Number.parseInt(getComputedStyle(modal).zIndex,10)||0; }catch(e){}
+        const score=z*10000+index;
+        if(score>=best){ best=score; top=modal; }
+      });
+      return top;
+    }
+    // Os modais fixos também precisam ser navegáveis por Tab quando aparecem sobre uma janela de
+    // trabalho. Os dinâmicos já fazem isso no listener próprio instalado acima.
+    document.addEventListener('keydown',event=>{
+      if(event.key!=='Tab')return;
+      const modal=topVisibleModal();
+      if(!modal||modal.dataset.modalManaged==='true')return;
+      const rows=modalFocusable(modal);
+      if(!rows.length){ event.preventDefault(); return; }
+      const first=rows[0],last=rows[rows.length-1];
+      if(!modal.contains(document.activeElement)){ event.preventDefault(); (event.shiftKey?last:first).focus(); }
+      else if(event.shiftKey&&document.activeElement===first){ event.preventDefault(); last.focus(); }
+      else if(!event.shiftKey&&document.activeElement===last){ event.preventDefault(); first.focus(); }
+    },true);
     function closeImg(){ E.imgModal.classList.add('hidden'); E.imgModalPic.removeAttribute('src'); restoreFocusAfterModal(E.imgModal); }
     E.imgModal.onclick=(e)=>{ if(e.target===E.imgModal||e.target===E.imgClose) closeImg(); };
     document.addEventListener('keydown',(e)=>{ if(e.key==='Escape'&&!E.imgModal.classList.contains('hidden')){ e.stopPropagation(); closeImg(); } });
@@ -2538,7 +2606,7 @@
       const keep=new Array(all.length).fill(false); all.forEach((r,k)=>{ if(r.t!==' ')for(let d=-3;d<=3;d++)if(all[k+d])keep[k+d]=true; });
       const out=[]; let gap=false, adds=0, dels=0; all.forEach((r,k)=>{ if(r.t==='+')adds++; if(r.t==='-')dels++; if(keep[k]){ out.push(r); gap=false; } else if(!gap){ out.push({t:'@',s:'⋯'}); gap=true; } });
       return {rows:out,adds,dels}; }
-    function edCloseConflict(){ if(edConf&&edConf.el)edConf.el.remove(); edConf=null; }
+    function edCloseConflict(){ const current=edConf; if(!current)return; if(current.cleanup)current.cleanup(); if(current.el)current.el.remove(); edConf=null; }
     function edOpenConflict(tab,c){ edCloseConflict(); c=c||{}; const missing=!!c.missing;
       const wrap=document.createElement('div'); wrap.className='modal edconf'; wrap.id='edConflict'; const card=document.createElement('div'); card.className='card';
       const h=document.createElement('b'); h.textContent=missing?'⚠ “'+tab.name+'” sumiu do disco':c.exists?'⚠ Já existe um arquivo com esse nome':'⚠ “'+tab.name+'” mudou desde que você abriu';
@@ -2563,7 +2631,7 @@
         edApplyDisk(tab,m); edCloseConflict(); toast('Recarregado do disco. Ctrl+Z traz a sua versão de volta.',{duration:6000}); });
       mk(missing?'Recriar com a minha versão':'Sobrescrever mesmo assim','danger edc-force',()=>{ edCloseConflict(); edWrite(tab,true); });
       mk('Continuar editando','ghost edc-keep',()=>{ tab.diskChanged=missing?{missing:true}:{mtimeMs:c.mtimeMs,size:c.size}; edCloseConflict(); edRenderBanner(); if(tab.cm)tab.cm.focus(); });
-      card.append(h,p,meta,diff,row); wrap.appendChild(card); document.body.appendChild(wrap); edConf={tab,el:wrap}; }
+      card.append(h,p,meta,diff,row); wrap.appendChild(card); edConf={tab,el:wrap,cleanup:null}; edConf.cleanup=mountDynamicModal(wrap,edCloseConflict,()=>row.querySelector('button:not([disabled])')); }
     // ---- busca de conteúdo no projeto (caixa no topo da árvore) ----
     function edRenderSearchBox(){ if(EDX.sForm) EDX.sForm.classList.toggle('hidden', !(edOwner()&&edMachineOk(treeRunner()))); }
     function edClearSearch(){ edSearchReq=null; if(EDX.sRes){ EDX.sRes.innerHTML=''; EDX.sRes.classList.add('hidden'); } }
@@ -2864,18 +2932,21 @@
     // ---------- new session ----------
     // #6: em "Todas as máquinas" não há máquina atual — escolher onde criar a sessão (só as online).
     function pickMachine(title,subtitle){ return new Promise(res=>{
-      const ov=document.createElement('div'); ov.className='modal';
+      const ov=document.createElement('div'); ov.className='modal machine-modal'; ov.setAttribute('aria-label',title||'Escolher máquina');
       const card=document.createElement('div'); card.className='card machinepick';
       card.innerHTML='<div class="mph"><b>'+esc(title||'Criar nova sessão')+'</b><span>'+esc(subtitle||'Escolha onde o agente vai rodar.')+'</span></div>';
       const list=document.createElement('div'); list.className='mplist';
-      const done=(v)=>{ if(ov.parentNode) document.body.removeChild(ov); res(v); };
+      let closed=false, cleanup=null;
+      const done=(v)=>{ if(closed)return; closed=true; if(cleanup)cleanup(); if(ov.parentNode) ov.parentNode.removeChild(ov); res(v); };
       machines.forEach(m=>{ const b=document.createElement('button'); b.className='mpopt'; b.type='button';
         const agents=Array.isArray(m.agents)?m.agents.length:0, tag=m.local?'servidor':(m.online?'online':'offline');
         b.innerHTML='<span class="mdot '+(m.online?'on':'off')+'"></span><span class="mpmain"><b>'+esc(m.label)+'</b><span>'+esc(tag)+(m.online&&agents?' · '+agents+' IA'+(agents===1?'':'s'):'')+'</span></span><span class="mcaret">›</span>';
         b.disabled=!m.online; b.onclick=()=>done(m.id); list.appendChild(b); });
       card.appendChild(list);
       const cancel=document.createElement('button'); cancel.className='ghost mpcancel'; cancel.type='button'; cancel.textContent='Cancelar'; cancel.onclick=()=>done(null); card.appendChild(cancel);
-      ov.appendChild(card); ov.onclick=(e)=>{ if(e.target===ov) done(null); }; document.body.appendChild(ov); }); }
+      ov.appendChild(card); ov.onclick=(e)=>{ if(e.target===ov) done(null); };
+      cleanup=mountDynamicModal(ov,()=>done(null),()=>list.querySelector('.mpopt:not(:disabled)')||cancel);
+    }); }
     // Cria sessão vazia (agente/pasta ajustáveis pelos pills até a 1ª msg). opts.target fixa a máquina
     // (pula o picker), opts.cwd fixa a pasta — usados pelo "+" de cada grupo (projeto/máquina) na lista.
     // Texto que entra no compositor da PRÓXIMA sessão aberta (ex.: a fala de outro assunto, VOZ-00 RN-C4).
@@ -6926,11 +6997,11 @@
     // espremidos a ponto de nao serem usados.
     let wfModal=null;
     function wfModalOpen(conn){
-      wfModal={conn:conn,list:null,cursor:'',states:null,state:'',err:'',busy:true,q:'',modo:'lista',el:null,card:null};
+      wfModal={conn:conn,list:null,cursor:'',states:null,state:'',err:'',busy:true,q:'',modo:'lista',el:null,card:null,cleanup:null};
       tx({t:'task_provider_list',sessionId:currentSession});
       wfModalRender();
     }
-    function wfModalClose(){ if(wfModal&&wfModal.el){ try{wfModal.el.remove();}catch(e){} } wfModal=null; wfRerender(); }
+    function wfModalClose(){ const current=wfModal; if(!current)return; if(current.cleanup)current.cleanup(); if(current.el){ try{current.el.remove();}catch(e){} } wfModal=null; wfRerender(); }
     /** Recarrega do zero: troca de filtro descarta a lista antiga em vez de misturar dois criterios. */
     function wfModalReload(estado){
       if(!wfModal) return;
@@ -6962,10 +7033,10 @@
     function wfModalRender(){
       if(!wfModal) return;
       if(!wfModal.el){
-        const ov=document.createElement('div'); ov.className='modal';
+        const ov=document.createElement('div'); ov.className='modal provider-modal'; ov.setAttribute('aria-label','Tarefas do provedor');
         ov.onclick=(ev)=>{ if(ev.target===ov) wfModalClose(); };
         const card=document.createElement('div'); card.className='card'; card.style.cssText='width:min(680px,100%);gap:8px';
-        ov.appendChild(card); document.body.appendChild(ov); wfModal.el=ov; wfModal.card=card;
+        ov.appendChild(card); wfModal.el=ov; wfModal.card=card; wfModal.cleanup=mountDynamicModal(ov,wfModalClose,()=>card.querySelector('input,button:not([disabled])'));
       }
       const c=wfModal.card, conn=wfModal.conn; c.innerHTML='';
       const hdr=document.createElement('div'); hdr.className='row'; hdr.style.cssText='justify-content:space-between;align-items:center';

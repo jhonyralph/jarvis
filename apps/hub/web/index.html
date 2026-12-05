@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="/vendor/context/maplibre-gl.css" />
   <script src="/vendor/context/pmtiles.js" defer></script>
   <style>
-    :root { color-scheme: light dark; --bg:#0b0d10; --side:#0e1216; --panel:#161b21; --me:#2563eb; --bot:#1b2127; --text:#e6e9ec; --mut:#8b98a5; --line:#ffffff14; --code:#0d1117; --safe-top:env(safe-area-inset-top,0px); --safe-bottom:env(safe-area-inset-bottom,0px); --safe-left:env(safe-area-inset-left,0px); --safe-right:env(safe-area-inset-right,0px); --app-height:100dvh; --composer-height:84px; --safe-height:calc(var(--app-height) - var(--safe-top) - var(--safe-bottom)); }
+    :root { color-scheme: light dark; --bg:#0b0d10; --side:#0e1216; --panel:#161b21; --me:#2563eb; --bot:#1b2127; --text:#e6e9ec; --mut:#8b98a5; --line:#ffffff14; --code:#0d1117; --safe-top:env(safe-area-inset-top,0px); --safe-bottom:env(safe-area-inset-bottom,0px); --safe-left:env(safe-area-inset-left,0px); --safe-right:env(safe-area-inset-right,0px); --app-height:100dvh; --composer-height:84px; --safe-height:calc(var(--app-height) - var(--safe-top) - var(--safe-bottom)); --z-surface:40; --z-surface-elevated:70; --z-popover:120; --z-modal:220; --z-modal-nested:240; --z-dialog:280; --z-modal-top:300; --z-system:9999; }
     html.native-shell { --safe-top:max(env(safe-area-inset-top,0px),28px); --safe-bottom:max(env(safe-area-inset-bottom,0px),16px); }
     html.native-android { --safe-bottom:max(env(safe-area-inset-bottom,0px),56px); }
     html.native-shell .snav[data-goto="celular"], html.native .snav[data-goto="celular"],
@@ -269,12 +269,12 @@
     #scrollBtn.hidden { display:none; }
     @keyframes sbpulse { 0%,100%{opacity:.3} 50%{opacity:.68} }
     .usage { color:var(--mut); font-size:11.5px; }
-    .modal { position:fixed; top:var(--safe-top); right:var(--safe-right); bottom:var(--safe-bottom); left:var(--safe-left); background:#000a; display:flex; align-items:center; justify-content:center; padding:16px; z-index:30; }
+    .modal { position:fixed; top:var(--safe-top); right:var(--safe-right); bottom:var(--safe-bottom); left:var(--safe-left); background:#000a; display:flex; align-items:center; justify-content:center; padding:16px; z-index:var(--z-modal); }
     .modal .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px; width:min(480px,100%); display:flex; flex-direction:column; gap:11px; max-height:min(90dvh,calc(var(--safe-height) - 32px)); overflow:auto; }
-    #dlg { z-index:90; }
+    #dlg { z-index:var(--z-dialog); }
     #dlg .card { width:min(520px,100%); }
     /* painel rico de info da sessão (abre ao clicar no título do chat) */
-    #sessionInfo { z-index:90; }
+    #sessionInfo { z-index:var(--z-modal); }
     #sessionInfo .sicard { width:min(460px,100%); padding:0; gap:0; overflow:hidden; }
     .sihead { display:flex; align-items:flex-start; gap:12px; padding:16px 16px 14px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,#2563eb1f,transparent); }
     .siavatar { flex:none; width:40px; height:40px; border-radius:11px; display:grid; place-items:center; font-size:18px; font-weight:600; color:#fff; background:linear-gradient(140deg,#3b82f6,#1e40af); box-shadow:0 3px 12px #2563eb55; }
@@ -294,9 +294,9 @@
     .sibadge:first-child { margin-left:0; }
     .sibadge.soft { background:#ffffff14; color:var(--mut); border-color:#ffffff1f; }
     #siActions { padding:12px 16px 16px; border-top:1px solid var(--line); }
-    /* editor/visualizador de arquivo do framework + diff: acima das Configurações (banda 42–46), maior,
-       markdown renderizado, maximizar/restaurar e fechar; full-bleed no mobile (regra no @media abaixo). */
-    #fwEditModal, #fwDiffModal { z-index:46; }
+    /* editor/visualizador de arquivo do framework + diff: superfícies de trabalho e Configurações ficam
+       abaixo desta camada, com markdown renderizado, maximizar/restaurar e fechar; full-bleed no mobile. */
+    #fwEditModal, #fwDiffModal { z-index:var(--z-modal); }
     #fwEditModal .fweditcard, #fwDiffModal .fwdiffcard { width:min(900px,96vw); max-width:min(900px,96vw); height:min(82dvh,760px); }
     #fwEditModal.max { padding:0; } #fwEditModal.max .fweditcard { width:100%; max-width:100%; height:100%; max-height:100%; border-radius:0; }
     #fwEditModal .fweditwrap { flex:1; min-height:0; display:flex; border:1px solid #ffffff1f; border-radius:10px; overflow:hidden; background:#0f141b; }
@@ -618,7 +618,8 @@
     .edbanner { display:flex; align-items:center; gap:8px; padding:6px 12px; font-size:12px; color:#fcd9a0; background:#f59e0b14; border-bottom:1px solid #f59e0b44; }
     .edbanner span { flex:1; min-width:0; }
     .edbanner button { flex:none; padding:4px 9px; font-size:12px; }
-    .modal.edconf { z-index:95; }
+    .modal.edconf { z-index:var(--z-modal-nested); }
+    .modal.machine-modal, .modal.provider-modal { z-index:var(--z-modal-top); }
     .modal.edconf .card { width:min(760px,100%); }
     .edconf .edcmsg { font-size:13.5px; line-height:1.5; }
     .edconf .edcmeta { font-size:12px; color:var(--mut); }
@@ -845,7 +846,7 @@
     #settings .sec-help > span { flex:1 1 auto; min-width:0; }
     #settings .sec-help-btn { flex:none; width:20px; height:20px; min-width:20px; padding:0; border-radius:50%; border:1px solid var(--line); background:transparent; color:#aeb9c8; font-size:12px; line-height:1; font-weight:700; letter-spacing:0; cursor:pointer; }
     #settings .sec-help-btn:hover { background:#ffffff14; color:var(--text); border-color:#ffffff40; }
-    #helpSheet { z-index:45; }
+    #helpSheet { z-index:var(--z-modal-nested); }
     .help-card { width:min(560px,100%); max-height:min(80vh,calc(var(--safe-height) - 40px)); display:flex; flex-direction:column; padding:0; gap:0; overflow:hidden; }
     .help-head { display:flex; align-items:center; min-height:52px; padding:0 12px 0 20px; border-bottom:1px solid var(--line); }
     .help-head .settings-title { font-size:16px; letter-spacing:-.2px; }
@@ -1027,9 +1028,9 @@
     .personal-env-item small { color:var(--mut); font:11px/1.3 system-ui,sans-serif; }
     .personal-env-item button { min-height:28px; padding:3px 7px; font:11px/1.2 system-ui,sans-serif; }
     .risk-read { color:#7dd3a6; } .risk-local_reversible { color:#9cc3ff; } .risk-external_reversible { color:#f0c36b; } .risk-consequential { color:#ff9292; }
-    #personalModal { z-index:42; }
-    #personalCalendarEditModal { z-index:43; }
-    #personalActionModal { z-index:44; }
+    #personalModal { z-index:var(--z-modal); }
+    #personalCalendarEditModal { z-index:var(--z-modal-nested); }
+    #personalActionModal { z-index:var(--z-modal-nested); }
     #personalModal .card, #personalCalendarEditModal .card, #personalActionModal .card { overflow-x:hidden; }
     .personal-calendar-card { width:min(560px,100%)!important; }
     .personal-calendar-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
@@ -2665,14 +2666,14 @@
   <div id="pop" class="pop hidden"></div>
 
   <!-- generic dialog (replaces native alert/confirm/prompt) -->
-  <div id="dlg" class="modal hidden"><div class="card">
+  <div id="dlg" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"><div class="card">
     <b id="dlgTitle"></b>
     <input id="dlgInput" type="text" class="hidden" autocomplete="off">
     <div class="row" style="justify-content:flex-end"><button id="dlgCancel" class="ghost" type="button">Cancelar</button><button id="dlgOk" type="button">OK</button></div>
   </div></div>
 
   <!-- painel rico de info da sessão (abre ao clicar no título do chat) -->
-  <div id="sessionInfo" class="modal hidden"><div class="card sicard">
+  <div id="sessionInfo" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="siTitle"><div class="card sicard">
     <div class="sihead">
       <span class="siavatar" id="siAvatar" aria-hidden="true">✦</span>
       <div class="simeta"><b id="siTitle">Sessão</b><span id="siSub" class="mut"></span></div>
@@ -2683,14 +2684,14 @@
   </div></div>
 
 
-  <div id="canvasModal" class="modal hidden"><div class="card" style="min-width:min(520px,94vw);max-width:min(680px,96vw)">
+  <div id="canvasModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="canvasTitle"><div class="card" style="min-width:min(520px,94vw);max-width:min(680px,96vw)">
     <div class="row" style="justify-content:space-between;align-items:center"><b id="canvasTitle">🎙 Jarvis</b><button id="canvasClose" class="ghost" type="button">✕</button></div>
     <div id="canvasBody" style="margin-top:6px"></div>
   </div></div>
 
-  <div id="imgModal" class="modal hidden"><div class="imgwrap"><button type="button" id="imgClose" class="imgx" title="Fechar">✕</button><img id="imgModalPic" alt=""></div></div>
+  <div id="imgModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Visualizador de imagem"><div class="imgwrap"><button type="button" id="imgClose" class="imgx" title="Fechar">✕</button><img id="imgModalPic" alt=""></div></div>
 
-  <div id="fwEditModal" class="modal hidden"><div class="card fweditcard">
+  <div id="fwEditModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="fwEditTitle"><div class="card fweditcard">
     <div class="row fwedithead" style="align-items:center;gap:8px">
       <b id="fwEditTitle" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">Arquivo</b>
       <span id="fwEditDirty" style="font-size:12px;color:#f5b544;display:none;flex:none">• não salvo</span>
@@ -2713,7 +2714,7 @@
   </div></div>
 
   <!-- diferenças (diff estilo IDE) de um arquivo da prévia de importação -->
-  <div id="fwDiffModal" class="modal hidden"><div class="card fwdiffcard">
+  <div id="fwDiffModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="fwDiffTitle"><div class="card fwdiffcard">
     <div class="row" style="align-items:center;gap:8px">
       <b id="fwDiffTitle" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">Diferenças</b>
       <button id="fwDiffClose" class="ghost helpicon" type="button" title="Fechar" aria-label="Fechar">✕</button>
@@ -2721,7 +2722,7 @@
     <div id="fwDiffBody" class="filebody fwdiffbody"></div>
   </div></div>
 
-  <div id="xpandModal" class="modal hidden"><div class="card xpandcard" role="dialog" aria-modal="true" aria-labelledby="xpandTitle">
+  <div id="xpandModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="xpandTitle"><div class="card xpandcard">
     <div class="xpandbar">
       <b id="xpandTitle"></b>
       <button type="button" id="xpandWrap" class="ghost" title="Alternar entre quebrar as linhas e rolar de lado"></button>
@@ -2730,7 +2731,7 @@
     </div>
     <div id="xpandBody" class="xpandbody"></div>
   </div></div>
-  <div id="fileModal" class="modal hidden"><div class="card filemodalcard">
+  <div id="fileModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="fileModalName"><div class="card filemodalcard">
     <div class="row" style="justify-content:space-between;align-items:center">
       <b id="fileModalName"></b>
       <button type="button" id="fileModalClose" class="ghost" title="Fechar">✕</button>
@@ -2738,7 +2739,7 @@
     <div id="fileModalBody" class="filemodalbody"></div>
   </div></div>
 
-  <div id="searchModal" class="modal hidden"><div class="card searchmodalcard">
+  <div id="searchModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Buscar entre sessões"><div class="card searchmodalcard">
     <b>🔎 Buscar entre sessões</b>
     <input id="searchInput" type="search" placeholder='Palavras, "frase exata", PRI-16… (acento não importa)' autocomplete="off" spellcheck="false">
     <div class="searchfilters">
@@ -2755,7 +2756,7 @@
     <div class="row"><button id="searchGo">Buscar</button><button id="searchClose" class="ghost">Fechar</button></div>
   </div></div>
 
-  <div id="memoryModal" class="modal hidden"><div class="card" style="min-width:min(520px,94vw);max-width:min(680px,96vw)">
+  <div id="memoryModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Confirmar memória"><div class="card" style="min-width:min(520px,94vw);max-width:min(680px,96vw)">
     <b>Confirmar memória</b>
     <div class="mut" style="font-size:12px">Destino</div>
     <div id="memoryTarget" class="memory-preview-target"></div>
@@ -2833,7 +2834,7 @@
     <div class="help-head"><b class="settings-title" id="helpSheetTitle">Ajuda</b><button type="button" id="helpSheetClose" class="ghost settings-x" data-i18n-title="helpSheetClose" title="Fechar" aria-label="Fechar">✕</button></div>
     <div class="help-body" id="helpSheetBody"></div>
   </div></div>
-  <div id="settings" class="modal hidden"><div class="card settings-card">
+  <div id="settings" class="modal hidden" role="dialog" aria-modal="true" aria-label="Configurações"><div class="card settings-card">
     <div class="settings-head"><div class="settings-heading"><b class="settings-title">Configurações</b><span id="settingsContext" class="settings-context">Preferências do Jarvis</span></div><button type="button" id="settingsHelpBtn" class="ghost helpicon settings-help" title="Ajuda desta seção" aria-label="Ajuda desta seção">?</button><button type="button" id="setX" class="ghost settings-x" title="Fechar" aria-label="Fechar">✕</button></div>
     <div class="settings-body">
       <nav class="settings-nav" id="setNav">
