@@ -13,6 +13,8 @@ export interface JarvisWakePlugin {
   isSupported(): Promise<{ supported: boolean; running?: boolean; reason?: string; error?: string }>;
   /** Runtime diagnostics for settings screens / support. */
   status(): Promise<{ supported: boolean; running: boolean; keyword?: string; phrase?: string; mode?: string; engine?: string; reason?: string; error?: string }>;
+  /** Remember the selected Hub origin so the generic Android shell can restore Capacitor on it. */
+  setHubOrigin(options: { url: string }): Promise<void>;
   /** Start the bare "Jarvis" trigger. `foreground` is owned by the open app; `background` uses an
    * Android microphone foreground service and may require the user to exempt the app from battery saving. */
   start(options?: { keyword?: "jarvis" | string; mode?: "disabled" | "foreground" | "background" }): Promise<void>;

@@ -8,6 +8,10 @@ foreground microphone service. iOS is still pending.
 The Android implementation lives under `mobile/android/app/src/main/java/chat/jarvis/app/` because it
 is registered directly in the Capacitor shell.
 
+The generic APK first opens a local launcher and then loads the Hub URL chosen by the user. The
+launcher registers that exact origin with the native shell before navigating, so the Capacitor bridge
+and these native controls remain available on the Hub without being injected into unrelated links.
+
 ## Android setup
 
 1. Build/install the APK:

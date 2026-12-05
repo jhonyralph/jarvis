@@ -102,6 +102,7 @@ final class JarvisWakeEvents {
     static final String ACTION_STOP = "chat.jarvis.app.JARVIS_WAKE_STOP";
     static final String PREFS = "jarvis_wake";
     static final String PREF_LAST_WAKE_AT = "lastWakeAt";
+    static final String PREF_HUB_ORIGIN = "hubOrigin";
     static final String EXTRA_AT = "at";
     static final String EXTRA_RUNNING = "running";
     static final String EXTRA_ERROR = "error";
@@ -402,6 +403,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.speech.SpeechRecognizer;
 import androidx.core.content.ContextCompat;
 
@@ -482,6 +484,31 @@ public class JarvisWakePlugin extends Plugin {
     @PluginMethod
     public void status(PluginCall call) {
         call.resolve(baseStatus());
+    }
+
+    @PluginMethod
+    public void setHubOrigin(PluginCall call) {
+        String raw = call.getString("url", "");
+        Uri uri = Uri.parse(raw == null ? "" : raw.trim());
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+        String host = uri.getHost();
+        if (!("http".equals(scheme) || "https".equals(scheme)) || host == null || host.trim().isEmpty()
+                || (uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath()))
+                || uri.getQuery() != null || uri.getFragment() != null) {
+            call.reject("Endereço do Hub inválido.");
+            return;
+        }
+        String authority = host;
+        if (host.indexOf(':') >= 0 && !host.startsWith("[")) authority = "[" + host + "]";
+        if (uri.getPort() >= 0) authority += ":" + uri.getPort();
+        String origin = scheme + "://" + authority;
+        getContext().getSharedPreferences(JarvisWakeEvents.PREFS, Context.MODE_PRIVATE)
+                .edit().putString(JarvisWakeEvents.PREF_HUB_ORIGIN, origin).apply();
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).allowHubOrigin(origin, () -> call.resolve());
+        } else {
+            call.resolve();
+        }
     }
 
     @PluginMethod
@@ -601,15 +628,28 @@ import android.os.Bundle;
 import android.webkit.PermissionRequest;
 import android.webkit.WebView;
 import android.webkit.WebView.HitTestResult;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import org.json.JSONObject;
+import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
+import com.getcapacitor.JSExport;
+import com.getcapacitor.PluginHandle;
 
 public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(JarvisWakePlugin.class);
         super.onCreate(savedInstanceState);
+        String storedHubOrigin = getSharedPreferences(JarvisWakeEvents.PREFS, MODE_PRIVATE)
+                .getString(JarvisWakeEvents.PREF_HUB_ORIGIN, "");
+        if (storedHubOrigin != null && !storedHubOrigin.isEmpty()) {
+            installRemoteBridge(storedHubOrigin);
+        }
         // The UI is loaded from a remote origin (server.url = Hub). A remote page calling
         // navigator.mediaDevices.getUserMedia({audio}) triggers WebChromeClient.onPermissionRequest;
         // Capacitor's default client does not grant it for remote origins, so voice/audio capture is
@@ -665,6 +705,60 @@ public class MainActivity extends BridgeActivity {
                     .show();
             return true;
         });
+    }
+
+    /**
+     * The generic APK starts on the local launcher and then navigates to the user's Hub. Capacitor's
+     * document-start injection is scoped to the local origin in that build, so the remote Hub would
+     * otherwise lose window.Capacitor and all native-only controls. The launcher calls this only for
+     * the normalized Hub origin the user selected; arbitrary links do not receive the native bridge.
+     */
+    public void allowHubOrigin(String origin, Runnable afterInstall) {
+        runOnUiThread(() -> {
+            installRemoteBridge(origin);
+            if (afterInstall != null) afterInstall.run();
+        });
+    }
+
+    private void installRemoteBridge(String origin) {
+        if (origin == null || origin.trim().isEmpty()
+                || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return;
+        try {
+            String script = externalBridgeScript();
+            if (script.isEmpty()) return;
+            WebViewCompat.addDocumentStartJavaScript(
+                    getBridge().getWebView(),
+                    script,
+                    Collections.singleton(origin.trim()));
+        } catch (Exception ignored) {
+            // The launcher still works as a normal remote Hub if this optional bridge is unavailable.
+        }
+    }
+
+    private String externalBridgeScript() {
+        try {
+            Bridge bridge = getBridge();
+            List<PluginHandle> handles = new ArrayList<>();
+            String[] pluginIds = new String[] {
+                    "CapacitorCookies", "WebView", "CapacitorHttp", "SystemBars", "App", "Geolocation",
+                    "PushNotifications", "Share", "NativeBiometric", "SendIntent", "JarvisContext", "JarvisWake"
+            };
+            for (String pluginId : pluginIds) {
+                PluginHandle handle = bridge.getPlugin(pluginId);
+                if (handle != null) handles.add(handle);
+            }
+            String localUrl = bridge.getServerUrl();
+            if (localUrl == null || localUrl.isEmpty()) localUrl = bridge.getScheme() + "://" + bridge.getHost();
+            return JSExport.getGlobalJS(this, bridge.getConfig().isLoggingEnabled(), bridge.isDevMode())
+                    + "\\nwindow.WEBVIEW_SERVER_URL=" + JSONObject.quote(localUrl) + ";"
+                    + "\\n" + JSExport.getBridgeJS(this)
+                    + "\\n" + JSExport.getPluginJS(handles)
+                    + "\\n" + JSExport.getCordovaJS(this)
+                    + "\\n" + JSExport.getCordovaPluginsFileJS(this)
+                    + "\\n" + JSExport.getCordovaPluginJS(this);
+        } catch (Exception ignored) {
+            return "";
+        }
     }
 }
 `);
@@ -732,6 +826,13 @@ patch(join(app, "build.gradle"), (text) => {
   out = removeLineContaining(out, "ai.picovoice:porcupine-android");
   out = removeLineContaining(out, "xyz.rementia:openwakeword");
   out = removeLineContaining(out, "kotlinx-coroutines-android");
+  if (!out.includes('androidx.webkit:webkit')) {
+    out = insertAfter(
+      out,
+      'implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"',
+      '    implementation "androidx.webkit:webkit:$androidxWebkitVersion"'
+    );
+  }
   if (!out.includes("kotlinOptions")) {
     out = out.replace(
       /(\n\s*buildFeatures\s*\{[\s\S]*?\n\s*\}\n)(\s*\}\n)/,

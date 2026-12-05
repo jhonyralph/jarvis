@@ -67,6 +67,16 @@
     if (r.error) { err.textContent = r.error; return; }
     err.textContent = "";
     try { localStorage.setItem(KEY, r.url); } catch (e) {}
+    // Generic APKs start on this local launcher. Register the selected Hub origin before leaving it
+    // so Capacitor can restore the native bridge on the remote page without exposing it to arbitrary
+    // links. Older/native-less builds simply continue to the Hub as before.
+    try {
+      var wake = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.JarvisWake;
+      if (wake && wake.setHubOrigin) {
+        wake.setHubOrigin({ url: r.url }).catch(function () {}).finally(function () { go(r.url); });
+        return;
+      }
+    } catch (e) {}
     go(r.url);
   }
   connect.addEventListener("click", submit);
