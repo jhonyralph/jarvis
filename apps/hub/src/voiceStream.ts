@@ -16,7 +16,7 @@ const ID_RX = /^[A-Za-z0-9_-]{6,64}$/;
 const MAX_CHUNK_B64 = 70_000;
 
 export interface VoiceStreamDeps<S> {
-  open(streamId: string, onEvent: (ev: StreamEvent) => void): Promise<TranscriptionStream>;
+  open(streamId: string, options: { lang?: string }, onEvent: (ev: StreamEvent) => void): Promise<TranscriptionStream>;
   send(socket: S, frame: Record<string, unknown>): void;
   thresholds?: () => EndpointThresholds | undefined;
   /** Monitoramento (2026-10-27): abertura, decisão de fim de fala (com os números que a decidiram),
@@ -43,13 +43,13 @@ export class VoiceStreams<S> {
   /** Gravações abertas (para teste e diagnóstico). */
   get open(): number { return this.bySocket.size; }
 
-  async start(socket: S, streamId: unknown): Promise<void> {
+  async start(socket: S, streamId: unknown, options: { lang?: string } = {}): Promise<void> {
     if (typeof streamId !== "string" || !ID_RX.test(streamId)) return;
     this.stop(socket); // uma gravação por aparelho
     const live: Live<S> = { socket, streamId, ended: false, partial: "", partialFresh: false, openedAt: Date.now() };
     this.bySocket.set(socket, live);
     try {
-      const stream = await this.deps.open(streamId, (ev) => this.onEvent(live, ev));
+      const stream = await this.deps.open(streamId, options, (ev) => this.onEvent(live, ev));
       if (this.bySocket.get(socket) !== live) { stream.close(); return; } // encerrada enquanto abria
       live.stream = stream;
       this.deps.log?.("voice_stream_open", { streamId, readyMs: Date.now() - live.openedAt });

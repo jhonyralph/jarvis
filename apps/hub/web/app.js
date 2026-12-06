@@ -3531,7 +3531,7 @@
           var o=typeof options==='string'?{keyword:options}:Object.assign({keyword:'jarvis'},options||{}); o.keyword='jarvis'; o.mode='foreground'; N._wakeMode='foreground'; const result=await Wake.start(o); N._wakeStatus=(result&&typeof result==='object')?result:(Wake.status?await Wake.status():Object.assign({},before||{},{running:true,mode:o.mode})); N._wakeError=N._wakeStatus&&N._wakeStatus.error||''; if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return true;
         }catch(e){ N._wakeError=(e&&e.message)||String(e||'não consegui iniciar o gatilho'); N._wakeStatus=Object.assign({},N._wakeStatus||{},{supported:true,running:false,error:N._wakeError}); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return false; } };
         N.wakeStop=async function(){ try{ await Wake.stop(); N._wakeStatus=Wake.status?await Wake.status():Object.assign({},N._wakeStatus||{},{running:false}); N._wakeError=''; if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); }catch(e){ N._wakeError=(e&&e.message)||String(e||'não consegui parar o gatilho'); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); } };
-        try{ Wake.addListener&&Wake.addListener('wake',function(){ try{ onNativeWake(); }catch(e){} }); }catch(e){}
+        try{ Wake.addListener&&Wake.addListener('wake',function(data){ try{ onNativeWake(data); }catch(e){} }); }catch(e){}
         try{ Wake.addListener&&Wake.addListener('status',function(s){ N._wakeStatus=s||null; N._wakeError=s&&s.error||''; try{ renderNativeWakeStatus(N._wakeStatus); }catch(e){} }); }catch(e){}
         if(P.App) P.App.addListener('appStateChange',function(s){
           if(s&&s.isActive){ if(cfg.mobileWakeMode==='foreground'&&N.wakeStart) N.wakeStart({keyword:'jarvis',mode:'foreground'}); }
@@ -3661,7 +3661,7 @@
       gain.gain.exponentialRampToValueAtTime(0.045,now+0.012); gain.gain.exponentialRampToValueAtTime(0.0001,now+0.13);
       osc.connect(gain).connect(ac.destination); osc.start(now); osc.stop(now+0.14); setTimeout(()=>{ try{ ac.close(); }catch(_e){} },260);
     }catch(e){} }
-    function onNativeWake(){ try{
+    function onNativeWake(data){ try{
       if(document.visibilityState==='hidden'){ try{ window.__jarvisNative&&window.__jarvisNative.wakeStop&&window.__jarvisNative.wakeStop(); }catch(_e){} return; }
       tx({t:'wake_event',phase:'detected',sessionId:currentSession});
       status('listening',t('wakeDetected'));
@@ -3669,6 +3669,17 @@
       playWakeCue();
       try{ if(navigator.vibrate)navigator.vibrate([45,30,45]); }catch(_e){}
       if(typeof recording!=='undefined'&&recording) return;
+      // The Android recognizer may hear "Jarvis, faça X" in the same utterance.
+      // It owns that audio before the WebView can open its microphone, so use the
+      // command suffix directly instead of starting a second recorder that would
+      // miss the request. A bare "Jarvis" still follows the normal cue + capture
+      // path below, whose final transcription is pinned to Portuguese on Android.
+      const command=typeof data?.command==='string'?data.command.trim():'';
+      if(command&&currentSession){
+        const sid=currentSession;
+        setTimeout(()=>{ if(document.visibilityState==='hidden'||recording)return; tx({t:'wake_event',phase:'command',sessionId:sid}); sendMsgTo(sid,command); },120);
+        return;
+      }
       // Android owns only the foreground wake edge. Capture the request in the
       // WebView and use the normal Hub voice route, with no direct Realtime/API-key
       // path on the phone.
@@ -6642,7 +6653,7 @@
     // reserva: só é desligado depois que o Hub confirma a gravação, e volta se o Hub avisar falha.
     let liveStream=null;
     function b64FromInt16(arr){ const u=new Uint8Array(arr.buffer); let s=''; for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); }
-    function startVoiceStream(ac,src,auto){ if(cfg.smartEnd===false||!ws||ws.readyState!==1||typeof ac.createScriptProcessor!=='function') return null;
+    function startVoiceStream(ac,src,auto,lang){ if(cfg.smartEnd===false||!ws||ws.readyState!==1||typeof ac.createScriptProcessor!=='function') return null;
       const id='vs'+Date.now().toString(36)+Math.random().toString(36).slice(2,8), ratio=ac.sampleRate/16000;
       const s={id,auto:!!auto,ready:false,failed:false,ended:false,endpointMs:undefined,reason:undefined,pos:0,acc:[],proc:null};
       const flush=()=>{ if(!s.acc.length) return; const out=new Int16Array(s.acc); s.acc=[]; tx({t:'voice_stream_chunk',streamId:id,pcm:b64FromInt16(out)}); };
@@ -6655,7 +6666,7 @@
         const sink=ac.createGain(); sink.gain.value=0; s.sink=sink;
         src.connect(proc); proc.connect(sink); sink.connect(ac.destination); }catch(e){ return null; }
       s.close=()=>{ try{ s.proc&&s.proc.disconnect(); }catch(e){} try{ s.sink&&s.sink.disconnect(); }catch(e){} if(!s.ended) flush(); tx({t:'voice_stream_close',streamId:id}); };
-      tx({t:'voice_stream_open',streamId:id,sessionId:currentSession}); return s; }
+      tx({t:'voice_stream_open',streamId:id,sessionId:currentSession,...(lang?{lang}:{} )}); return s; }
     function onVoiceStreamFrame(m){ const s=liveStream; if(!s||m.streamId!==s.id) return;
       if(m.t==='voice_stream_ready') s.ready=true;
       else if(m.t==='voice_stream_failed') s.failed=true;                                   // volta o fim de fala por volume
@@ -6823,6 +6834,7 @@
     }
     async function startRec(auto){ if(recording) return;
       const captureMode=conversationUI.mode(), captureSession=currentSession, captureRunner=sessionRunner();
+      const nativeAndroid=!!(window.__jarvisNative&&window.__jarvisNative.platform==='android');
       if(captureMode==='conversation') stopTTS();
       let wakePaused=false,st=null,ac=null;
       try{ wakePaused=await pauseWakeForRecording();
@@ -6842,7 +6854,7 @@
         // VAD: detecta fala e fim de fala (silêncio após falar) para não gravar o tempo todo
         ac=new AudioContext(); const src=ac.createMediaStreamSource(st); const an=ac.createAnalyser(); an.fftSize=512; src.connect(an);
         const buf=new Uint8Array(an.fftSize); let spoke=false,silence=0,elapsed=0; const TH=cfg.noise?10:6;
-        const vs=liveStream=startVoiceStream(ac,src,auto);   // VOZ-00 F4/F5 — null = só o fim por volume
+        const vs=liveStream=startVoiceStream(ac,src,auto,nativeAndroid?'pt':undefined);   // VOZ-00 F4/F5 — null = só o fim por volume
         const baseSIL=Math.min(6000,Math.max(600,Math.round((cfg.silenceSec||1.8)*1000)));   // Gap 2: pausa tolerada após falar (não corta pausa de raciocínio); configurável nos ajustes
         // Gap 12 (parcial, sem precisar de transcrição incremental): silêncio ADAPTATIVO por gravação.
         // Quem já pausou quase até o limite E retomou a fala (sinal de que está pensando em voz alta,
@@ -6873,7 +6885,7 @@
           status('busy', sessionBusy ? '🎧 transcrevendo para a fila…' : '🎧 transcrevendo…');   // Gap 5: feedback claro durante o STT
           const vtid=newVoiceTurnId(); rememberVoiceTurn(vtid,{stopAt,recMs:Math.round(stopAt-recStartAt),endpointMs,encodeMs:Math.round(performance.now()-stopAt)});
           speechWin=null; lastWasVoice=captureMode!=='dictation'; stick=true;
-          const message={t:'voice',vtid,handsFree:!!auto,endpointReason,audio:b64,ext,speak:captureMode==='dictation'?false:speak,model:curModel,effort:curEffort,fastMode:curFastMode,permissionMode:curMode||undefined,auto:routeAutoFor(captureSession),sessionId:captureSession,runnerId:captureRunner,conversation:captureMode==='conversation',dictation:captureMode==='dictation'};
+          const message={t:'voice',vtid,handsFree:!!auto,endpointReason,audio:b64,ext,speak:captureMode==='dictation'?false:speak,model:curModel,effort:curEffort,fastMode:curFastMode,permissionMode:curMode||undefined,...(nativeAndroid?{lang:'pt'}:{}),auto:routeAutoFor(captureSession),sessionId:captureSession,runnerId:captureRunner,conversation:captureMode==='conversation',dictation:captureMode==='dictation'};
           await sendVoice(message); if(captureMode==='session'){bumpSession(captureSession);markJustSent(captureSession);showPending();} refreshComposer(); };
         discardRec=false; rec.start(); setMicVisual(true); syncComposerActions(); if(E.micCancel && !auto)E.micCancel.classList.remove('hidden'); status('listening', auto?t('spListeningAns'):t('spListening')); if(auto)tx({t:'wake_event',phase:'capturing',sessionId:currentSession});
         if(auto) contTimer=setTimeout(()=>{ if(rec.state==='recording') rec.stop(); }, Math.max(6,cfg.continueSec)*1000); // teto de segurança

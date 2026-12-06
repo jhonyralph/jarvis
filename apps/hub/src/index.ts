@@ -945,7 +945,7 @@ const ENDPOINT_THRESHOLDS: EndpointThresholds = LONG_PAUSE_MS >= 4_000
   }
   : DEFAULT_ENDPOINT_THRESHOLDS;
 const voiceStreams = new VoiceStreams<WebSocket>({
-  open: (streamId, onEvent) => openTranscriptionStream(streamId, listenOpts(), onEvent),
+  open: (streamId, options, onEvent) => openTranscriptionStream(streamId, listenOpts(options.lang), onEvent),
   send: (socket, frame) => send(socket, frame),
   thresholds: () => ENDPOINT_THRESHOLDS,
   log: (event, data) => log.info(event, { ...data, source: String(data.streamId || "").startsWith("wk") ? "wake" : "app" }),
@@ -7838,7 +7838,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     // e só completa um turno aberto por ESTE mesmo socket — o rastreador recusa o resto.
     // VOZ-00 F4/F5: gravação em andamento (abrir, pedaços de áudio, fechar). Só transcreve para
     // decidir o fim da fala — nada é despachado daqui; o turno segue pela fala completa (`voice`).
-    if (msg.t === "voice_stream_open") { void voiceStreams.start(ws, msg.streamId); return; }
+    if (msg.t === "voice_stream_open") { void voiceStreams.start(ws, msg.streamId, { lang: typeof msg.lang === "string" ? msg.lang : undefined }); return; }
     if (msg.t === "voice_stream_chunk") { voiceStreams.push(ws, msg.streamId, msg.pcm); return; }
     if (msg.t === "voice_stream_close") { voiceStreams.stop(ws, msg.streamId); return; }
     if (msg.t === "voice_client") {

@@ -102,8 +102,12 @@ final class JarvisWakeEvents {
     static final String ACTION_STOP = "chat.jarvis.app.JARVIS_WAKE_STOP";
     static final String PREFS = "jarvis_wake";
     static final String PREF_LAST_WAKE_AT = "lastWakeAt";
+    static final String PREF_LAST_HEARD = "lastHeard";
+    static final String PREF_LAST_COMMAND = "lastCommand";
     static final String PREF_HUB_ORIGIN = "hubOrigin";
     static final String EXTRA_AT = "at";
+    static final String EXTRA_HEARD = "heard";
+    static final String EXTRA_COMMAND = "command";
     static final String EXTRA_RUNNING = "running";
     static final String EXTRA_ERROR = "error";
     static final String EXTRA_MODE = "mode";
@@ -237,20 +241,18 @@ class JarvisWakeService : Service() {
         override fun onEvent(eventType: Int, params: Bundle?) {}
 
         override fun onPartialResults(results: Bundle?) {
-            if (!running || triggered) return
-            val heard = recognitionText(results)
-            if (isJarvis(heard)) {
-                triggered = true
-                finishAfterWake()
-            }
+            // Do not wake from partial hypotheses. Android may revise a partial from
+            // ordinary Portuguese into a different phrase, and firing here used to
+            // create false wakes plus a cue every time the recognizer restarted.
         }
 
         override fun onResults(results: Bundle?) {
             if (!running || triggered) return
             val heard = recognitionText(results)
-            if (isJarvis(heard)) {
+            val command = wakeCommand(heard)
+            if (command != null) {
                 triggered = true
-                finishAfterWake()
+                finishAfterWake(heard, command)
                 return
             }
             scheduleRestart(350L)
@@ -265,7 +267,9 @@ class JarvisWakeService : Service() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pt-BR")
             putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            // Only the first hypothesis is authoritative. Joining all alternatives
+            // made a stray "Jarvis" in hypothesis #2 activate an unrelated phrase.
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 250L)
             // Keep one utterance open long enough for natural phrases such as
             // "ei, Charvis"; a very short window drops the wake word before the
@@ -307,36 +311,59 @@ class JarvisWakeService : Service() {
 
     private fun recognitionText(results: Bundle?): String {
         val values = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: return ""
-        return values.joinToString(" ")
+        return values.firstOrNull()?.trim().orEmpty()
     }
 
-    private fun isJarvis(value: String): Boolean {
-        val normalized = Normalizer.normalize(value, Normalizer.Form.NFD)
-            .replace("\\\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
-            .lowercase(Locale.ROOT)
+    /**
+     * Returns the text after the canonical wake word, or null when this is not a
+     * wake phrase. The Android recognizer is only the wake edge; the WebView sends
+     * a phrase after the cue through the Hub's Portuguese STT path. If the user
+     * says the request in the same utterance, carrying the suffix avoids throwing
+     * it away when the native recognizer releases the microphone.
+     */
+    private fun wakeCommand(value: String): String? {
+        val rawTokens = value.trim().split(Regex("\\\\s+")).filter { it.isNotBlank() }
+        if (rawTokens.isEmpty()) return null
         val wakeWords = setOf("jarvis", "javis", "jervis", "djarvis", "charvis", "jarves")
-        return normalized.trim().split(Regex("[^a-z0-9]+"))
-            .filter { it.isNotBlank() }
-            .any { it in wakeWords }
+        val normalized = rawTokens.map { token ->
+            Normalizer.normalize(token, Normalizer.Form.NFD)
+                .replace("\\\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
+                .lowercase(Locale.ROOT)
+                .replace(Regex("[^a-z0-9]"), "")
+        }
+        val fillers = setOf("ei", "oi", "alo", "ola")
+        val index = normalized.indexOfFirst { token -> token in wakeWords }
+        if (index < 0 || index > 1 || (index == 1 && normalized.first() !in fillers)) return null
+        return rawTokens.drop(index + 1).joinToString(" ")
+            .replace(Regex("^[,;:!?\\\\-\\\\s]+"), "")
+            .trim()
     }
 
-    private fun onWakeDetected() {
+    private fun onWakeDetected(heard: String, command: String) {
         val at = System.currentTimeMillis()
         val prefs = getSharedPreferences(JarvisWakeEvents.PREFS, MODE_PRIVATE)
-        prefs.edit().putLong(JarvisWakeEvents.PREF_LAST_WAKE_AT, at).apply()
+        prefs.edit()
+            .putLong(JarvisWakeEvents.PREF_LAST_WAKE_AT, at)
+            .putString(JarvisWakeEvents.PREF_LAST_HEARD, heard.take(500))
+            .putString(JarvisWakeEvents.PREF_LAST_COMMAND, command.take(500))
+            .apply()
 
         val wake = Intent(JarvisWakeEvents.ACTION_WAKE).setPackage(packageName)
         wake.putExtra(JarvisWakeEvents.EXTRA_AT, at)
+        wake.putExtra(JarvisWakeEvents.EXTRA_HEARD, heard.take(500))
+        wake.putExtra(JarvisWakeEvents.EXTRA_COMMAND, command.take(500))
         sendBroadcast(wake)
 
         val open = Intent(this, MainActivity::class.java)
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         open.putExtra(JarvisWakeEvents.EXTRA_AT, at)
+        open.putExtra(JarvisWakeEvents.EXTRA_HEARD, heard.take(500))
+        open.putExtra(JarvisWakeEvents.EXTRA_COMMAND, command.take(500))
         startActivity(open)
     }
 
-    private fun finishAfterWake() {
-        onWakeDetected()
+    private fun finishAfterWake(heard: String, command: String) {
+        onWakeDetected(heard, command)
         // The wake recognizer must release the audio input before the WebView
         // opens the Realtime/WebRTC microphone. The web client will arm this
         // service again after that voice session ends.
@@ -465,7 +492,11 @@ public class JarvisWakePlugin extends Plugin {
                 }
                 String action = intent.getAction();
                 if (JarvisWakeEvents.ACTION_WAKE.equals(action)) {
-                    notifyWake(intent.getLongExtra(JarvisWakeEvents.EXTRA_AT, System.currentTimeMillis()));
+                    notifyWake(
+                        intent.getLongExtra(JarvisWakeEvents.EXTRA_AT, System.currentTimeMillis()),
+                        intent.getStringExtra(JarvisWakeEvents.EXTRA_HEARD),
+                        intent.getStringExtra(JarvisWakeEvents.EXTRA_COMMAND)
+                    );
                 } else if (JarvisWakeEvents.ACTION_STATUS.equals(action)) {
                     running = intent.getBooleanExtra(JarvisWakeEvents.EXTRA_RUNNING, false);
                     lastError = intent.getStringExtra(JarvisWakeEvents.EXTRA_ERROR);
@@ -626,9 +657,11 @@ public class JarvisWakePlugin extends Plugin {
         notifyListeners("status", baseStatus(), true);
     }
 
-    private void notifyWake(long at) {
+    private void notifyWake(long at, String heard, String command) {
         JSObject data = new JSObject();
         data.put("at", at);
+        if (heard != null && !heard.isEmpty()) data.put("heard", heard);
+        if (command != null && !command.isEmpty()) data.put("command", command);
         notifyListeners("wake", data, true);
     }
 
@@ -638,8 +671,14 @@ public class JarvisWakePlugin extends Plugin {
         if (at <= 0L || System.currentTimeMillis() - at > 30000L) {
             return;
         }
-        prefs.edit().remove(JarvisWakeEvents.PREF_LAST_WAKE_AT).apply();
-        notifyWake(at);
+        String heard = prefs.getString(JarvisWakeEvents.PREF_LAST_HEARD, "");
+        String command = prefs.getString(JarvisWakeEvents.PREF_LAST_COMMAND, "");
+        prefs.edit()
+            .remove(JarvisWakeEvents.PREF_LAST_WAKE_AT)
+            .remove(JarvisWakeEvents.PREF_LAST_HEARD)
+            .remove(JarvisWakeEvents.PREF_LAST_COMMAND)
+            .apply();
+        notifyWake(at, heard, command);
     }
 }
 `);
