@@ -197,6 +197,7 @@
     const ownershipToggle=el('button','Ativar escuta',ownershipActions);ownershipToggle.type='button';
     const ownershipFailover=el('button','Ligar failover',ownershipActions);ownershipFailover.type='button';
     const ownershipStatus=el('p','Nenhum listener selecionado.',ownership);ownershipStatus.className='voice-ownership-status';ownershipStatus.setAttribute('role','status');
+    const ownershipOrder=el('div','',ownership);ownershipOrder.className='voice-failover-order';ownershipOrder.setAttribute('aria-live','polite');
     const listenerGrid=el('div','',listener);listenerGrid.className='voice-device-grid';
     const nativeInCard=el('div','',listenerGrid);nativeInCard.className='voice-device-card';
     const nativeInLabel=el('label','',nativeInCard);el('span','Microfone do listener (entrada)',nativeInLabel);const nativeIn=el('select','',nativeInLabel);nativeIn.setAttribute('aria-label','Microfone do listener');
@@ -213,6 +214,27 @@
     const visibleDevices=()=>pendingDevices||draftDevices||chosen;
     const ownershipDevice=(id)=>ownershipDevices.find(device=>device&&device.deviceId===id);
     const ownershipLabel=(device)=>device?`${device.label||device.deviceId} · ${device.deviceId}`:'';
+    const renderOwnershipOrder=()=>{
+      ownershipOrder.replaceChildren();
+      const authorized=ownershipDevices.filter(device=>device?.authorized===true&&device.capabilities?.wake===true&&device.capabilities?.capture===true);
+      const authorizedIds=new Set(authorized.map(device=>String(device.deviceId||'')));
+      const configured=[...(Array.isArray(ownershipState?.failoverOrder)?ownershipState.failoverOrder:[])].filter(id=>authorizedIds.has(String(id)));
+      const heading=el('strong','Ordem de failover',ownershipOrder);heading.style.display='block';heading.style.marginTop='10px';
+      const hint=el('p','O failover só usa dispositivos autorizados. Mova os dispositivos configurados ou adicione um ao fim da ordem.',ownershipOrder);hint.style.margin='4px 0 6px';
+      if(!authorized.length){el('span','Nenhum dispositivo autorizado e capaz de escutar.',ownershipOrder);return;}
+      const move=(id,position)=>ownershipCommand('/voice priority '+id+' '+position);
+      configured.forEach((id,index)=>{
+        const device=ownershipDevice(id),row=el('div','',ownershipOrder);row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px 0;border-top:1px solid #29445e';
+        const main=el('div','',row);main.style.minWidth='0';const name=el('span',(index+1)+'. '+(device?.label||id),main);name.style.display='block';name.style.overflowWrap='anywhere';const meta=el('small',(device?.lifecycle||'offline')+' · '+id,main);meta.style.color='var(--mut,#9aa7b8)';meta.style.overflowWrap='anywhere';
+        const actions=el('div','',row);actions.style.cssText='display:flex;gap:4px';
+        if(index>0){const up=el('button','↑',actions);up.type='button';up.onclick=()=>move(id,index);up.setAttribute('aria-label','Subir '+(device?.label||id));up.title='Subir prioridade';}
+        if(index<configured.length-1){const down=el('button','↓',actions);down.type='button';down.onclick=()=>move(id,index+2);down.setAttribute('aria-label','Descer '+(device?.label||id));down.title='Descer prioridade';}
+      });
+      authorized.filter(device=>!configured.includes(String(device.deviceId||''))).forEach(device=>{
+        const id=String(device.deviceId||''),row=el('div','',ownershipOrder);row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px 0;border-top:1px solid #29445e';
+        const main=el('div',(device.label||id)+' · não configurado',row);main.style.overflowWrap='anywhere';const add=el('button','Adicionar',row);add.type='button';add.onclick=()=>move(id,configured.length+1);add.setAttribute('aria-label','Adicionar '+(device.label||id)+' ao failover');
+      });
+    };
     const renderOwnership=()=>{
       const state=ownershipState||{},active=state.activeLease?.deviceId||'',desired=state.desiredDeviceId||'',selected=ownershipSelectedId&&ownershipDevice(ownershipSelectedId)?ownershipSelectedId:(desired||active);
       ownershipSelect.replaceChildren();
@@ -236,6 +258,7 @@
       else if(ownershipEnabled&&selected){ownershipStatus.textContent=`Escuta habilitada; aguardando ${ownershipLabel(picked)||selected} ficar disponível.`;}
       else if(!ownershipEnabled){ownershipStatus.textContent='Escuta desativada. A seleção permanece salva para reativar depois.';}
       else ownershipStatus.textContent='Nenhum listener ativo. Autorize e escolha um dispositivo disponível.';
+      renderOwnershipOrder();
     };
     const ownershipCommand=(command)=>{if(!command||ownershipCommandPending)return;ownershipCommandPending=true;renderOwnership();const sent=api.tx({t:'voice_ownership_command',command,sessionId:'voice'});if(!sent){ownershipCommandPending=false;ownershipStatus.textContent='Não consegui enviar o controle de ownership ao Hub.';renderOwnership();}};
     ownershipSelect.onchange=()=>{ownershipSelectedId=ownershipSelect.value;renderOwnership();};

@@ -45,9 +45,10 @@ authorized priority list is eligible. If the active listener disappears or its l
 Hub tries the next authorized candidate; it never invents a device or silently turns a Runner into a
 listener. `/voice status` exposes the selected listener, active lease and device health.
 
-The Android client remains a later phase: its foreground/background modes will use the same ownership
-contract rather than creating a second independent listener. Desktop clients remain manual surfaces
-(text or push-to-talk) when they are not selected as the listener. The Hub dispatches a confirmed
+The Android client uses the same ownership contract in foreground-only mode rather than creating a
+second independent listener. Minimizing or locking the app stops its native listener; background wake
+is intentionally out of scope. Desktop clients remain manual surfaces (text or push-to-talk) when
+they are not selected as the listener. The Hub dispatches a confirmed
 voice flow only to the currently selected, online Runner; it never silently redirects a request to
 the embedded local Runner.
 

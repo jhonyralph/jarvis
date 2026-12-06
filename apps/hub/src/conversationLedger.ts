@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { writeJsonAtomic } from "@jarvis/core";
+import { defaultVoicePreferences, mergeVoicePreferences, normalizeVoicePreferences, type VoicePreferenceState } from "./voiceSession.js";
 
 export interface ConversationReceipt {
   id: string;
@@ -24,6 +25,9 @@ export interface ConversationPreferences {
   quiet: boolean;
   seen: Record<string, number>;
   notified?: Record<string, number>;
+  /** Optional in the public shape so legacy inbox callers can still provide old preferences. The
+   * ledger always materializes it when reading from disk. */
+  voice?: VoicePreferenceState;
 }
 
 /** Delivery metadata, NOT another execution store. Execution journals/history remain authoritative.
@@ -103,13 +107,30 @@ export class ConversationLedger {
   }
   preferences(principal: string): ConversationPreferences {
     const path = join(this.dir, `preferences-${this.key(principal, "preferences")}.json`);
-    if (!existsSync(path)) return { quiet: false, seen: {} };
-    return JSON.parse(readFileSync(path, "utf8")) as ConversationPreferences;
+    if (!existsSync(path)) return { quiet: false, seen: {}, voice: defaultVoicePreferences() };
+    const raw = JSON.parse(readFileSync(path, "utf8")) as Partial<ConversationPreferences>;
+    return {
+      ...(raw.task ? { task: raw.task } : {}),
+      quiet: raw.quiet === true,
+      seen: raw.seen && typeof raw.seen === "object" ? raw.seen : {},
+      ...(raw.notified && typeof raw.notified === "object" ? { notified: raw.notified } : {}),
+      voice: normalizeVoicePreferences(raw.voice),
+    };
   }
   configure(principal: string, change: Partial<ConversationPreferences>): ConversationPreferences {
-    const prefs = { ...this.preferences(principal), ...change };
+    const current = this.preferences(principal);
+    const prefs: ConversationPreferences = { ...current, ...change, voice: normalizeVoicePreferences(change.voice || current.voice) };
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     this.writer(join(this.dir, `preferences-${this.key(principal, "preferences")}.json`), prefs, { backup: false });
     return prefs;
+  }
+  voicePreferences(principal: string): VoicePreferenceState {
+    return this.preferences(principal).voice || defaultVoicePreferences();
+  }
+  configureVoice(principal: string, change: Partial<VoicePreferenceState>): VoicePreferenceState {
+    const current = this.voicePreferences(principal);
+    const voice = mergeVoicePreferences(current, change);
+    this.configure(principal, { voice });
+    return voice;
   }
 }

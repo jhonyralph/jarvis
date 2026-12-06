@@ -52,6 +52,25 @@ test("corrupt deduplication evidence fails closed", (t) => {
 test("task focus and notification preferences survive a device/restart change", (t) => {
   const dir = fixture(t), ledger = new ConversationLedger(dir);
   ledger.configure("owner", { quiet: true, task: { runnerId: "remote", sessionId: "work" }, seen: { execution1: 123 } });
-  assert.deepEqual(new ConversationLedger(dir).preferences("owner"), { quiet: true, task: { runnerId: "remote", sessionId: "work" }, seen: { execution1: 123 } });
-  assert.deepEqual(ledger.preferences("guest"), { quiet: false, seen: {} });
+  assert.deepEqual(new ConversationLedger(dir).preferences("owner"), {
+    quiet: true, task: { runnerId: "remote", sessionId: "work" }, seen: { execution1: 123 },
+    voice: { verbosity: "essencial", intervalMinutes: 15, sessions: {} },
+  });
+  assert.deepEqual(ledger.preferences("guest"), { quiet: false, seen: {}, voice: { verbosity: "essencial", intervalMinutes: 15, sessions: {} } });
+});
+
+test("voice follow-up preferences are deep-merged and survive restart", (t) => {
+  const dir = fixture(t), ledger = new ConversationLedger(dir);
+  ledger.configureVoice("owner", { verbosity: "detalhado", topic: "deploy", sessions: {
+    "local\u0000abc": { onComplete: true, important: false, intervalMinutes: 5 },
+  } });
+  ledger.configureVoice("owner", { sessions: {
+    "remote\u0000xyz": { onComplete: false, important: true },
+  } });
+  assert.deepEqual(new ConversationLedger(dir).voicePreferences("owner"), {
+    verbosity: "detalhado", intervalMinutes: 15, topic: "deploy", sessions: {
+      "local\u0000abc": { onComplete: true, important: false, intervalMinutes: 5 },
+      "remote\u0000xyz": { onComplete: false, important: true },
+    },
+  });
 });

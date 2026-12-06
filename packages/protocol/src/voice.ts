@@ -76,6 +76,7 @@ export type VoiceOwnershipMessage =
   | { t: "voice_lease_ack"; leaseId: string; epoch: number; state: "active" | "draining" }
   | { t: "voice_lease_renew"; leaseId: string; epoch: number }
   | { t: "voice_lease_revoke"; leaseId: string; epoch: number; reason: string }
+  | { t: "voice_visibility"; leaseId?: string; epoch?: number; visible: boolean }
   | { t: "voice_listener_event"; leaseId: string; epoch: number; event: "wake" | "capture" | "status" }
   | { t: "voice_ownership_state"; state: VoiceOwnershipState; devices: VoiceDeviceRecord[] }
   | { t: "voice_ownership_command"; command: string; sessionId?: string }

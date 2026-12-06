@@ -6,9 +6,10 @@ o failover; o Runner que executa a tarefa é uma configuração independente. Um
 um token dedicado criado no host (`jarvis voice-token`), armazenado no Hub somente como hash e
 limitado ao protocolo de voz. Ele não autentica a UI nem recebe o estado das sessões.
 
-O Android fica para a fase seguinte e deverá entrar no mesmo contrato de ownership, em vez de manter
-um segundo listener concorrente. O listener desta pasta é o caminho para computadores; clientes
-desktop não selecionados continuam sendo superfícies manuais (texto/push-to-talk).
+O Android foreground também entra nesse contrato de ownership, em vez de manter um segundo listener
+concorrente. O listener desta pasta é o caminho para computadores; clientes desktop não selecionados
+continuam sendo superfícies manuais (texto/push-to-talk). No telefone, a escuta só existe enquanto o
+app está visível; minimizar, bloquear ou perder o lease encerra o serviço nativo.
 
 For the always-on desktop path, the wake decision stays on the Hub machine: its listener only opens a
 GPT Realtime turn after it has heard and locally confirmed the bare Portuguese trigger **Jarvis**. The Realtime session is then
@@ -125,8 +126,9 @@ python wake_listener.py
 
 The token handshake is separate from ownership. After registration, authorize the `deviceId` in the
 voice settings or with `/voice allow <deviceId>`; only then can the Hub offer a lease. The main
-settings expose the selected listener, lease epoch and health. Android's foreground wake detector is
-not part of this computer-first phase.
+settings expose the selected listener, lease epoch, failover order and health. Android foreground
+registration uses the same ownership contract; the APK does not receive an API key and does not
+listen while minimized or locked. Physical Android acceptance remains a release check.
 
 Relevant environment: `JARVIS_HUB_WS`, `JARVIS_WAKE_SESSION` (=voice), `OPENAI_API_KEY` or
 `JARVIS_OPENAI_API_KEY`, `JARVIS_REALTIME` (=1), `JARVIS_REALTIME_MODEL` (=gpt-realtime-2.1),

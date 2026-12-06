@@ -62,9 +62,9 @@ Entregar uma porta de voz única e previsível no Hub, sem aumentar o número de
 ### 1.3 Relação com outras especificações
 
 `VOZ-00` continua sendo a especificação geral de qualidade, latência, durabilidade e observabilidade
-de voz. `VOZ-01` permanece o épico mais amplo de voz em qualquer lugar, ainda em rascunho; sua parte
-de Android em segundo plano e múltiplos listeners não fazem parte desta fatia. O Android com o app
-aberto é uma borda de wake/captura que usa o mesmo gateway do Hub, não um backend de voz paralelo.
+de voz. `VOZ-01` é o épico mais amplo de voz em qualquer lugar; wake Android em segundo plano e
+múltiplos listeners continuam fora desta fatia. O Android com o app aberto é uma borda de
+wake/captura que usa o mesmo lease e gateway do Hub, não um backend de voz paralelo.
 
 ## 2) Escopo
 

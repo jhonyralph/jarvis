@@ -15,7 +15,7 @@ links:
   design: "Um listener ativo por Hub; seleção do listener separada do Runner de execução; orquestrador híbrido"
   adr: "N/A — esta especificação registra a decisão arquitetural aprovada"
 approval_evidence: "O dono aprovou a abordagem e o breakdown: único listener por lease/fencing, failover apenas entre dispositivos autorizados, comandos /voice e jarvis voice, orquestrador híbrido no Hub, computador primeiro e telefone depois."
-revision_note: "Esta especificação estende VOZ-02. Ela não reintroduz arbitragem entre vários listeners nem altera o wake word nesta fase."
+revision_note: "Esta especificação estende VOZ-02. Ela não reintroduz arbitragem entre vários listeners nem altera o wake word; o telefone foreground usa o mesmo lease, enquanto o wake em segundo plano continua fora."
 ---
 
 # Executable spec
@@ -65,8 +65,8 @@ adiada.
 
 ### 1.3 Fora de escopo
 
-- Android, tela bloqueada e listener do telefone; o protocolo deve permitir sua entrada futura, mas
-  a implementação desta fatia é para Hub e computadores.
+- wake no Android com o app minimizado, fechado ou a tela bloqueada; o cliente Android foreground
+  entra pelo mesmo lease, mas sua aceitação física fica separada do aceite do computador.
 - mudança ou treinamento de wake word;
 - arbitragem, proximidade, localização ou vários microfones ativos;
 - Realtime permanente para detectar wake;
@@ -87,12 +87,13 @@ Decisão do dono em 2026-12-06 e breakdown aprovado no turno atual:
 - comandos /voice e jarvis voice;
 - listener separado do Runner;
 - orquestrador híbrido no Hub;
-- computador primeiro e telefone depois.
+- computador primeiro; telefone somente com o app aberto e pelo mesmo contrato de ownership.
 
 ### 2.2 Referências
 
 - VOZ-02: gateway único, flowId, fallback e Runner selecionado.
-- VOZ-01: referência histórica para Android e múltiplos dispositivos; arbitragem fica adiada.
+- VOZ-01: épico de acompanhamento e voz em qualquer lugar; wake Android em segundo plano e
+  arbitragem entre vários listeners continuam adiados.
 - apps/hub/src/voiceIngress.ts: registry atual de flows e lease em memória.
 - apps/hub/src/index.ts: wake_hello, wakeClients, voice_cfg e integração de voz.
 - apps/hub/src/speechCommands.ts: parser determinístico existente.
@@ -578,6 +579,14 @@ modo antigo.
 12. Adicionar auditoria, redaction, métricas e deduplicação.
 13. Executar testes de concorrência, restart, failover, Runner offline e skill ausente.
 14. Atualizar README, services/voice/README.md, docs/multi-runner.md e documentação de comandos.
+
+### 11.1 Estado da implementação (2026-12-06)
+
+As etapas 1–14 estão representadas no código e nos testes do Hub: lease/fencing, autorização,
+failover restrito, comandos convergentes, seleção independente do Runner, orquestrador híbrido,
+contexto de sessão/skills e integração do cliente Android foreground. O aceite manual de áudio no
+computador e no telefone continua sendo uma etapa operacional: os testes automatizados usam clientes
+falsos e não substituem microfone, permissão, rede e saída de áudio reais.
 
 ## 12) DoR / DoD
 
