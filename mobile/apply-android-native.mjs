@@ -166,7 +166,9 @@ class JarvisWakeService : Service() {
             mode = normalizeMode(intent?.getStringExtra(EXTRA_MODE))
             startForeground(NOTIFICATION_ID, notification("Escutando Jarvis · $mode"))
             startWake(intent)
-            START_STICKY
+            // Foreground mode belongs to the visible WebView. Do not resurrect it after
+            // the app process is gone; only the legacy compatibility mode is sticky.
+            if (mode == "background") START_STICKY else START_NOT_STICKY
         } catch (ex: Exception) {
             lastError = ex.message ?: ex.toString()
             broadcastStatus(false, lastError)

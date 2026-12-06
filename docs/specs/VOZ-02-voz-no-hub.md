@@ -1,6 +1,6 @@
 ---
 feature_id: VOZ-02-voz-no-hub
-tldr: "Um único ingresso de voz no Hub, com wake local, Realtime opcional, fallback local e destino explícito no Runner selecionado."
+tldr: "Um único gateway de voz no Hub, com wake local, cliente Android foreground-only, Realtime opcional, fallback local e destino explícito no Runner selecionado."
 title: "Ingresso de voz único no Hub"
 owner: "Jonathan / Codex"
 status: approved
@@ -12,24 +12,25 @@ schema_required: false
 schema_dependencies: []
 links:
   roadmap: "Decisão arquitetural do dono em 2026-12-05; recorte local da VOZ-01"
-  design: "Hub como ingresso único; Android manual; Runners headless"
+  design: "Hub como gateway único; Android com wake somente no app aberto; Runners headless"
   adr: "N/A — decisões desta fatia ficam nas seções 0, 2 e 5"
-approval_evidence: "O dono confirmou o Hub como único ingresso, Android apenas como cliente manual, Runners sem microfone e Runner selecionado como destino; aprovou a VOZ-02 para iniciar a implementação em 2026-12-05."
+approval_evidence: "Na decisão original de 2026-12-05, o dono confirmou o Hub como único ingresso backend, Android manual, Runners sem microfone e Runner selecionado como destino; em 2026-12-06, a restrição de Android manual foi revisada para foreground-only com o app aberto."
+revision_note: "Em 2026-12-06, o dono esclareceu que o Android deve detectar Jarvis e permitir voz quando o app estiver aberto; isso substitui apenas a restrição de cliente manual, mantendo Hub como gateway, sem API key/Realtime direto no APK e sem wake em segundo plano."
 ---
 
 # Executable spec
 
 ## 0) Meta
 
-O Jarvis deve escutar o usuário em uma única máquina: o Hub. O wake word e a verificação inicial
-continuam locais; uma sessão Realtime na nuvem só é aberta depois de um wake aceito e apenas quando
-há configuração válida. Sem chave ou sem rede, o fluxo cai para o caminho local do Hub com uma razão
-observável. A tarefa é enviada somente ao Runner selecionado no Hub; não existe fallback silencioso
-para outro Runner.
+O Jarvis deve ter uma única porta de voz sempre ativa e um único gateway de voz: o Hub. O wake word e
+a verificação inicial continuam locais em cada superfície autorizada; uma sessão Realtime na nuvem só
+é aberta depois de um wake aceito e apenas quando há configuração válida no Hub. Sem chave ou sem rede,
+o fluxo cai para o caminho local do Hub com uma razão observável. A tarefa é enviada somente ao Runner
+selecionado no Hub; não existe fallback silencioso para outro Runner.
 
-O Android deixa de ser caminho crítico de voz. Pode continuar como cliente manual de texto ou
-push-to-talk em uma entrega posterior, mas não mantém wake word ou Realtime permanente. Os Runners
-continuam headless e não capturam áudio.
+Com o app Android aberto, o APK pode detectar o gatilho **Jarvis**, capturar a fala seguinte no WebView
+e encaminhá-la como voz normal ao Hub. O APK não recebe chave de API, não abre Realtime próprio e para
+o listener ao ser minimizado ou bloqueado. Os Runners continuam headless e não capturam áudio.
 
 ## 1) Contexto e objetivo
 
@@ -50,19 +51,20 @@ Runner local, embora a política aprovada agora seja usar o Runner selecionado.
 Entregar uma porta de voz única e previsível no Hub, sem aumentar o número de microfones ativos:
 
 - um listener autorizado por Hub;
-- wake local sem áudio de nuvem antes da confirmação;
+- wake local sem áudio de OpenAI antes da confirmação;
 - Realtime opcional e sob demanda;
 - fallback local determinístico;
 - seleção explícita do Runner atual;
 - resposta falada pela fila central do Hub;
+- cliente Android opcional com wake somente no app aberto e captura encaminhada ao Hub;
 - diagnóstico por etapa e recuperação após falhas transitórias.
 
 ### 1.3 Relação com outras especificações
 
 `VOZ-00` continua sendo a especificação geral de qualidade, latência, durabilidade e observabilidade
-de voz. `VOZ-01` permanece o épico mais amplo de voz em qualquer lugar, ainda em rascunho; suas
-partes de Android em segundo plano e múltiplos listeners não fazem parte desta fatia. Esta spec
-delimita a implementação segura da base local antes de considerar voz remota.
+de voz. `VOZ-01` permanece o épico mais amplo de voz em qualquer lugar, ainda em rascunho; sua parte
+de Android em segundo plano e múltiplos listeners não fazem parte desta fatia. O Android com o app
+aberto é uma borda de wake/captura que usa o mesmo gateway do Hub, não um backend de voz paralelo.
 
 ## 2) Escopo
 
@@ -77,11 +79,12 @@ delimita a implementação segura da base local antes de considerar voz remota.
 7. Erro explícito quando não há Runner selecionado ou ele está offline.
 8. Preservação da fila de TTS e da janela de resposta do listener.
 9. Recuperação do listener depois de reinício do Hub ou falha do microfone.
-10. Documentação de instalação somente no Hub.
+10. Documentação de instalação do listener sempre ativo no Hub e do cliente Android foreground-only.
 
 ### 2.2 Fora de escopo
 
-- wake word no Android, inclusive com o app fechado;
+- wake word no Android com o app fechado, minimizado ou tela bloqueada;
+- sessão Realtime direta ou chave de API no APK;
 - listener de microfone em qualquer Runner remoto;
 - arbitragem entre vários listeners, líder por proximidade ou localização;
 - sessão de nuvem ouvindo continuamente para detectar a palavra-chave;
@@ -217,7 +220,8 @@ interface VoiceFlowEvent {
 
 ## 5) Regras de negócio
 
-- **RN-02.1 — Um ingresso:** apenas o Hub abre o caminho de wake desta feature.
+- **RN-02.1 — Um gateway:** apenas o Hub mantém o ingresso sempre ativo e o despacho de voz; o APK
+  pode ser uma borda de wake/captura somente enquanto está aberto.
 - **RN-02.2 — Wake local:** nenhum áudio é enviado ao Realtime antes de o wake local ser aceito.
 - **RN-02.3 — Realtime opcional:** sem configuração válida, o fluxo não tenta abrir conexão cloud.
 - **RN-02.4 — Fallback:** erro de conexão/protocolo do Realtime tenta o caminho local uma vez, com
@@ -259,6 +263,18 @@ Quando o listener envia wake_hello e uma verificação local reconhece "Jarvis"
 Então o Hub aceita um único ingresso
 E registra um flowId com estágio wake_verify e depois capture
 E nenhum áudio é enviado ao Realtime antes da captura
+```
+
+### Cenário 1A — wake no Android com o app aberto
+
+```gherkin
+Dado que o APK está autenticado, visível e configurado para "app aberto"
+Quando o detector nativo reconhece "Jarvis"
+Então o APK pausa o detector e captura a fala seguinte no WebView
+E envia a captura pelo frame de voz normal ao Hub
+E o APK não abre Realtime próprio nem expõe uma chave de API
+Quando o app é minimizado ou bloqueado
+Então o detector nativo para e libera o microfone
 ```
 
 ### Cenário 2 — sem chave usa modo local
@@ -336,7 +352,7 @@ E não cria uma segunda execução no Runner
 
 | Risco | Mitigação |
 |---|---|
-| Hub não está fisicamente perto do usuário | Manter push-to-talk/texto como cliente manual; não instalar wake em todos os Runners automaticamente. |
+| Hub não está fisicamente perto do usuário | Permitir o wake foreground do APK e encaminhar a captura ao Hub; não instalar wake em todos os Runners automaticamente. |
 | Falsos positivos continuam no Hub | Instrumentar primeiro e comparar detectores depois; não considerar mover o listener uma correção acústica. |
 | Driver de áudio trava o processo | Listener permanece processo separado e supervisionado. |
 | Falha local parece falha Realtime | Estados e códigos por etapa, com fallback explícito. |

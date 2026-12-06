@@ -3246,9 +3246,8 @@
           <label class="nativeonly"><span>Escuta do APK Android</span> <select id="mobileWakeMode" aria-describedby="mobileWakeHint">
             <option value="disabled">Desativada</option>
             <option value="foreground">Com o app aberto</option>
-            <option value="background">Em segundo plano / tela bloqueada</option>
           </select></label>
-          <div id="mobileWakeHint" class="mut nativeonly" style="font-size:12px;margin:-4px 0 6px">No Android, o modo em segundo plano usa um serviço de microfone visível e pode ser limitado pelo fabricante ou pelo sistema.</div>
+          <div id="mobileWakeHint" class="mut nativeonly" style="font-size:12px;margin:-4px 0 6px">No Android, o Jarvis escuta enquanto o app está aberto. Ao minimizar ou bloquear, ele para; o pedido segue para o Hub.</div>
           <div id="mobileWakeStatus" class="mut nativeonly" style="font-size:12px;margin:-2px 0 6px"></div>
           <button id="mobileWakeGrant" class="ghost nativeonly" type="button" hidden>Permitir microfone e ativar</button>
           <label class="row"><input type="checkbox" id="setNoise"> <span data-i18n="lblNoise">Filtro anti-ruído / detecção de fala (VAD)</span></label>

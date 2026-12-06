@@ -27,16 +27,18 @@ itself) runs a **Runner** that executes agents locally and streams back.
 
 ## Voice ingress (VOZ-02)
 
-There is exactly one always-on voice ingress: the Hub. Install `services/voice` and the
+There is exactly one always-on/background voice ingress: the Hub. Install `services/voice` and the
 `JarvisWake` launcher only on the Hub machine. The listener registers with the Hub using the
 per-boot wake token, verifies **Jarvis** locally, and only then attempts Realtime when the Hub has a
 valid configuration. Without a key or network, it uses the Hub's local voice path and reports the
 classified reason.
 
-Android and desktop clients are manual surfaces (text or push-to-talk); they do not keep a wake
-listener or a permanent Realtime session. Runners remain headless and do not capture audio. The Hub
-dispatches a confirmed voice flow only to the currently selected, online Runner; it never silently
-redirects a request to the embedded local Runner.
+The Android client may add a foreground-only wake edge while its app is visible: it detects **Jarvis**
+locally, captures the following request in the WebView, and forwards the audio to the Hub. It stops on
+minimize/lock and never opens a direct Realtime session or keeps a background microphone. Desktop
+clients remain manual surfaces (text or push-to-talk), and Runners remain headless without audio
+capture. The Hub dispatches a confirmed voice flow only to the currently selected, online Runner; it
+never silently redirects a request to the embedded local Runner.
 
 ## Locked decisions
 

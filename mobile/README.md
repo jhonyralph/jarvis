@@ -103,12 +103,12 @@ browser, active only inside the Capacitor shell), so the PWA keeps working uncha
 1. **Push (APNs/FCM).** Plugin: `@capacitor/push-notifications`. The app registers and sends its token
    to the Hub; the Hub delivers via APNs/FCM. Needs Firebase (Android) + an Apple Push key (iOS) — a
    server-side integration distinct from the browser's web-push/VAPID. **Status: to wire + test.**
-2. **Realtime voice + wake trigger.** Android uses the native Portuguese `SpeechRecognizer` to detect
-   the bare **Jarvis** trigger and then opens the same GPT Realtime/WebRTC session as the browser.
-   Configuração → Voz oferece **desativado**, **app aberto** e **segundo plano/tela bloqueada**. O
-   segundo plano exige uma notificação de serviço de microfone e pode ser limitado por permissão ou
-   política de bateria do fabricante. iOS ainda precisa de uma implementação nativa de áudio em
-   segundo plano.
+2. **Foreground voice + wake trigger.** With the app visible, Android uses the native Portuguese
+   `SpeechRecognizer` to detect the bare **Jarvis** trigger. The WebView then captures the request and
+   sends it through the Hub's normal voice route; the APK does not receive an OpenAI key or open a
+   direct Realtime session. Configuração → Voz offers **desativado** or **app aberto**. Minimizing or
+   locking the app stops the listener; background wake is not part of the active client. iOS still
+   needs its own native audio implementation.
 3. **Share + biometric unlock.** Share INTO Jarvis (share-sheet target) needs a native share extension
    (iOS) / intent filter (Android); sharing OUT uses `@capacitor/share`. Biometric app-unlock (Face
    ID / fingerprint instead of the passphrase) via a maintained biometric plugin (verify the current

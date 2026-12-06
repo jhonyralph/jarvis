@@ -1,12 +1,13 @@
-# voice service (Hub-only local wake + optional GPT Realtime)
+# voice service (Hub gateway + optional GPT Realtime)
 
-O Hub é o único ingresso de voz desta arquitetura. Instale e execute o listener desta pasta somente
-na máquina que hospeda o Hub; Android, desktop cliente e Runners não devem manter microfone ou wake
-word em segundo plano. O Android pode continuar como cliente manual (texto ou push-to-talk), mas a
-decisão de wake fica no Hub.
+O Hub é a única porta de voz sempre ativa e o gateway central desta arquitetura. Instale e execute o
+listener desta pasta somente na máquina que hospeda o Hub; Android, desktop cliente e Runners não
+devem manter microfone ou wake word em segundo plano. O Android pode detectar o gatilho somente com
+o app aberto, capturar a fala no WebView e encaminhá-la ao Hub; ele não recebe chave de API nem abre
+uma sessão Realtime própria.
 
-The wake decision stays on the Hub machine: the listener only opens a GPT Realtime turn after it has
-heard and locally confirmed the bare Portuguese trigger **Jarvis**. The Realtime session is then
+For the always-on desktop path, the wake decision stays on the Hub machine: its listener only opens a
+GPT Realtime turn after it has heard and locally confirmed the bare Portuguese trigger **Jarvis**. The Realtime session is then
 authenticated with the OpenAI key loaded by the Hub launcher. If the cloud session is unavailable,
 the existing Hub voice delivery remains an explicit operational fallback, with the failure reason
 reported to the Hub instead of being confused with a wake or microphone failure.
@@ -109,9 +110,9 @@ O destino não é inferido pelo listener. O Hub envia a seleção atual em `voic
 explicitamente e não cai no Runner local.
 
 The listener launcher reads `~/.jarvis/hub.env`, so configure `OPENAI_API_KEY` there and restart the
-Hub/listener. The main settings expose the actual Hub Realtime status; Android is a manual client
-(text or push-to-talk) and does not start a native wake listener. The desktop listener reports the
-selected microphone/output and any Realtime fallback in its status.
+Hub/listener. The main settings expose the actual Hub Realtime status; Android's foreground wake
+detector only starts while the APK is visible and sends the captured request through the Hub. The
+desktop listener reports the selected microphone/output and any Realtime fallback in its status.
 
 Relevant environment: `JARVIS_HUB_WS`, `JARVIS_WAKE_SESSION` (=voice), `OPENAI_API_KEY` or
 `JARVIS_OPENAI_API_KEY`, `JARVIS_REALTIME` (=1), `JARVIS_REALTIME_MODEL` (=gpt-realtime-2.1),
