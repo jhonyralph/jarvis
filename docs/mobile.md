@@ -135,7 +135,9 @@ paths. Order below is by value/risk.
   not open a direct Realtime session: after the native wake detector hears the bare **Jarvis** trigger,
   the WebView captures the request and sends the normal voice frame to the Hub.
 - Android detects the bare **Jarvis** trigger with the system `SpeechRecognizer` in `pt-BR` only while
-  the app is visible. The APK exposes two active choices: disabled or app open. Minimizing or locking
+  the app is visible. On Android 13+ the listener requests a segmented recognizer session so ordinary
+  speech does not cause a repeated open/close cycle; incompatible providers fall back to a debounced
+  one-shot session. The APK exposes two active choices: disabled or app open. Minimizing or locking
   the app stops the listener; background/screen-locked wake is intentionally not enabled.
 - The desktop listener keeps the first-stage trigger local, then uses the same GPT Realtime contract
   over an authenticated WebSocket and plays the returned PCM audio on the selected output device.

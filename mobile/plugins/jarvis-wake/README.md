@@ -27,9 +27,9 @@ and these native controls remain available on the Hub without being injected int
 
 2. Open the APK, authenticate against the Hub, and keep the app visible.
 3. In **Configuração → Voz**, select **Com o app aberto** and grant microphone permission. Say
-   **"Jarvis"**, wait for the visual listening indicator, and speak the request. The APK is quiet
-   while it keeps the wake listener armed; the request is routed through the Hub to the currently
-   selected Runner.
+   **"Jarvis"**, wait for the visual listening indicator, and speak the request. The APK does not
+   intentionally play a cue while the wake listener stays armed; the request is routed through the
+   Hub to the currently selected Runner.
 4. Minimize or lock the phone to stop the listener. Reopen the app to start it again when the mode is
    still enabled. The microphone button remains available as explicit push-to-talk.
 
@@ -50,9 +50,12 @@ durations. It does not contain audio, recognized phrases or command text, and it
 
 The Android implementation uses a foreground service (`FOREGROUND_SERVICE` +
 `FOREGROUND_SERVICE_MICROPHONE`) and `RECORD_AUDIO` so the recognizer remains stable while the app is
-visible. The web client starts it with `mode: "foreground"` after authentication and stops it on the
-Capacitor `appStateChange` event when the app is no longer active. Android may show the service
-notification while the listener is active; this is expected and makes microphone use visible.
+visible. On Android 13+ it requests a segmented `SpeechRecognizer` session: ordinary utterances are
+delivered as `onSegmentResults` without reopening the microphone after every phrase. Devices or
+recognizer providers that ignore segmented sessions use a slower, debounced one-shot fallback. The
+web client starts it with `mode: "foreground"` after authentication and stops it on the Capacitor
+`appStateChange` event when the app is no longer active. Android may show the service notification
+while the listener is active; this is expected and makes microphone use visible.
 
 On detection, the service emits the retained `wake` event to the JS bridge. The web client pauses the
 native detector, captures the request with the WebView recorder/VAD, sends it as the normal Hub `voice`

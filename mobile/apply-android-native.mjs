@@ -223,6 +223,10 @@ class JarvisWakeService : Service() {
         private const val CHANNEL_ID = "jarvis_wake_silent_v2"
         private const val DEFAULT_KEYWORD = "Jarvis"
         private const val DEFAULT_MODE = "foreground"
+        private const val SEGMENTED_SESSION_MIN_API = 33
+        private const val NO_WAKE_RESTART_DELAY_MS = 1_200L
+        private const val RECOGNIZER_ERROR_RESTART_DELAY_MS = 1_800L
+        private const val START_EXCEPTION_RESTART_DELAY_MS = 2_500L
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -234,6 +238,8 @@ class JarvisWakeService : Service() {
     private var lastError = ""
     private var speechStartedAt = 0L
     private var lastPartialAt = 0L
+    private var listening = false
+    private var segmentedSession = false
 
     private fun diag(event: String, detail: String = "") {
         JarvisWakeEvents.record(this, "service", event, detail)
@@ -295,7 +301,7 @@ class JarvisWakeService : Service() {
         recognizer?.setRecognitionListener(listener)
         running = true
         lastError = ""
-        diag("listener_armed", "mode=" + mode)
+        diag("listener_armed", "mode=" + mode + ";segmentedApi=" + (Build.VERSION.SDK_INT >= SEGMENTED_SESSION_MIN_API))
         startListening()
         broadcastStatus(true, "")
     }
@@ -312,9 +318,10 @@ class JarvisWakeService : Service() {
         }
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
-        // Android only permits another startListening call after onResults or onError.
-        // Restarting from onEndOfSpeech races the recognizer's terminal callback and
-        // causes the microphone to flicker with ERROR_RECOGNIZER_BUSY/ERROR_CLIENT.
+        // In one-shot mode Android only permits another startListening call after
+        // onResults or onError. In segmented mode, onEndOfSpeech is only a boundary
+        // inside the same recognizer session; restarting there would reintroduce the
+        // microphone flicker this service is trying to avoid.
         override fun onEndOfSpeech() {
             val duration = if (speechStartedAt > 0L) SystemClock.elapsedRealtime() - speechStartedAt else -1L
             diag("end_of_speech", "durationMs=" + duration)
@@ -326,6 +333,8 @@ class JarvisWakeService : Service() {
             // terminal callback. Never re-open the microphone after the service has
             // been stopped for the voice turn.
             if (!running || triggered) return
+            listening = false
+            segmentedSession = false
             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                 lastError = "Permissão de microfone não concedida pelo Android."
                 broadcastStatus(false, lastError)
@@ -334,10 +343,29 @@ class JarvisWakeService : Service() {
                 return
             }
             lastError = recognizerError(error).orEmpty()
-            broadcastStatus(running, lastError)
-            scheduleRestart(650L, "recognizer_error")
+            if (lastError.isNotEmpty()) {
+                broadcastStatus(running, lastError)
+            } else {
+                // ERROR_NO_MATCH (7) and ERROR_SPEECH_TIMEOUT (6) are normal ends
+                // for a wake-word recognizer. They are not a UI/service state change.
+                diag("recognizer_normal_end", "code=" + error)
+            }
+            scheduleRestart(RECOGNIZER_ERROR_RESTART_DELAY_MS, "recognizer_error")
         }
         override fun onEvent(eventType: Int, params: Bundle?) {}
+
+        override fun onSegmentResults(results: Bundle) {
+            if (!running || triggered) return
+            handleRecognitionResults(results, false, "segment_results")
+        }
+
+        override fun onEndOfSegmentedSession() {
+            if (!running || triggered) return
+            listening = false
+            segmentedSession = false
+            diag("segmented_session_end", "")
+            scheduleRestart(RECOGNIZER_ERROR_RESTART_DELAY_MS, "segmented_session_end")
+        }
 
         override fun onPartialResults(results: Bundle?) {
             val now = SystemClock.elapsedRealtime()
@@ -352,21 +380,42 @@ class JarvisWakeService : Service() {
 
         override fun onResults(results: Bundle?) {
             if (!running || triggered) return
-            val heard = recognitionText(results)
-            val command = wakeCommand(heard)
-            diag("final_results", "chars=" + heard.length + ";wake=" + (command != null))
-            if (command != null) {
-                triggered = true
-                finishAfterWake(heard, command)
-                return
+            listening = false
+            if (segmentedSession) {
+                // A provider that ignores EXTRA_SEGMENTED_SESSION falls back to the
+                // ordinary one-shot callback. Keep the fact visible in the report and
+                // use the safe one-shot retry path from this point onward.
+                segmentedSession = false
+                diag("segmented_session_fallback", "callback=onResults")
             }
-            scheduleRestart(350L, "no_wake_result")
+            handleRecognitionResults(results, true, "final_results")
         }
+    }
+
+    private fun handleRecognitionResults(results: Bundle?, terminal: Boolean, event: String) {
+        if (!running || triggered) return
+        val heard = recognitionText(results)
+        val command = wakeCommand(heard)
+        diag(event, "chars=" + heard.length + ";wake=" + (command != null))
+        if (command != null) {
+            triggered = true
+            finishAfterWake(heard, command)
+            return
+        }
+        // A segmented result is not a terminal callback. The same recognizer remains
+        // open and will deliver the next segment without any start/stop sound.
+        if (terminal) scheduleRestart(NO_WAKE_RESTART_DELAY_MS, "no_wake_result")
     }
 
     private fun startListening() {
         if (!running || triggered) return
+        if (listening) {
+            diag("start_ignored", "recognizer=listening")
+            return
+        }
         diag("start_listening_requested", "")
+        val requestSegmentedSession = Build.VERSION.SDK_INT >= SEGMENTED_SESSION_MIN_API
+        segmentedSession = requestSegmentedSession
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
@@ -381,15 +430,28 @@ class JarvisWakeService : Service() {
             // "ei, Charvis"; a very short window drops the wake word before the
             // Android recognizer returns its result and causes needless restarts.
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1_200L)
+            if (requestSegmentedSession) {
+                // Android 13+ can keep one recognizer session alive and deliver
+                // utterances through onSegmentResults instead of reopening the
+                // microphone after every ordinary phrase.
+                putExtra(
+                    RecognizerIntent.EXTRA_SEGMENTED_SESSION,
+                    RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS
+                )
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
+            }
         }
         try {
             recognizer?.startListening(intent)
-            diag("start_listening_called", "")
+            listening = true
+            diag("start_listening_called", "segmented=" + requestSegmentedSession)
         } catch (ex: Exception) {
+            listening = false
+            segmentedSession = false
             lastError = ex.message ?: ex.toString()
             diag("start_listening_failed", "type=" + ex.javaClass.simpleName)
             broadcastStatus(running, lastError)
-            scheduleRestart(1_500L, "start_exception")
+            scheduleRestart(START_EXCEPTION_RESTART_DELAY_MS, "start_exception")
         }
     }
 
@@ -408,7 +470,10 @@ class JarvisWakeService : Service() {
 
     private fun scheduleRestart(delayMs: Long, reason: String) {
         if (!running || triggered) return
-        restart?.let { handler.removeCallbacks(it) }
+        if (restart != null) {
+            diag("restart_ignored", "pending=true;reason=" + reason)
+            return
+        }
         diag("restart_scheduled", "delayMs=" + delayMs + ";reason=" + reason)
         val next = Runnable {
             restart = null
@@ -491,6 +556,8 @@ class JarvisWakeService : Service() {
         val wasActive = running || recognizer != null || restart != null
         if (wasActive) diag("stop_wake", "error=" + error.isNotBlank())
         running = false
+        listening = false
+        segmentedSession = false
         restart?.let { handler.removeCallbacks(it) }
         restart = null
         recognizer?.cancel()
