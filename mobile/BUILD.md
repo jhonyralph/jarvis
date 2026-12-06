@@ -67,12 +67,11 @@ runs `pod install`, so that final dependency step requires macOS; an SPM tree ne
 - **Mic** (voice + wake-word): Android `android/app/src/main/AndroidManifest.xml` →
   `RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS`; iOS `ios/App/App/Info.plist` →
   `NSMicrophoneUsageDescription`.
-- **Wake-word foreground:** Android uses the native Portuguese `SpeechRecognizer` for the app-open
-  trigger and keeps `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MICROPHONE` for the Android service
-  lifecycle. Android 13+ requests a segmented recognizer session so ordinary speech segments do not
-  repeatedly close and reopen the microphone; older or incompatible providers use a debounced
-  one-shot fallback. The active client does not bundle the old `hey_jarvis.onnx` model. iOS still
-  needs `UIBackgroundModes` = audio plus native implementation.
+- **Wake-word foreground:** Android uses local OpenWakeWord + `AudioRecord` for the app-open
+  **Hey Jarvis** trigger and keeps `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MICROPHONE` for the
+  Android service lifecycle. The detector keeps one audio stream open, releases it only for the
+  WebView command capture, and does not send pre-trigger audio to the Hub. iOS still needs
+  `UIBackgroundModes` = audio plus native implementation.
 - **Push (FCM/APNs):** Android → put `google-services.json` (from your Firebase project) in
   `android/app/`; iOS → add the Push Notifications capability in Xcode + upload the APNs key to Firebase.
 - **Biometric:** Android `USE_BIOMETRIC`; iOS `NSFaceIDUsageDescription`.
