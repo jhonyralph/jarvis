@@ -790,7 +790,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onStop() {
+    public void onStop() {
         super.onStop();
         if (!isChangingConfigurations()) {
             stopService(new Intent(this, JarvisWakeService.class));
