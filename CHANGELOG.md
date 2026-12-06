@@ -1,3 +1,10 @@
+## [0.60.7](https://github.com/jhonyralph/jarvis/compare/v0.60.6...v0.60.7) (2026-12-06)
+
+
+### Bug Fixes
+
+* **mobile:** silence Android wake listener ([0355bac](https://github.com/jhonyralph/jarvis/commit/0355bac11be2643711101a3068c6223bb8ec1449))
+
 ## [0.60.6](https://github.com/jhonyralph/jarvis/compare/v0.60.5...v0.60.6) (2026-12-06)
 
 
