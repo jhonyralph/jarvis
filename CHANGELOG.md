@@ -1,3 +1,11 @@
+## [0.60.10](https://github.com/jhonyralph/jarvis/compare/v0.60.9...v0.60.10) (2026-12-06)
+
+
+### Bug Fixes
+
+* **android:** replace speech recognizer wake loop ([1b59235](https://github.com/jhonyralph/jarvis/commit/1b592356c01cb1e31a08d3734b4793a0e6f23458))
+* **android:** use continuous local wake-word detection ([d9ef745](https://github.com/jhonyralph/jarvis/commit/d9ef745ca9e781dcb0b20528fbc4ed3f11dace76))
+
 ## [0.60.9](https://github.com/jhonyralph/jarvis/compare/v0.60.8...v0.60.9) (2026-12-06)
 
 
