@@ -1,3 +1,10 @@
+## [0.60.8](https://github.com/jhonyralph/jarvis/compare/v0.60.7...v0.60.8) (2026-12-06)
+
+
+### Bug Fixes
+
+* **android:** add wake listener diagnostics ([b80d04c](https://github.com/jhonyralph/jarvis/commit/b80d04cd59655729d4049da457e17987eb5a23df))
+
 ## [0.60.7](https://github.com/jhonyralph/jarvis/compare/v0.60.6...v0.60.7) (2026-12-06)
 
 
