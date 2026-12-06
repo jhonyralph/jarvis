@@ -1,3 +1,11 @@
+## [0.60.9](https://github.com/jhonyralph/jarvis/compare/v0.60.8...v0.60.9) (2026-12-06)
+
+
+### Bug Fixes
+
+* **android:** keep wake recognizer session segmented ([29c97c4](https://github.com/jhonyralph/jarvis/commit/29c97c4d8583897e448e3b8102b5257a1de8b1f9))
+* **android:** prevent wake recognizer restart noise ([aed2009](https://github.com/jhonyralph/jarvis/commit/aed20099c1ad0fe7d7160b2ca8de539ba5fcec1a))
+
 ## [0.60.8](https://github.com/jhonyralph/jarvis/compare/v0.60.7...v0.60.8) (2026-12-06)
 
 
