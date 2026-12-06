@@ -154,6 +154,39 @@ class ListenerQueueTest(unittest.TestCase):
             wl.state.clear()
             wl.state.update(prior)
 
+    def test_lease_expirada_localmente_desarma_o_listener(self):
+        prior_state = dict(wl.state)
+        prior_lease = wl._lease_snapshot()
+        try:
+            wl.state.update(armed=True, hubEnabled=True)
+            wl._set_lease("lease-expirada", 7, "active", __import__("time").time() - 1)
+            self.assertTrue(wl._expire_local_lease_if_needed())
+            self.assertIsNone(wl._lease_snapshot()["leaseId"])
+            self.assertFalse(wl.state["armed"])
+            self.assertFalse(wl._expire_local_lease_if_needed())
+        finally:
+            with wl._voice_lease_lock:
+                wl._voice_lease.update(prior_lease)
+            wl.state.clear()
+            wl.state.update(prior_state)
+
+    def test_captura_para_no_primeiro_frame_depois_do_fencing(self):
+        class Stream:
+            def __init__(self):
+                self.reads = 0
+
+            def read(self, _frames):
+                self.reads += 1
+                return np.zeros((wl.FRAME, 1), dtype=np.int16), None
+
+        stream = Stream()
+        with patch.object(wl, "_expire_local_lease_if_needed", return_value=True), patch.object(wl, "_hub_send", return_value=True):
+            pcm, hub_ok, spoke = wl.capture_with_hub(stream, FakeHub())
+        self.assertEqual(stream.reads, 0)
+        self.assertEqual(pcm.size, 0)
+        self.assertFalse(hub_ok)
+        self.assertFalse(spoke)
+
     def test_captura_offline_fica_no_journal_e_temporario_e_removido(self):
         from delivery import DeliveryJournal
         with tempfile.TemporaryDirectory(prefix="jarvis-capture-test-") as directory:
@@ -236,7 +269,13 @@ class ListenerQueueTest(unittest.TestCase):
         wl.capture_with_hub = capture
         wl.send_utterance = lambda ws, pcm, ok: sent.append(pcm.size) or True
         wl.follow_ups = lambda *a, **k: sent.append("follow")
-        wl.run_window(object(), hub, {"runnerId": "pc2", "sessionId": "s1", "at": 0})
+        prior_state = dict(wl.state)
+        try:
+            wl.state["armed"] = True
+            wl.run_window(object(), hub, {"runnerId": "pc2", "sessionId": "s1", "at": 0})
+        finally:
+            wl.state.clear()
+            wl.state.update(prior_state)
         return hub.ws.sent, sent
 
     def test_janela_sem_fala_avisa_o_hub_com_a_sessao(self):

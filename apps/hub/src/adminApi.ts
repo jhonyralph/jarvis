@@ -37,6 +37,14 @@ export interface AdminCtx {
   /** RunnerConn registry (structural: .id / .local / .ws are read) */
   runners: Map<string, { id: string; local: boolean; ws: WebSocket | null }>;
   runnerLabels: Record<string, string>;
+  /** Loopback voice ownership controls. The Hub remains the single authority; the CLI only
+   * transports the same deterministic /voice command used by the web UI. */
+  voiceStatus: () => { state: unknown; devices: unknown[] };
+  voiceCommand: (input: string) => Promise<{ ok: boolean; text: string; errorCode?: string; state: unknown; devices: unknown[] }>;
+  /** Dedicated least-privilege credentials for remote machine-side voice listeners. */
+  mintVoiceToken: (label: string, deviceId?: string) => auth.VoiceTokenResult;
+  listVoiceTokens: () => auth.VoiceTokenPublic[];
+  revokeVoiceToken: (tokenId: string) => boolean;
   /** Pull a runner's current session list (single-flight safe; [] if it stays silent). Injected as a
    *  function rather than the raw waiter map so the admin purge can't clobber the unified view's
    *  in-flight request — both used to share one slot per runner and starve each other. */
@@ -64,6 +72,27 @@ export function startAdminApi(ctx: AdminCtx): void {
     (async () => {
       try {
         if (req.method === "GET" && url === "/admin/status") return json(200, { claimed: auth.isClaimed(), authEnabled: auth.AUTH_ENABLED, devices: auth.listDevices(), invites: auth.listInvites(), guard: guard.stats() });
+        if (req.method === "GET" && url === "/admin/voice") return json(200, ctx.voiceStatus());
+        if (req.method === "POST" && url === "/admin/voice") {
+          const b = await body();
+          const input = typeof b.command === "string" ? b.command : "";
+          if (!input || input.length > 400) return json(400, { ok: false, errorCode: "voice_invalid_command", text: "comando de voz inválido" });
+          return json(200, await ctx.voiceCommand(input));
+        }
+        if (req.method === "GET" && url === "/admin/voice-tokens") return json(200, { tokens: ctx.listVoiceTokens() });
+        if (req.method === "POST" && url === "/admin/voice-token") {
+          const b = await body();
+          const label = typeof b.label === "string" ? b.label : "Listener de voz";
+          const deviceId = typeof b.deviceId === "string" && b.deviceId ? b.deviceId : undefined;
+          try { return json(200, ctx.mintVoiceToken(label, deviceId)); }
+          catch (e) { return json(400, { ok: false, error: String((e as Error)?.message || e).slice(0, 200) }); }
+        }
+        if (req.method === "POST" && url === "/admin/voice-token/revoke") {
+          const b = await body();
+          const tokenId = typeof b.tokenId === "string" ? b.tokenId.trim() : "";
+          if (!tokenId) return json(400, { ok: false, error: "tokenId ausente" });
+          return json(200, { ok: ctx.revokeVoiceToken(tokenId) });
+        }
         if (req.method === "GET" && url === "/admin/claimcode") return json(200, { claimed: auth.isClaimed(), code: auth.isClaimed() ? null : auth.ensureClaimCode() });
         if (req.method === "GET" && url === "/admin/audit") { const n = Number((req.url || "").split("n=")[1]) || 100; return json(200, { audit: auth.readAudit(n) }); }
         if (req.method === "GET" && url === "/admin/update") { return json(200, await updateCheck(ctx.updateRoot, true)); }

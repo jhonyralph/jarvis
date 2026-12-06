@@ -7,7 +7,8 @@ tool bridge routes tasks through the Hub and the returned audio is played on the
 The older Hub voice delivery remains an outage fallback. Detection is suppressed while speaking.
 
 Run:  python wake_listener.py         (Hub must be running on ws://127.0.0.1:4577)
-Env:  JARVIS_HUB_WS, JARVIS_WAKE_SESSION(=voice), OPENAI_API_KEY/JARVIS_OPENAI_API_KEY,
+Env:  JARVIS_HUB_WS, JARVIS_VOICE_TOKEN (dedicated remote-listener token),
+      JARVIS_WAKE_SESSION(=voice), OPENAI_API_KEY/JARVIS_OPENAI_API_KEY,
       JARVIS_REALTIME(=1), JARVIS_REALTIME_MODEL, JARVIS_REALTIME_VOICE,
       JARVIS_REALTIME_TIMEOUT, JARVIS_REALTIME_TOOL_TIMEOUT, JARVIS_WAKE_LANG(=pt),
       JARVIS_WAKE_VAD(=0.5), JARVIS_WAKE_CUSTOM_VERIFY_TIMEOUT(=4),
@@ -31,6 +32,7 @@ import time
 import traceback
 import unicodedata
 import wave
+import socket
 from collections import deque
 
 # OpenBLAS (numpy/scipy) reserva um buffer POR NUCLEO ao ser importado: ~750 MB de memoria
@@ -46,6 +48,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from delivery import DeliveryJournal, clean_processing_audio  # noqa: E402
 
 HUB_WS = os.environ.get("JARVIS_HUB_WS", "ws://127.0.0.1:4577")
+VOICE_DEVICE_ID = os.environ.get("JARVIS_VOICE_DEVICE_ID", "").strip() or f"desktop:{socket.gethostname()}"
+VOICE_DEVICE_LABEL = os.environ.get("JARVIS_VOICE_DEVICE_LABEL", "").strip() or socket.gethostname()
+VOICE_AUTH_TOKEN = os.environ.get("JARVIS_VOICE_TOKEN", "").strip()
 
 # O gatilho é deliberadamente único. Não existe um modelo universal confiável
 # para nomes arbitrários; VAD + STT local valida “Jarvis” em português e evita
@@ -253,7 +258,7 @@ def heard_wake_word(text: str, model: str | None = None, phrase: str | None = No
 _NOT_A_MIC = ("mapeador", "mapper", "driver de captura", "primary sound capture", "mixagem", "stereo mix",
               "loopback", "what u hear", "o que voce ouve")
 
-state = {"armed": True, "speaking": False}
+state = {"armed": False, "hubEnabled": False, "speaking": False}
 # Microfone como o Hub o enxerga (wake_status). "error" carrega a mensagem do PortAudio.
 mic = {"status": "unknown", "error": None, "device": None}
 # Dispositivo aberto agora (indice do PortAudio; None = padrao do Windows) e o nome dele.
@@ -282,6 +287,42 @@ _realtime_replies_lock = threading.Lock()
 # `tts_played` correspondente antes de abrir uma continuação; assim o Realtime não cria uma segunda
 # fila local nem deixa a captura disputar o alto-falante central.
 _realtime_audio_replies: dict[str, dict] = {}
+_voice_lease = {"leaseId": None, "epoch": None, "state": "none", "lastRenewAt": 0.0, "expiresAt": 0.0}
+_voice_lease_lock = threading.Lock()
+
+
+def _lease_snapshot() -> dict:
+    with _voice_lease_lock:
+        return dict(_voice_lease)
+
+
+def _set_lease(lease_id=None, epoch=None, lease_state="none", expires_at=None) -> None:
+    with _voice_lease_lock:
+        _voice_lease.update(
+            leaseId=lease_id,
+            epoch=epoch,
+            state=lease_state,
+            lastRenewAt=time.time() if lease_id else 0.0,
+            expiresAt=float(expires_at or 0.0) if lease_id else 0.0,
+        )
+    state["armed"] = bool(lease_id and lease_state == "active" and state.get("hubEnabled"))
+
+
+def _lease_is_expired(now=None) -> bool:
+    current = _lease_snapshot()
+    expires_at = float(current.get("expiresAt") or 0.0)
+    return bool(current.get("leaseId") and expires_at > 0 and (time.time() if now is None else now) >= expires_at)
+
+
+def _expire_local_lease_if_needed() -> bool:
+    if not _lease_is_expired():
+        return False
+    current = _lease_snapshot()
+    print("[wake] lease expirado localmente; desarmando captura", flush=True)
+    _set_lease()
+    wake_log(_ws_holder.get("ws"), "lease_expired_local", leaseId=current.get("leaseId"), epoch=current.get("epoch"))
+    send_status()
+    return True
 
 
 def send_status():
@@ -289,12 +330,9 @@ def send_status():
     ws = _ws_holder["ws"]
     if not ws:
         return
-    try:
-        ws.send(json.dumps({"t": "wake_status", "mic": mic["status"], "error": mic["error"], "device": mic["device"],
-                            "wakeModel": WAKE_NAME, "wakeMode": WAKE_MODE, "wakePhrase": wake_phrase(), "wakeRestarting": bool(_wake_model_change),
-                            "output": _output, "devices": _devices, "delivery": _delivery.status() if _delivery else {}, "wakeToken": _wake_token()}))
-    except Exception:
-        pass
+    _hub_send(ws, {"t": "wake_status", "mic": mic["status"], "error": mic["error"], "device": mic["device"],
+                   "wakeModel": WAKE_NAME, "wakeMode": WAKE_MODE, "wakePhrase": wake_phrase(), "wakeRestarting": bool(_wake_model_change),
+                   "output": _output, "devices": _devices, "delivery": _delivery.status() if _delivery else {}})
 
 
 def set_mic(status: str, error: str | None = None, device: str | None = None):
@@ -309,13 +347,26 @@ def set_mic(status: str, error: str | None = None, device: str | None = None):
 def start_ws():
     import websocket  # websocket-client
 
+    def send_hello(ws):
+        ws.send(json.dumps({"t": "wake_hello", "deviceId": VOICE_DEVICE_ID, "label": VOICE_DEVICE_LABEL,
+                            "kind": "desktop", "capabilities": {"wake": True, "capture": True,
+                            "foregroundOnly": False, "realtimeClient": True},
+                            **({} if VOICE_AUTH_TOKEN else {"wakeToken": _wake_token()})}))
+        if WINDOW:
+            _hub_send(ws, {"t": "speech_caps", "queue": 1, **({} if VOICE_AUTH_TOKEN else {"wakeToken": _wake_token()})})
+
     def on_open(ws):
         _ws_holder["ws"] = ws
-        ws.send(json.dumps({"t": "wake_hello", "wakeToken": _wake_token()}))
-        if WINDOW:
-            ws.send(json.dumps({"t": "speech_caps", "queue": 1, "wakeToken": _wake_token()}))
-        print("[wake] connected to hub", flush=True)
-        send_status()
+        _set_lease()
+        state["hubEnabled"] = False
+        if VOICE_AUTH_TOKEN:
+            ws.send(json.dumps({"t": "voice_auth", "token": VOICE_AUTH_TOKEN,
+                                "deviceId": VOICE_DEVICE_ID, "label": VOICE_DEVICE_LABEL}))
+            print("[wake] connected to hub; authenticating dedicated listener token", flush=True)
+        else:
+            send_hello(ws)
+            print("[wake] connected to hub", flush=True)
+            send_status()
 
     def on_message(ws, raw):
         global DEVICE, _device_change, _output_device, _wake_model_change
@@ -324,7 +375,15 @@ def start_ws():
         except Exception:
             return
         t = m.get("t")
-        if t == "tts" and m.get("audio"):
+        if t == "voice_auth_ok":
+            send_hello(ws)
+            print("[wake] dedicated listener authenticated", flush=True)
+            send_status()
+        elif t == "voice_auth_error":
+            print("[wake] listener authentication failed: " + str(m.get("error") or "erro desconhecido"), flush=True)
+            state["hubEnabled"] = False
+            state["armed"] = False
+        elif t == "tts" and m.get("audio"):
             # Fila + thread propria: tocar aqui (sd.wait) bloqueava a thread do WebSocket — sem ping,
             # sem receber nada — durante toda a fala.
             _play_q.put(m)
@@ -393,6 +452,33 @@ def start_ws():
                     _device_change = True  # applied between captures, never while writing a clip
                 raw_output = str(devices.get("output") or "").strip()
                 _output_device = int(raw_output) if raw_output.isdigit() else (raw_output or None)
+        elif t == "voice_lease_offer":
+            lease = m.get("lease") or {}
+            lease_id = str(lease.get("leaseId") or "")
+            epoch = lease.get("epoch")
+            expires_at_ms = lease.get("expiresAt")
+            expires_at = float(expires_at_ms) / 1000.0 if isinstance(expires_at_ms, (int, float)) and float(expires_at_ms) > 0 else 0.0
+            if lease_id and isinstance(epoch, int) and epoch >= 0 and expires_at > time.time() and str(lease.get("deviceId") or "") == VOICE_DEVICE_ID and str(lease.get("state") or "") == "active":
+                _set_lease(lease_id, epoch, "active", expires_at)
+                _hub_send(ws, {"t": "voice_lease_ack", "leaseId": lease_id, "epoch": epoch, "state": "active"})
+                send_status()
+        elif t == "voice_lease_revoke":
+            lease_id = str(m.get("leaseId") or "")
+            epoch = m.get("epoch")
+            current = _lease_snapshot()
+            if lease_id and isinstance(epoch, int) and current.get("leaseId") == lease_id and current.get("epoch") == epoch:
+                state["armed"] = False
+                _hub_send(ws, {"t": "voice_lease_ack", "leaseId": lease_id, "epoch": epoch, "state": "draining"})
+                _set_lease()
+                send_status()
+        elif t == "voice_error":
+            # A lease timeout/epoch rejection is a fencing event, not a transient microphone error.
+            # Clear the local lease immediately; otherwise this process would keep capturing and
+            # retrying frames that the Hub must reject while a failover listener is already active.
+            code = str(m.get("errorCode") or "")
+            if code in {"voice_lease_expired", "voice_transfer_in_progress"} and _lease_snapshot().get("leaseId"):
+                _set_lease()
+                send_status()
         elif t == "voice_window":
             if state.get("conversationEnded"):
                 _hub_send(run, {"t": "tts_window_closed", "runnerId": m.get("runnerId"), "sessionId": m.get("sessionId")})
@@ -415,13 +501,18 @@ def start_ws():
         elif t == "wake_verify_result":
             _verify_event(m)
         elif t == "wake_state":
-            armed = bool(m.get("enabled", True))
+            state["hubEnabled"] = bool(m.get("enabled", False))
+            current = _lease_snapshot()
+            armed = bool(current.get("leaseId") and current.get("state") == "active" and state["hubEnabled"])
             if armed != state["armed"]:
                 print(f"[wake] armed={armed}", flush=True)
             state["armed"] = armed
 
     def on_close(ws, *_):
         _ws_holder["ws"] = None
+        _set_lease()
+        state["hubEnabled"] = False
+        state["armed"] = False
 
     def run():
         while True:
@@ -440,6 +531,10 @@ def start_ws():
 
     def retry_delivery():
         while True:
+            _expire_local_lease_if_needed()
+            current = _lease_snapshot()
+            if current.get("leaseId") and current.get("state") == "active":
+                _hub_send(run, {"t": "voice_lease_renew", "leaseId": current["leaseId"], "epoch": current["epoch"]})
             if _delivery:
                 try:
                     _delivery.flush(lambda message: _hub_send(run, message))
@@ -655,11 +750,8 @@ def _ack_played(qid, status="completed", error=None, flow_id=None, rid=None):
                 pending["error"] = error
                 pending["event"].set()
     if qid and _ws_holder["ws"]:
-        try:
-            _ws_holder["ws"].send(json.dumps({"t": "tts_played", "qid": qid, "status": status, "error": error,
-                                               "flowId": flow_id, "rid": rid, "wakeToken": _wake_token()}))
-        except Exception:
-            pass
+        _hub_send(_ws_holder["ws"], {"t": "tts_played", "qid": qid, "status": status, "error": error,
+                                     "flowId": flow_id, "rid": rid})
 
 
 def play_one(m):
@@ -673,13 +765,13 @@ def play_one(m):
         _output.update(status="playing", error=None)
         if _ws_holder["ws"]:
             try:
-                _ws_holder["ws"].send(json.dumps({"t": "tts_started", "qid": qid, "vtid": m.get("vtid"),
-                                                   "flowId": m.get("flowId"), "rid": rid, "wakeToken": _wake_token()}))
+                _hub_send(_ws_holder["ws"], {"t": "tts_started", "qid": qid, "vtid": m.get("vtid"),
+                                              "flowId": m.get("flowId"), "rid": rid})
                 timing = _client_timings.pop(m.get("vtid"), None)
                 if timing:
-                    _ws_holder["ws"].send(json.dumps({"t": "voice_client", "vtid": m["vtid"], "recMs": timing["recMs"],
-                                                    "encodeMs": timing.get("encodeMs", 0),
-                                                    "stopToFirstAudioMs": round((time.time() - timing["stopAt"]) * 1000), "wakeToken": _wake_token()}))
+                    _hub_send(_ws_holder["ws"], {"t": "voice_client", "vtid": m["vtid"], "recMs": timing["recMs"],
+                                                 "encodeMs": timing.get("encodeMs", 0),
+                                                 "stopToFirstAudioMs": round((time.time() - timing["stopAt"]) * 1000)})
             except Exception:
                 pass
     error = None
@@ -827,10 +919,18 @@ def _stream_event(m):
 
 
 def _hub_send(ws, obj) -> bool:
-    if not ws.ws:
+    transport = getattr(ws, "ws", None) or (ws if hasattr(ws, "send") else None)
+    if not transport:
         return False
     try:
-        ws.ws.send(json.dumps({**obj, "wakeToken": _wake_token()}))
+        payload = dict(obj)
+        current = _lease_snapshot()
+        if current.get("leaseId") and current.get("state") in ("active", "draining"):
+            payload.setdefault("leaseId", current["leaseId"])
+            payload.setdefault("epoch", current["epoch"])
+        if not VOICE_AUTH_TOKEN:
+            payload["wakeToken"] = _wake_token()
+        transport.send(json.dumps(payload))
         return True
     except Exception:
         return False
@@ -924,6 +1024,9 @@ def capture_with_hub(stream, ws, follow_up=False, no_speech_secs=6.0):
     no_speech_frames = int(no_speech_secs * SR / FRAME)
     interrupted = False
     for i in range(max_frames):
+        if _expire_local_lease_if_needed() or not state.get("armed"):
+            interrupted = True
+            break
         block, _ = stream.read(FRAME)
         if follow_up and (state["speaking"] or state.get("conversationEnded")):
             # A resposta comecou a tocar: o que entrasse daqui em diante seria a voz do proprio Jarvis.
@@ -1185,6 +1288,9 @@ def verify_wake(stream, ws, clip: np.ndarray, force: bool = False):
         return "sem_hub", "", 0
     deadline = t0 + (CUSTOM_VERIFY_TIMEOUT if custom or force else VERIFY_TIMEOUT)
     while not _verify["event"].is_set() and time.time() < deadline:
+        if _expire_local_lease_if_needed() or not state.get("armed"):
+            _verify["id"] = None
+            return "desarmado", "", int((time.time() - t0) * 1000)
         try:
             stream.read(FRAME)  # o microfone segue fluindo; o que entra antes do bipe nao e o pedido
         except Exception:
@@ -1363,6 +1469,9 @@ def listen_and_send(stream, ws):
     state["conversationEnded"] = False
     chime(CHIME_LISTEN, stream)
     pcm, hub_ok, spoke = capture_with_hub(stream, ws)
+    if not state.get("armed"):
+        wake_log(ws, "capture_cancelled", reason="desarmado")
+        return False
     if not spoke or pcm.size < SR // 2:  # ninguem falou / < 0.5 s -> ruido
         chime(CHIME_MISS)
         wake_log(ws, "miss", secs=round(pcm.size / SR, 1))
@@ -1381,6 +1490,9 @@ def run_window(stream, ws, w):
     wake_log(ws, "window", reason="aberta")
     chime(CHIME_WINDOW, stream)
     pcm, hub_ok, spoke = capture_with_hub(stream, ws, follow_up=True, no_speech_secs=WINDOW_SECS)
+    if not state.get("armed"):
+        close_window(ws, w, "desarmado")
+        return
     end = _last_capture.get("end") or ""
     if not spoke or pcm.size < SR // 2:
         if end == "resposta_tocou":

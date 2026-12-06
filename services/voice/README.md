@@ -1,10 +1,14 @@
 # voice service (Hub gateway + optional GPT Realtime)
 
-O Hub é a única porta de voz sempre ativa e o gateway central desta arquitetura. Instale e execute o
-listener desta pasta somente na máquina que hospeda o Hub; Android, desktop cliente e Runners não
-devem manter microfone ou wake word em segundo plano. O Android pode detectar o gatilho somente com
-o app aberto, capturar a fala no WebView e encaminhá-la ao Hub; ele não recebe chave de API nem abre
-uma sessão Realtime própria.
+O Hub é a autoridade da escuta, mas o processo listener pode rodar no próprio Hub ou em um computador
+autorizado. Só existe um lease ativo por instalação: o Hub faz a seleção, a transferência com drain e
+o failover; o Runner que executa a tarefa é uma configuração independente. Um computador remoto usa
+um token dedicado criado no host (`jarvis voice-token`), armazenado no Hub somente como hash e
+limitado ao protocolo de voz. Ele não autentica a UI nem recebe o estado das sessões.
+
+O Android fica para a fase seguinte e deverá entrar no mesmo contrato de ownership, em vez de manter
+um segundo listener concorrente. O listener desta pasta é o caminho para computadores; clientes
+desktop não selecionados continuam sendo superfícies manuais (texto/push-to-talk).
 
 For the always-on desktop path, the wake decision stays on the Hub machine: its listener only opens a
 GPT Realtime turn after it has heard and locally confirmed the bare Portuguese trigger **Jarvis**. The Realtime session is then
@@ -110,9 +114,19 @@ O destino não é inferido pelo listener. O Hub envia a seleção atual em `voic
 explicitamente e não cai no Runner local.
 
 The listener launcher reads `~/.jarvis/hub.env`, so configure `OPENAI_API_KEY` there and restart the
-Hub/listener. The main settings expose the actual Hub Realtime status; Android's foreground wake
-detector only starts while the APK is visible and sends the captured request through the Hub. The
-desktop listener reports the selected microphone/output and any Realtime fallback in its status.
+Hub/listener. For the Hub host, the launcher can use the per-boot `~/.jarvis/wake-token`. For a
+remote computer, set the one-time token printed by `jarvis voice-token`:
+
+```bash
+export JARVIS_VOICE_TOKEN='token-impresso-uma-vez'
+export JARVIS_VOICE_DEVICE_ID='desktop:computador-da-sala'
+python wake_listener.py
+```
+
+The token handshake is separate from ownership. After registration, authorize the `deviceId` in the
+voice settings or with `/voice allow <deviceId>`; only then can the Hub offer a lease. The main
+settings expose the selected listener, lease epoch and health. Android's foreground wake detector is
+not part of this computer-first phase.
 
 Relevant environment: `JARVIS_HUB_WS`, `JARVIS_WAKE_SESSION` (=voice), `OPENAI_API_KEY` or
 `JARVIS_OPENAI_API_KEY`, `JARVIS_REALTIME` (=1), `JARVIS_REALTIME_MODEL` (=gpt-realtime-2.1),

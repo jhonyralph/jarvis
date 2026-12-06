@@ -1,6 +1,6 @@
 /** Provider-neutral managed-turn lifecycle shared by the embedded Hub and every remote Runner. */
 import { randomUUID } from "node:crypto";
-import type { ContextActor, ContextManifest } from "@jarvis/protocol";
+import type { ContextActor, ContextManifest, PermissionMode } from "@jarvis/protocol";
 
 export interface TurnSessionRef { agent: string; cwd: string; }
 
@@ -168,6 +168,8 @@ export interface ManagedTurnInput {
   model?: string;
   effort?: string;
   fastMode?: boolean;
+  /** Optional per-turn permission override, used by the Hub orchestrator for risky voice plans. */
+  permissionMode?: PermissionMode;
   speaker?: string;
   images?: string[];
   files?: Array<{ name: string; content?: string }>;

@@ -63,6 +63,11 @@ export interface User { id: string; role: Role; name: string; createdAt: number;
 export interface Device { id: string; userId: string; label: string; tokenHash: string; createdAt: number; lastSeen: number; ip?: string; ua?: string; expiresAt?: number; }
 export interface Invite { id: string; codeHash: string; label?: string; role: Role; runners: string[]; expiresAt: number; deviceTtlSec?: number; createdBy: string; createdAt: number; usedAt?: number; usedBy?: string; }
 export interface RunnerToken { runnerId: string; label: string; tokenHash: string; createdAt: number; lastSeen: number; bound?: boolean; }
+/** Dedicated credential for a machine-side voice listener. It cannot authenticate a browser or a Runner. */
+export interface VoiceToken { id: string; label: string; tokenHash: string; createdAt: number; lastSeen: number; deviceId?: string; revokedAt?: number; }
+export type VoiceTokenPublic = Omit<VoiceToken, "tokenHash">;
+export interface VoiceTokenResult { token: string; tokenId: string; label: string; deviceId?: string; }
+export interface VoiceTokenPrincipal { tokenId: string; label: string; deviceId?: string; }
 interface AuthData {
   version: 1;
   claimed: boolean;
@@ -71,19 +76,20 @@ interface AuthData {
   devices: Device[];
   invites: Invite[];
   runnerTokens: RunnerToken[];
+  voiceTokens: VoiceToken[];
   grants: Record<string, string[]>; // userId -> allowed runnerIds (members only)
   passSalt?: string; // owner passphrase (2nd factor), scrypt
   passHash?: string;
 }
 
 function fresh(): AuthData {
-  return { version: 1, claimed: false, users: [], devices: [], invites: [], runnerTokens: [], grants: {} };
+  return { version: 1, claimed: false, users: [], devices: [], invites: [], runnerTokens: [], voiceTokens: [], grants: {} };
 }
 function load(): AuthData {
   try {
     const d = JSON.parse(readFileSync(AUTH_FILE, "utf8")) as AuthData;
     // tolerate older/partial files
-    return { ...fresh(), ...d, grants: d.grants || {} };
+    return { ...fresh(), ...d, voiceTokens: Array.isArray(d.voiceTokens) ? d.voiceTokens : [], grants: d.grants || {} };
   } catch { return fresh(); }
 }
 function save(d: AuthData): void { writeJsonAtomic(AUTH_FILE, d, { pretty: true }); secureFile(AUTH_FILE); secureFile(`${AUTH_FILE}.bak`); }
@@ -438,6 +444,60 @@ export function revokeRunnerToken(runnerId: string): boolean {
   data.runnerTokens = data.runnerTokens.filter((r) => r.runnerId !== runnerId);
   if (data.runnerTokens.length !== before) { save(data); return true; }
   return false;
+}
+
+// ---- machine-side voice listener tokens ----
+function validVoiceDeviceId(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(value);
+}
+
+/** Mint a least-privilege token for `wake_listener.py`. The plaintext is returned once only. */
+export function mintVoiceToken(label: string, deviceId?: string): VoiceTokenResult {
+  const clean = cleanLabel(label, "Listener de voz");
+  if (deviceId !== undefined && !validVoiceDeviceId(deviceId)) throw new Error("deviceId de voz inválido");
+  const token = newToken();
+  const record: VoiceToken = { id: newId(), label: clean, tokenHash: sha(token), createdAt: Date.now(), lastSeen: 0, ...(deviceId ? { deviceId } : {}) };
+  data.voiceTokens.push(record);
+  save(data);
+  audit("voice_token_minted", { detail: `${record.id} "${record.label}"${record.deviceId ? ` · ${record.deviceId}` : " · aguardando vínculo"}` });
+  return { token, tokenId: record.id, label: record.label, deviceId: record.deviceId };
+}
+
+/** Authenticate a dedicated listener token without creating a general device principal. */
+export function authenticateVoiceToken(token: string, meta?: { ip?: string }): VoiceTokenPrincipal | null {
+  if (typeof token !== "string" || !token) return null;
+  const record = data.voiceTokens.find((item) => hashEq(item.tokenHash, sha(token)) && !item.revokedAt);
+  if (!record) return null;
+  record.lastSeen = Date.now();
+  save(data);
+  return { tokenId: record.id, label: record.label, deviceId: record.deviceId };
+}
+
+/** Bind an unbound token to one stable listener identity. A bound token can never move silently. */
+export function bindVoiceToken(tokenId: string, deviceId: string): VoiceTokenPrincipal | null {
+  if (!validVoiceDeviceId(deviceId)) return null;
+  const record = data.voiceTokens.find((item) => item.id === tokenId && !item.revokedAt);
+  if (!record) return null;
+  if (record.deviceId && record.deviceId !== deviceId) return null;
+  if (!record.deviceId) {
+    record.deviceId = deviceId;
+    save(data);
+    audit("voice_token_bound", { detail: `${record.id} -> ${deviceId}` });
+  }
+  return { tokenId: record.id, label: record.label, deviceId: record.deviceId };
+}
+
+export function listVoiceTokens(): VoiceTokenPublic[] {
+  return data.voiceTokens.map(({ tokenHash, ...publicToken }) => publicToken);
+}
+
+export function revokeVoiceToken(tokenId: string): boolean {
+  const record = data.voiceTokens.find((item) => item.id === tokenId && !item.revokedAt);
+  if (!record) return false;
+  record.revokedAt = Date.now();
+  save(data);
+  audit("voice_token_revoked", { detail: `${record.id} "${record.label}"` });
+  return true;
 }
 
 // ---- owner passphrase (optional 2nd factor) ----

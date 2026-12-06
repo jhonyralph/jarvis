@@ -58,7 +58,7 @@ import { parseVoiceIntent } from "./voiceIntent.js";
 import { Store, updateCheck, updateApply, updateRollback, restartService, repoRemoteUrl, repoCommit, repoVersion, runnerUpdateDeliveryDecision, runnerUpdateTargetDecision, commitContains, readProjectFile, listDirectoryAsync, writeJsonAtomic, readJson, cleanupOrphanBackups, RoutineStore, routineNeedsOwner, scheduleLabel, validateCron, createSeenSet, filterForDispatch, MemoryStore, classifyMemoryText, projectMemoryKey, StagingStore, buildRefinePrompt, parseRefine, Metrics, VERSION, AGENT_EVENT_SCHEMA_VERSION, buildRelevancePrompt, parseRelevanceVerdict, buildVoicePreflightPrompt, parseVoicePreflight, listCommandsPublic, expandCommand, cmdAgentOf, listNativeCatalog, collectNativeCatalogFiles, nativeSourceId, listMentionFiles, expandBang, previewMemoryAppend, applyMemoryAppend, MemoryProvenanceStore, ContextManifestStore, buildContextManifest, buildTurnAttachments, touchedFilesFromMessages, fileDiffFromMessages, UsageLedger, ExecutionStore, ExecutionTracker, ManagedWorktreeManager, isProviderExecutionEvent, redactProviderExecutionActivity, EXECUTION_ADAPTER_PROFILES, loadAdaptivePolicyDocument, saveAdaptivePolicyDocument, normalizeAdaptivePolicyDocument, resolveAdaptivePolicy, decideMemoryWrite, decideAdaptiveRun, mergeAdaptiveManagedPolicy, adaptiveApprovalVoiceCommand, createAdaptiveApprovalRequest, explainAdaptivePolicy, upsertAdaptivePolicyScope, removeAdaptivePolicyScope, pendingActivityReplay, buildCouncilPlan, COUNCIL_MODES, SOLUTION_WORKSPACE_MODES, formatCouncilFinalMessage, formatCouncilRequestMessage, managedChildExecutionId, managedPhaseExecutionId, buildTournamentPlan, parseJudgeScores, selectTournamentWinner, formatTournamentFinalMessage, tournamentCandidateResults, parseWorkflowFromSkill, normalizeWorkflowDefinition, workflowToFile, workflowFromFile, dedupeWorkflowsById, WorkflowRunStore, ProjectTaskBindingStore, TaskMetaStore, parseTaskInput, parseFeatureTask, projectKeyFor, resolveTaskSource, resolveFeaturesRoot, listTasksFromMcp, loadTaskMcpConfig, taskMcpConfigFile, LocalTaskCache, formatParallelRunsLine, createTaskViaMcp, listProviderTasks, listProviderStates, windowsUpdaterBody, featureFileContent, featureFileName, validateTaskMcpServerInput, writeTaskMcpConfig, describeTaskMcpServers, TASK_MCP_SCHEMA_VERSION, TaskConnectionStore, resolveTaskConnection, publicTaskConnections, remoteMismatchWarning, remoteCheckApplies, fetchProviderIdentity, searchProviderTasks, getProviderTask, createProviderTask, TASK_PROVIDERS, SecretVault, secretNameFor, createRun, markStep, advanceRun, jumpToStep, focusStep, attachEvidence, setRunTask, linkSession, summarizeRun, normalizeTaskRef, taskLabel, parseStepDirectives, applyStepDirectives, buildWorkflowSteering, type WorkflowRun, type RunStepState, type MarkedBy, runDebate, mergeActiveRunSessions, trimMessageActivity, attachPartialTurn, turnProducedWork, ACTIVITY_PAGE_DEFAULT, clampDebateRounds, buildDebateOpeningPrompt, buildDebateRebuttalPrompt, buildDebateJudgePrompt, buildDebateSynthesisPrompt, parseDebateVerdict, formatDebateRoundMessage, formatDebateFinalMessage, DEBATE_INTERJECTION_MAX_CHARS, buildSessionBriefingBlock, pruneStoredBriefings, SESSION_BRIEFING_MAX_CHARS, SESSION_BRIEFING_MAX_PER_SESSION, SESSION_BRIEFING_TTL_MS, type StoredSessionBriefing, resolveEffortLevel, normalizeEffortLevel, type EffortLevel, type DebateDebater, type DebaterResponse, type DebateVerdict, TerminalManager, type TournamentCompetitor, type TournamentCandidateResult, type ManagedTaskState, readCanonicalFramework, materializeFramework, pruneFrameworkResidue, writeFrameworkFile, deleteFrameworkFile, deleteFrameworkFolder, importFrameworkFromNative, installFrameworkStarterPack, starterFrameworkFiles, collectNativeFrameworkFiles, frameworkRoot, normalizeFrameworkPreference, FrameworkProvenanceStore, type FrameworkPreference, type FrameworkManifest, type CouncilMode, type SolutionWorkspaceMode, type ExecutionAdapterId, type ManagedExecutionPlan, type ManagedExecutionPolicyInput, type Routine, type AdaptivePolicyDocument, type AdaptiveApprovalRequest, type PolicyScope, type MemoryAppendPreview, parseTaskSourceCommand, planTaskSourceCommand, formatTaskSourceConfirmation, resolveFanoutTasks, fanoutConfirmText, fanoutSeedMessage, fanoutParentMessage, type FanoutResolution, MachineSampler, nativeHistoryAsync, searchNativeAsync } from "@jarvis/core";
 import { QueueBlockRegistry, readPackDir, packDirLabel, pendingInstructions, buildInstructionsSteering, buildInventory, scanFramework, validateFramework, unzip, extractFrameworkFiles, buildImportPreview, applyFrameworkImport, parseGithubSpec, fetchGithubFramework, FrameworkSourceStore, githubSourceId, zipSourceId, hashFrameworkFiles, AgentAvailabilityStore, nextLocalMidnight, buildPackIndex, packTemplateFiles, zipStore, checkConformance, PACK_TEMPLATE_FILENAME, type FrameworkFile, type GithubSpec, type FrameworkSourceType, type PackManifest, type PackRef } from "@jarvis/core";
 import { embed, embedOne } from "./embed.js";
-import { RUNNER_PROTOCOL_VERSION, RUNNER_CAPABILITY_SINCE, isExecutionState, isPersonalClientMessage, type ContextActor, type ContextManifest, type RunnerInfo, type ExecutionEvent, type ExecutionNode, type ExecutionState, type ExecutionManifestEntry } from "@jarvis/protocol";
+import { RUNNER_PROTOCOL_VERSION, RUNNER_CAPABILITY_SINCE, isExecutionState, isPersonalClientMessage, type ContextActor, type ContextManifest, type RunnerInfo, type ExecutionEvent, type ExecutionNode, type ExecutionState, type ExecutionManifestEntry, type VoiceOwnershipState } from "@jarvis/protocol";
 import * as auth from "./auth.js";
 import { writeProjectFile, searchProjectFiles, WorkspaceService } from "@jarvis/core";
 import { createFileEditRouter, type FileEditPendingMeta } from "./fileEdit.js";
@@ -85,6 +85,9 @@ import { buildAskPrompt, parseAskQuestions, askShape, summarizeAskOutcome, type 
 import { ExecutionOwnershipStore } from "./executionOwnership.js";
 import { PendingRequestRegistry, SessionDispatchReservations, remoteErrorRoute, type PendingRequest, type SessionDispatchLease } from "./sessionIsolation.js";
 import { VoiceIngressRegistry, resolveVoiceTarget, realtimeFailureCode, isVoiceFlowErrorCode, VOICE_TARGET_POLICY, type VoiceDispatchTarget, type VoiceFlowErrorCode } from "./voiceIngress.js";
+import { VoiceOwnershipController } from "./voiceOwnership.js";
+import { parseVoiceOwnershipCommand, type VoiceOwnershipCommand } from "./voiceOwnershipCommands.js";
+import { buildVoiceOrchestrationContext, defaultVoiceSkills, permissionModeForVoicePlan, voicePlanMessage } from "./voiceOrchestrator.js";
 
 // Fases do boot. Até o `listen` o Hub não atende nada, e em produção isso já levou de 85 a 190 s sem
 // registro de onde o tempo foi (análise de 2026-10-07). Cada marca guarda os ms desde o início do
@@ -913,6 +916,15 @@ voiceCfg.wakeModel = "jarvis";
 voiceCfg.wakeMode = "custom_stt";
 voiceCfg.wakePhrase = "Jarvis";
 function saveVoiceCfg(): void { try { writeJsonAtomic(VOICE_CFG_FILE, voiceCfg, { pretty: true }); } catch { /* ignore */ } }
+const VOICE_OWNERSHIP_FILE = join(JARVIS_DIR, "voice-ownership.json");
+const voiceOwnership = new VoiceOwnershipController({
+  store: {
+    load: () => readJson<VoiceOwnershipState | undefined>(VOICE_OWNERSHIP_FILE, undefined),
+    save: (state) => writeJsonAtomic(VOICE_OWNERSHIP_FILE, state, { pretty: true }),
+  },
+});
+const voiceBoot = voiceOwnership.reinitializeOnBoot();
+if (!voiceBoot.ok) log.error("voice_ownership_boot_failed", { errorCode: voiceBoot.errorCode });
 // VOZ-00 F1: idioma de escuta (RN-H3) e rigor do portão (RN-C5). Sempre normalizados na LEITURA — o
 // arquivo pode vir de uma versão antiga (só `relevance`) ou editado à mão.
 const voiceListen = () => normalizeListenConfig(voiceCfg.listen);
@@ -1317,6 +1329,10 @@ const wakeClients = new Set<WebSocket>();
 let selectedVoiceRunnerId: string | undefined;
 const voiceIngress = new VoiceIngressRegistry({ onEvent: (event) => log.info("voice_flow", { ...event }) });
 const wakeListenerLeases = new WeakMap<WebSocket, string>();
+const wakeDeviceIds = new WeakMap<WebSocket, string>();
+const wakeLeaseSockets = new WeakMap<WebSocket, { leaseId: string; epoch: number }>();
+const wakeDeviceSockets = new Map<string, WebSocket>();
+const wakeRegisteredSockets = new Set<WebSocket>();
 // "Hey Jarvis" DESTA máquina (listener Python), persistido. Antes vivia só em memória e todo cliente
 // dono, a cada (re)conexão, mandava o próprio `cfg.wake` local — default false — e desarmava o PC para
 // todos: o wake.log de 28/07 a 30/09 tem ~40 mil "armed=False" e só duas detecções. Agora só muda por
@@ -1325,7 +1341,15 @@ let wakeEnabled = typeof voiceCfg.wake === "boolean" ? voiceCfg.wake : process.e
 // O que o listener reporta de si (wake_status): sem isto não havia como saber, pela UI, se ele estava
 // conectado, com microfone aberto ou caído — de 25/09 a 28/09 ele reiniciou ~900 vezes sem microfone.
 const wakeListener: { mic: "ok" | "error" | "silent" | "unknown"; micError?: string; device?: string; lastDetectAt?: number; wakeModel?: string; wakeMode?: string; wakePhrase?: string; wakeRestarting?: boolean; output?: { status: string; error?: string }; devices?: Array<{ id?: string; name: string; input: boolean; output: boolean }>; delivery?: { pending: number; failed: number; error?: string } } = { mic: "unknown" };
-function wakeStateMsg() { return { t: "wake_state", enabled: wakeEnabled, listener: { connected: wakeClients.size, wakeModel: wakeListener.wakeModel || voiceCfg.wakeModel, wakeMode: wakeListener.wakeMode || voiceCfg.wakeMode, wakePhrase: wakeListener.wakePhrase || wakePhraseFor(voiceCfg.wakeMode, voiceCfg.wakeModel, voiceCfg.wakePhrase), ...wakeListener } }; }
+function wakeStateMsg() {
+  return {
+    t: "wake_state",
+    enabled: wakeEnabled,
+    ownership: voiceOwnership.snapshot(),
+    ownershipDevices: voiceOwnership.devicesSnapshot(),
+    listener: { connected: wakeClients.size, wakeModel: wakeListener.wakeModel || voiceCfg.wakeModel, wakeMode: wakeListener.wakeMode || voiceCfg.wakeMode, wakePhrase: wakeListener.wakePhrase || wakePhraseFor(voiceCfg.wakeMode, voiceCfg.wakeModel, voiceCfg.wakePhrase), ...wakeListener },
+  };
+}
 function listenerVoiceCfg(): Record<string, unknown> {
   return {
     audio: voiceAudioPolicy(), devices: voiceCfg.devices, wakeModel: voiceCfg.wakeModel, wakeMode: voiceCfg.wakeMode, wakePhrase: voiceCfg.wakePhrase,
@@ -1334,7 +1358,7 @@ function listenerVoiceCfg(): Record<string, unknown> {
 }
 function broadcastVoiceTarget(): void {
   const frame = { t: "voice_cfg", cfg: listenerVoiceCfg() };
-  for (const listener of wakeClients) send(listener, frame);
+  for (const listener of wakeRegisteredSockets) send(listener, frame);
 }
 // Só para quem já passou pela autenticação + os próprios listeners locais. NÃO usar broadcastAll: ele
 // alcança sockets ainda não autenticados (o teste wake-auth pegou o estado — com nome do microfone —
@@ -1346,7 +1370,268 @@ function broadcastWakeState(): void {
     if (ws.readyState !== ws.OPEN || runnerSockets.has(ws)) continue;
     if (wakeClients.has(ws) || fullyAuthed(ws)) send(ws, m);
   }
+  for (const ws of wakeRegisteredSockets) if (ws.readyState === WebSocket.OPEN && !wakeClients.has(ws)) send(ws, m);
 }
+
+function broadcastVoiceOwnershipState(): void {
+  const frame = { t: "voice_ownership_state", state: voiceOwnership.snapshot(), devices: voiceOwnership.devicesSnapshot() };
+  for (const c of wss.clients) {
+    const ws = c as WebSocket;
+    if (ws.readyState === WebSocket.OPEN && !runnerSockets.has(ws) && fullyAuthed(ws)) send(ws, frame);
+  }
+}
+
+function wakeLeaseFor(ws: WebSocket): { leaseId: string; epoch: number } | undefined {
+  return wakeLeaseSockets.get(ws);
+}
+
+function isCurrentWakeOwner(ws: WebSocket): boolean {
+  const lease = wakeLeaseFor(ws);
+  return wakeClients.has(ws) && !!lease && voiceOwnership.isCurrent(lease.leaseId, lease.epoch);
+}
+
+function listenerFrameHasCurrentLease(ws: WebSocket, msg: any): boolean {
+  const lease = wakeLeaseFor(ws);
+  return isCurrentWakeOwner(ws) && !!lease && msg?.leaseId === lease.leaseId && Number(msg?.epoch) === lease.epoch;
+}
+
+function sendVoiceOwnershipError(ws: WebSocket, result: { errorCode: string; message: string }): void {
+  send(ws, { t: "voice_error", errorCode: result.errorCode, message: result.message });
+}
+
+function releaseWakeIngress(ws: WebSocket): void {
+  const listenerId = wakeListenerLeases.get(ws);
+  if (listenerId) {
+    voiceIngress.releaseListener(listenerId);
+    wakeListenerLeases.delete(ws);
+  }
+  wakeClients.delete(ws);
+}
+
+function sendLeaseOffer(deviceId: string): boolean {
+  const ws = wakeDeviceSockets.get(deviceId);
+  const active = voiceOwnership.snapshot().activeLease;
+  if (!ws || ws.readyState !== WebSocket.OPEN || !active || active.deviceId !== deviceId || active.state !== "active") return false;
+  send(ws, { t: "voice_lease_offer", lease: active });
+  send(ws, { t: "voice_cfg", cfg: listenerVoiceCfg() });
+  send(ws, wakeStateMsg());
+  return true;
+}
+
+function beginVoiceDrain(lease: { leaseId: string; epoch: number; deviceId: string }, reason: string): void {
+  const ws = wakeDeviceSockets.get(lease.deviceId);
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  releaseWakeIngress(ws);
+  send(ws, { t: "voice_lease_revoke", leaseId: lease.leaseId, epoch: lease.epoch, reason });
+  send(ws, { t: "wake_state", enabled: false, ownership: voiceOwnership.snapshot(), ownershipDevices: voiceOwnership.devicesSnapshot(), listener: { connected: 0 } });
+  broadcastWakeState();
+}
+
+function activateDesiredVoiceDevice(): void {
+  // The selected device is intentionally retained while listening is off, but it must not be
+  // reactivated by a late stop/expiry ACK. `wakeEnabled` is the Hub-level circuit breaker; the
+  // ownership state only answers which device may listen.
+  if (!wakeEnabled) return;
+  const state = voiceOwnership.snapshot();
+  if (state.activeLease) return;
+  const desired = state.desiredDeviceId;
+  if (!desired || !wakeDeviceSockets.has(desired) || !wakeRegisteredSockets.has(wakeDeviceSockets.get(desired)!)) return;
+  const requested = voiceOwnership.requestUse(desired);
+  if (!requested.ok) {
+    log.warn("voice_ownership_activation_rejected", { deviceId: desired, errorCode: requested.errorCode });
+    return;
+  }
+  if (requested.value.action !== "start") return;
+  const activated = voiceOwnership.activate(desired);
+  if (!activated.ok) {
+    log.warn("voice_ownership_activation_failed", { deviceId: desired, errorCode: activated.errorCode });
+    return;
+  }
+  log.info("voice_lease_offered", { deviceId: desired, epoch: activated.value.epoch });
+  sendLeaseOffer(desired);
+  broadcastVoiceOwnershipState();
+  broadcastWakeState();
+}
+
+function maybeFailoverVoiceDevice(): void {
+  if (!wakeEnabled) return;
+  const state = voiceOwnership.snapshot();
+  if (state.activeLease || !state.failoverEnabled) return;
+  const candidate = voiceOwnership.nextFailoverCandidate();
+  if (!candidate.ok) {
+    log.warn("voice_failover_failed", { errorCode: candidate.errorCode });
+    return;
+  }
+  const requested = voiceOwnership.requestUse(candidate.value);
+  if (!requested.ok) {
+    log.warn("voice_failover_rejected", { deviceId: candidate.value, errorCode: requested.errorCode });
+    return;
+  }
+  log.info("voice_failover_attempted", { deviceId: candidate.value });
+  activateDesiredVoiceDevice();
+}
+
+function requestVoiceDeviceUse(deviceId: string, source: string): { ok: true; message: string } | { ok: false; errorCode: string; message: string } {
+  const requested = voiceOwnership.requestUse(deviceId);
+  if (!requested.ok) return requested;
+  if (requested.value.action === "already_active") return { ok: true, message: "este dispositivo já é o listener ativo" };
+  if (requested.value.action === "drain" && requested.value.previousLease) {
+    log.info("voice_transfer_started", { source, fromDeviceId: requested.value.previousLease.deviceId, toDeviceId: deviceId });
+    beginVoiceDrain(requested.value.previousLease, `transferência para ${deviceId}`);
+    broadcastVoiceOwnershipState();
+    broadcastWakeState();
+    return { ok: true, message: "transferência iniciada; aguardando o listener anterior parar" };
+  }
+  activateDesiredVoiceDevice();
+  return { ok: true, message: "listener solicitado" };
+}
+
+function voiceOwnershipLabel(deviceId: string | undefined): string {
+  if (!deviceId) return "nenhum";
+  return voiceOwnership.devicesSnapshot().find((device) => device.deviceId === deviceId)?.label || deviceId;
+}
+
+async function replyToVoiceOwnershipCommand(ws: WebSocket, sessionId: string, msg: any, text: string, ok = true, errorCode?: string): Promise<void> {
+  send(ws, { t: "voice_control_result", ok, ...(errorCode ? { errorCode } : {}), text, state: voiceOwnership.snapshot(), devices: voiceOwnership.devicesSnapshot() });
+  send(ws, { t: "message", runnerId: LOCAL_ID, message: { sessionId, role: "assistant", text, ts: Date.now(), agent: "jarvis" } });
+  if (msg?.speak === true) {
+    try {
+      speech.useDevice(ws);
+      const wav = await synthesize(text, VOICE);
+      enqueueSpeech(LOCAL_ID, sessionId, { audio: wav.toString("base64"), text }, [ws]);
+    } catch { /* resposta textual continua sendo a fonte de verdade */ }
+  }
+}
+
+interface VoiceOwnershipCommandResult {
+  ok: boolean;
+  text: string;
+  errorCode?: string;
+}
+
+function applyVoiceOwnershipCommand(command: VoiceOwnershipCommand, source: string, auditActor?: { userId?: string; deviceId?: string }): VoiceOwnershipCommandResult {
+  if (command.kind === "invalid") {
+    return { ok: false, text: "Comando de voz inválido. Use /voice status, /voice use <deviceId>, /voice off, /voice on ou /voice failover on|off.", errorCode: "voice_invalid_command" };
+  }
+  // A listener token proves that this socket may capture audio; it does not prove that the
+  // speaker is the Hub owner. Keep spoken status useful, but require an authenticated owner for
+  // every mutation so a stolen/remote listener cannot transfer, revoke or disable the fleet.
+  if (source === "voice" && auth.AUTH_ENABLED && command.kind !== "status") {
+    auth.audit("voice_ownership_command_denied", { userId: auditActor?.userId, deviceId: auditActor?.deviceId, detail: `${source}:${command.kind}:owner_required` });
+    return { ok: false, text: "Para alterar o listener, use /voice pelo terminal ou uma tela autenticada do dono do Jarvis.", errorCode: "voice_owner_required" };
+  }
+  let reply = "";
+  let ok = true;
+  let errorCode: string | undefined;
+  if (command.kind === "status") {
+    const state = voiceOwnership.snapshot();
+    const active = state.activeLease ? `${voiceOwnershipLabel(state.activeLease.deviceId)} (${state.activeLease.deviceId})` : "nenhum";
+    const desired = voiceOwnershipLabel(state.desiredDeviceId);
+    reply = `Listener ativo: ${active}. Seleção: ${desired}. Failover: ${state.failoverEnabled ? "ligado" : "desligado"}. Dispositivos autorizados: ${state.authorizedDeviceIds.length}.`;
+  } else if (command.kind === "use") {
+    const result = requestVoiceDeviceUse(command.deviceId, "command");
+    ok = result.ok; reply = result.ok ? result.message : result.message; errorCode = result.ok ? undefined : result.errorCode;
+  } else if (command.kind === "allow") {
+    const result = voiceOwnership.authorize(command.deviceId);
+    ok = result.ok; reply = result.ok ? `Dispositivo ${command.deviceId} autorizado. Use /voice use ${command.deviceId} para torná-lo o listener.` : result.message; errorCode = result.ok ? undefined : result.errorCode;
+  } else if (command.kind === "revoke") {
+    const result = voiceOwnership.revoke(command.deviceId);
+    if (result.ok && result.value.previousLease) beginVoiceDrain(result.value.previousLease, "dispositivo revogado");
+    ok = result.ok; reply = result.ok ? `Dispositivo ${command.deviceId} revogado${result.value.action === "drain" ? "; aguardando parada segura" : ""}.` : result.message; errorCode = result.ok ? undefined : result.errorCode;
+    broadcastVoiceOwnershipState(); broadcastWakeState();
+  } else if (command.kind === "off") {
+    wakeEnabled = false; voiceCfg.wake = false; saveVoiceCfg();
+    const result = voiceOwnership.requestDisable();
+    if (result.ok && result.value.previousLease) beginVoiceDrain(result.value.previousLease, "escuta desativada por comando");
+    ok = result.ok; reply = result.ok ? "Escuta desativada. Nenhum dispositivo continuará como listener." : result.message; errorCode = result.ok ? undefined : result.errorCode;
+    broadcastVoiceOwnershipState(); broadcastWakeState();
+  } else if (command.kind === "on") {
+    wakeEnabled = true; voiceCfg.wake = true; saveVoiceCfg();
+    const state = voiceOwnership.snapshot();
+    const candidate = state.desiredDeviceId || state.failoverOrder[0] || state.authorizedDeviceIds[0];
+    if (!candidate) { ok = false; reply = "A escuta foi habilitada, mas ainda não há um dispositivo autorizado. Use /voice allow <deviceId>."; errorCode = "voice_device_not_authorized"; }
+    else { const result = requestVoiceDeviceUse(candidate, "command"); ok = result.ok; reply = result.ok ? "Escuta habilitada: " + result.message : result.message; errorCode = result.ok ? undefined : result.errorCode; }
+    broadcastVoiceOwnershipState(); broadcastWakeState();
+  } else if (command.kind === "failover") {
+    const result = voiceOwnership.setFailover(command.enabled);
+    ok = result.ok; reply = result.ok ? `Failover automático ${command.enabled ? "ligado" : "desligado"}.` : result.message; errorCode = result.ok ? undefined : result.errorCode;
+    broadcastVoiceOwnershipState(); broadcastWakeState();
+  } else if (command.kind === "priority") {
+    const state = voiceOwnership.snapshot();
+    if (!state.authorizedDeviceIds.includes(command.deviceId)) {
+      ok = false; reply = "Só dispositivos autorizados podem entrar na prioridade de failover."; errorCode = "voice_device_not_authorized";
+    } else {
+      const order = state.failoverOrder.filter((id) => id !== command.deviceId);
+      order.splice(Math.min(command.position - 1, order.length), 0, command.deviceId);
+      const result = voiceOwnership.setFailover(state.failoverEnabled, order);
+      ok = result.ok; reply = result.ok ? `Prioridade de ${command.deviceId} definida como ${command.position}.` : result.message; errorCode = result.ok ? undefined : result.errorCode;
+    }
+    broadcastVoiceOwnershipState(); broadcastWakeState();
+  }
+  auth.audit("voice_ownership_command", { userId: auditActor?.userId, deviceId: auditActor?.deviceId, detail: `${source}:${command.kind}` });
+  return { ok, text: reply, ...(errorCode ? { errorCode } : {}) };
+}
+
+async function handleVoiceOwnershipCommand(ws: WebSocket, sessionId: string, msg: any, command: VoiceOwnershipCommand): Promise<void> {
+  if (!requireOwner(ws)) return;
+  const principal = principalOf(ws);
+  const result = applyVoiceOwnershipCommand(command, "socket", { userId: principal?.userId || undefined, deviceId: principal?.deviceId || undefined });
+  await replyToVoiceOwnershipCommand(ws, sessionId, msg, result.text, result.ok, result.errorCode);
+}
+
+function finishVoiceStop(ws: WebSocket, reason: string): void {
+  const deviceId = wakeDeviceIds.get(ws);
+  // A listener can disappear after receiving an offer but before ACKing it. In that
+  // window there is no `wakeLeaseSockets` entry yet, but the Hub still owns an active
+  // lease. Only clean it up while this socket is still the registered transport; an
+  // old socket must never tear down a newer connection for the same stable device id.
+  if (!deviceId || wakeDeviceSockets.get(deviceId) !== ws) return;
+  const lease = wakeLeaseFor(ws);
+  const current = voiceOwnership.snapshot().activeLease;
+  if (!current || current.deviceId !== deviceId) return;
+  if (lease && (current.leaseId !== lease.leaseId || current.epoch !== lease.epoch)) return;
+  if (current.state === "active") voiceOwnership.requestDisable();
+  const draining = voiceOwnership.snapshot().activeLease;
+  if (draining?.state === "draining" && draining.deviceId === deviceId) voiceOwnership.acknowledgeStop(draining.leaseId, draining.epoch);
+  wakeLeaseSockets.delete(ws);
+  voiceOwnership.markOffline(deviceId);
+  // This function runs from the socket close path. Remove the closing transport before trying
+  // failover; otherwise `activateDesiredVoiceDevice()` can immediately offer a fresh lease to the
+  // same WebSocket that is already disappearing, leaving an active lease with no live listener.
+  releaseWakeIngress(ws);
+  if (wakeDeviceSockets.get(deviceId) === ws) wakeDeviceSockets.delete(deviceId);
+  wakeRegisteredSockets.delete(ws);
+  log.info("voice_lease_stopped", { deviceId, reason });
+  broadcastVoiceOwnershipState();
+  broadcastWakeState();
+  activateDesiredVoiceDevice();
+  maybeFailoverVoiceDevice();
+}
+
+// Lease expiry is the safety net for a crashed or partitioned listener. It never promotes an
+// unregistered device: `nextFailoverCandidate()` only considers devices registered in this Hub and
+// explicitly authorized in the persisted ownership state.
+setInterval(() => {
+  const expired = voiceOwnership.expire();
+  if (!expired.ok || !expired.changed || !expired.value) return;
+  const deviceId = expired.value.deviceId;
+  const ws = wakeDeviceSockets.get(deviceId);
+  if (ws) {
+    releaseWakeIngress(ws);
+    wakeLeaseSockets.delete(ws);
+    // The socket may remain open after a lease timeout. Remove its registration so a reconnect
+    // with the same stable device id can reclaim the device; all frames from the old socket still
+    // fail the epoch/lease fence above.
+    if (wakeDeviceSockets.get(deviceId) === ws) wakeDeviceSockets.delete(deviceId);
+    wakeRegisteredSockets.delete(ws);
+    if (ws.readyState === WebSocket.OPEN) send(ws, { t: "voice_error", errorCode: "voice_lease_expired", message: "o lease do listener expirou; a captura foi interrompida" });
+  }
+  log.warn("voice_lease_expired", { deviceId, epoch: expired.value.epoch });
+  broadcastVoiceOwnershipState();
+  broadcastWakeState();
+  activateDesiredVoiceDevice();
+  maybeFailoverVoiceDevice();
+}, 1_000).unref?.();
 // speaker-id: label voice messages with the enrolled speaker; optionally reject
 // unknown voices (gate). Off by default so an un-enrolled user is never locked out.
 // Persisted (voice-cfg.json) so the owner turning the gate ON survives a Hub restart — it used to
@@ -1469,9 +1754,13 @@ let voiceOpBusy = false;
 // --- auth: per-connection principal (device pairing; see auth.ts). JARVIS_AUTH=off bypasses. ---
 type Conn = { userId: string; role: auth.Role; name: string; deviceId: string | null; verified: boolean };
 const principals = new WeakMap<WebSocket, Conn>();
+type VoiceConn = { tokenId: string; label: string; deviceId: string };
+const voicePrincipals = new WeakMap<WebSocket, VoiceConn>();
+const voiceTokenSockets = new Map<string, Set<WebSocket>>();
 const unauthTimers = new WeakMap<WebSocket, ReturnType<typeof setTimeout>>();
 function isAuthed(ws: WebSocket): boolean { return !auth.AUTH_ENABLED || principals.has(ws); }
 function principalOf(ws: WebSocket): Conn | undefined { return principals.get(ws); }
+function voicePrincipalOf(ws: WebSocket): VoiceConn | undefined { return voicePrincipals.get(ws); }
 function actorOf(ws: WebSocket, source: ContextActor["source"] = "user"): ContextActor {
   const principal = principalOf(ws);
   return { userId: principal?.userId || undefined, deviceId: principal?.deviceId || undefined, source };
@@ -1581,8 +1870,14 @@ function bindPersonalSession(runnerId: string, sessionId: string, actor: Context
   }
   syncTails();
 }
-/** Fully authed = token accepted AND (no owner passphrase OR this session verified it). */
-function fullyAuthed(ws: WebSocket): boolean { if (!auth.AUTH_ENABLED) return true; const p = principals.get(ws); return !!p && (!auth.hasPassphrase() || p.verified); }
+/** Fully authed = token accepted AND (no owner passphrase OR this session verified it).
+ * Dedicated listener sockets are already least-privilege and never enter the browser 2FA flow. */
+function fullyAuthed(ws: WebSocket): boolean {
+  if (voicePrincipals.has(ws)) return true;
+  if (!auth.AUTH_ENABLED) return true;
+  const p = principals.get(ws);
+  return !!p && (!auth.hasPassphrase() || p.verified);
+}
 function clearUnauthTimer(ws: WebSocket): void { const t = unauthTimers.get(ws); if (t) { clearTimeout(t); unauthTimers.delete(ws); } }
 function uaOf(req: any): string | undefined { const ua = req?.headers?.["user-agent"]; return typeof ua === "string" ? ua.slice(0, 200) : undefined; }
 function clientMeta(req: any): { ip: string; ua?: string } { return { ip: guard.clientIp(req), ua: uaOf(req) }; }
@@ -1611,10 +1906,9 @@ function wakeTokenOk(value: unknown): boolean {
   const a = Buffer.from(value), b = Buffer.from(WAKE_TOKEN);
   return a.length === b.length && timingSafeEqual(a, b);
 }
-function isLocalWakeMsg(ip: string, msg: any): boolean {
-  if (!guard.isLoopback(ip)) return false;
-  if (!wakeTokenOk(msg?.wakeToken)) return false;
-  if (msg.t === "wake_hello" || msg.t === "wake_event" || msg.t === "wake_status" || msg.t === "wake_verify") return true;
+/** Frames allowed on a dedicated voice-listener socket after its token handshake. */
+function isWakeListenerFrame(msg: any): boolean {
+  if (msg.t === "wake_hello" || msg.t === "wake_event" || msg.t === "wake_status" || msg.t === "wake_verify" || msg.t === "voice_lease_ack" || msg.t === "voice_lease_renew" || msg.t === "voice_listener_event") return true;
   // Gravação acompanhada (2026-10-27): o listener manda o áudio enquanto você fala e o Hub decide o fim
   // da fala, como no app — antes ele cortava por uma pausa fixa de 0,7 s e num teto de 12 s.
   if (msg.t === "voice_stream_open" || msg.t === "voice_stream_chunk" || msg.t === "voice_stream_close") return true;
@@ -1625,6 +1919,9 @@ function isLocalWakeMsg(ip: string, msg: any): boolean {
   if (msg.t === "realtime_audio") return msg.sessionId === WAKE_SESSION && typeof msg.audioId === "string" && typeof msg.audio === "string";
   if (msg.t === "voice") return msg.sessionId === WAKE_SESSION && msg.speak === true && typeof msg.audio === "string";
   return msg.t === "send" && msg.sessionId === WAKE_SESSION && msg.speak === true && typeof msg.text === "string";
+}
+function isLocalWakeMsg(ip: string, msg: any): boolean {
+  return guard.isLoopback(ip) && wakeTokenOk(msg?.wakeToken) && isWakeListenerFrame(msg);
 }
 
 function isWakeVoiceIngressFrame(msg: any): boolean {
@@ -1742,7 +2039,7 @@ function acceptVoiceFlowDispatch(flowId: string | undefined, reason: string): bo
  * preserve its authorization and TTS behavior while the target itself remains Hub-selected.
  */
 function prepareWakeVoiceIngress(ws: WebSocket, msg: any): boolean {
-  if (!wakeClients.has(ws)) {
+  if (!isCurrentWakeOwner(ws)) {
     reportVoiceIngressFailure(ws, msg, "listener_unauthorized", "o listener de voz não possui um ingresso ativo");
     return false;
   }
@@ -4486,12 +4783,12 @@ async function runOwnedManagedTurn(sid: string, input: ManagedTurnInput): Promis
 }
 
 /** One full turn against a session's agent: store+broadcast the user msg, get the reply, speak if asked. */
-async function deliverTurn(sid: string, opts: { showText: string; agentText?: string; model?: string; effort?: string; fastMode?: boolean; speak?: boolean; speaker?: string; speakAlso?: string[]; voiceFlowId?: string; actor?: ContextActor }): Promise<void> {
+async function deliverTurn(sid: string, opts: { showText: string; agentText?: string; model?: string; effort?: string; fastMode?: boolean; permissionMode?: PermissionMode; speak?: boolean; speaker?: string; speakAlso?: string[]; voiceFlowId?: string; actor?: ContextActor }): Promise<void> {
   const manifestAgentText = opts.agentText || opts.showText;
   const personal = opts.actor?.source === "user" ? await personalContextForChat(LOCAL_ID, sid, opts.showText, opts.actor) : undefined;
   const sessionAgent = store.ensure(sid).agent;
   await runOwnedManagedTurn(sid, {
-    showText: opts.showText, agentText: personal ? `${personal.contextPrefix}\n\n${manifestAgentText}` : manifestAgentText, manifestAgentText, model: opts.model, effort: opts.effort, fastMode: opts.fastMode && supportsFastMode(sessionAgent),
+    showText: opts.showText, agentText: personal ? `${personal.contextPrefix}\n\n${manifestAgentText}` : manifestAgentText, manifestAgentText, model: opts.model, effort: opts.effort, fastMode: opts.fastMode && supportsFastMode(sessionAgent), permissionMode: opts.permissionMode,
     actor: opts.actor, speaker: opts.speaker, speak: opts.speak, speakAlso: opts.speakAlso, voiceFlowId: opts.voiceFlowId,
     onError: (message, limit) => broadcast(sid, { t: "error", message, limit }),
   });
@@ -4817,15 +5114,84 @@ async function joinVoiceContinuation(sid: string, text: string, speaker?: string
 }
 /** VOZ-01 RN-O7: resposta por "Hey Jarvis" à sessão que acabou de falar (vale só para esta fala). */
 let voiceFocusOnce = "";
+function voiceOrchestratorCapabilities(runnerId?: string, cwd?: string, catalog: Array<{ kind?: string }> = [], runnerInfo?: Pick<RunnerInfo, "workspace">): string[] {
+  const capabilities = ["sessions", "voice_ownership", "news_sources"];
+  // A session cwd is metadata, not proof that the target Runner exposes the workspace API. Local
+  // is explicit; a remote Runner must advertise v21 workspace support before files become a skill.
+  if (cwd && (!runnerId || runnerId === LOCAL_ID || runnerInfo?.workspace === true)) capabilities.push("workspace");
+  // Do not claim remote command execution merely because a Runner exists. The catalog is the
+  // observed capability proof and is intentionally absent when the Runner has not answered yet.
+  if (catalog.some((entry) => entry.kind === "command" || entry.kind === "skill")) capabilities.push("runner_commands");
+  return capabilities;
+}
+function voiceOrchestratorIsOwner(actor?: { userId?: string }): boolean {
+  return !auth.AUTH_ENABLED || auth.sameIdentity(actor?.userId, auth.OWNER_IDENTITY);
+}
+function auditVoiceOrchestration(context: ReturnType<typeof buildVoiceOrchestrationContext>): void {
+  const { request, plan } = context;
+  auth.audit("voice_orchestrator_plan", {
+    userId: request.actor.userId,
+    deviceId: request.actor.deviceId,
+    runnerId: request.runnerId,
+    detail: JSON.stringify({
+      requestId: request.requestId,
+      flowId: request.flowId,
+      sessionId: request.sessionId,
+      route: plan.route,
+      skillId: plan.skillId,
+      reasonCode: plan.reasonCode,
+      clarification: plan.clarification,
+      requiresConfirmation: plan.requiresConfirmation,
+      missingCapabilities: plan.missingCapabilities,
+      contextRefs: plan.contextRefs,
+    }).slice(0, 1200),
+  });
+}
 async function runVoiceTask(task: string, speak: boolean, speaker?: string, voiceFlowId?: string): Promise<void> {
   if (!acceptVoiceFlowDispatch(voiceFlowId, "turno de voz encaminhado ao Hub")) return;
+  // The regular socket router handles `/voice` before creating a turn, but a wake flow can reach
+  // this function through session resolution/continuation after the prefix was already consumed.
+  // Keep the deterministic control path authoritative in both cases; it must never be delegated to
+  // an agent as an ordinary task.
+  const ownershipCommand = parseVoiceOwnershipCommand(task);
+  if (ownershipCommand) {
+    const result = applyVoiceOwnershipCommand(ownershipCommand, "voice", { deviceId: voiceOwnership.snapshot().activeLease?.deviceId });
+    await voiceSay(result.text, voiceFlowId);
+    return;
+  }
   const sid = voiceFocusOnce || voiceTarget || WAKE_SESSION; // binding: age na sessão-alvo (evita sessão errada)
   noteVoiceDispatch(sid, task);
   const s = store.ensure(sid);
   if (sid === WAKE_SESSION && s.messages.length === 0) store.reconfigure(WAKE_SESSION, { agent: voiceConfig.agent, cwd: voiceConfig.cwd });
+  const runnerId = selectedVoiceRunnerId || LOCAL_ID;
+  const cwd = sessionCwdOn(runnerId, sid) || (sid === WAKE_SESSION ? voiceConfig.cwd : undefined);
+  // A remote Runner's command catalog belongs to that machine; never use the Hub catalog as
+  // evidence for a remote target. The remote path supplies its own observed capabilities.
+  const commandCatalog = runnerId === LOCAL_ID ? listCommandsPublic(cwd) : [];
+  const orchestration = buildVoiceOrchestrationContext({
+    text: task,
+    requestId: voiceFlowId || undefined,
+    flowId: voiceFlowId,
+    sessionId: sid,
+    runnerId,
+    cwd,
+    listenerDeviceId: voiceOwnership.snapshot().activeLease?.deviceId,
+    actor: { userId: auth.OWNER_IDENTITY, source: "voice" },
+    skills: defaultVoiceSkills(commandCatalog),
+    capabilities: voiceOrchestratorCapabilities(runnerId, cwd, commandCatalog, runners.get(runnerId)?.info),
+    isOwner: true,
+  });
+  log.info("orchestrator_request_classified", { requestId: orchestration.request.requestId, flowId: voiceFlowId, route: orchestration.plan.route, skillId: orchestration.plan.skillId, sessionId: sid, runnerId, reasonCode: orchestration.plan.reasonCode });
+  log.info("orchestrator_plan_created", { requestId: orchestration.request.requestId, flowId: voiceFlowId, route: orchestration.plan.route, skillId: orchestration.plan.skillId, requiresConfirmation: orchestration.plan.requiresConfirmation, contextRefs: orchestration.plan.contextRefs });
+  auditVoiceOrchestration(orchestration);
+  if (orchestration.plan.route === "reject" || orchestration.plan.route === "clarify") {
+    log.info("orchestrator_plan_rejected", { requestId: orchestration.request.requestId, reasonCode: orchestration.plan.reasonCode });
+    await voiceSay(voicePlanMessage(orchestration.plan, "Não encontrei uma capacidade disponível para esse pedido nesta máquina."), voiceFlowId);
+    return;
+  }
   // sessão vinculada usa o modelo/esforço DELA (undefined → prefs/default); só a de voz usa voiceConfig.
   // e o ÁUDIO também vai pro canal de voz (WAKE) quando vinculado a outra sessão, senão o wake listener não ouve.
-  await deliverTurn(sid, { showText: task, model: sid === WAKE_SESSION ? voiceConfig.model : undefined, effort: sid === WAKE_SESSION ? voiceConfig.effort : undefined, fastMode: sid === WAKE_SESSION ? voiceConfig.fastMode : undefined, speak, speaker, speakAlso: sid !== WAKE_SESSION ? [WAKE_SESSION] : undefined, voiceFlowId, actor: { source: "user" } });
+  await deliverTurn(sid, { showText: task, agentText: `${orchestration.promptPrefix}\n\n${task}`, model: sid === WAKE_SESSION ? voiceConfig.model : undefined, effort: sid === WAKE_SESSION ? voiceConfig.effort : undefined, fastMode: sid === WAKE_SESSION ? voiceConfig.fastMode : undefined, permissionMode: permissionModeForVoicePlan(orchestration.plan), speak, speaker, speakAlso: sid !== WAKE_SESSION ? [WAKE_SESSION] : undefined, voiceFlowId, actor: { userId: auth.OWNER_IDENTITY, source: "user" } });
 }
 /** Wake sem contexto: sugere a sessão mais provável (memória semântica) e abre o overlay p/ decidir
  *  continuar nela ou criar nova. Sem sugestão forte → cai na sessão de voz (comportamento antigo). */
@@ -4856,10 +5222,32 @@ function queueSelectedRemoteVoice(ws: WebSocket, msg: any, text: string): boolea
   if (dispatch.duplicate) return true;
   const { runnerId, sessionId } = dispatch.target;
   const msgId = typeof msg.msgId === "string" && msg.msgId ? msg.msgId : `voice_${dispatch.flowId}`;
+  const orchestration = buildVoiceOrchestrationContext({
+    text,
+    requestId: msgId,
+    flowId: dispatch.flowId,
+    sessionId,
+    runnerId,
+    cwd: sessionCwdOn(runnerId, sessionId) || undefined,
+    listenerDeviceId: voiceOwnership.snapshot().activeLease?.deviceId,
+    actor: { userId: principalOf(ws)?.userId || auth.OWNER_IDENTITY, deviceId: principalOf(ws)?.deviceId || undefined, source: "voice" },
+    skills: defaultVoiceSkills(),
+    capabilities: voiceOrchestratorCapabilities(runnerId, sessionCwdOn(runnerId, sessionId) || undefined, [], runners.get(runnerId)?.info),
+    isOwner: voiceOrchestratorIsOwner({ userId: principalOf(ws)?.userId }),
+  });
+  log.info("orchestrator_request_classified", { requestId: orchestration.request.requestId, flowId: dispatch.flowId, route: orchestration.plan.route, skillId: orchestration.plan.skillId, sessionId, runnerId, reasonCode: orchestration.plan.reasonCode });
+  log.info("orchestrator_plan_created", { requestId: orchestration.request.requestId, flowId: dispatch.flowId, route: orchestration.plan.route, skillId: orchestration.plan.skillId, requiresConfirmation: orchestration.plan.requiresConfirmation, contextRefs: orchestration.plan.contextRefs });
+  auditVoiceOrchestration(orchestration);
+  if (orchestration.plan.route === "reject" || orchestration.plan.route === "clarify") {
+    failVoiceIngressFlow({ flowId: dispatch.flowId }, "dispatch_rejected", voicePlanMessage(orchestration.plan, "não encontrei uma capacidade disponível para esse pedido no Runner selecionado"));
+    return true;
+  }
   try {
     enqueueChatTurn(runnerId, sessionId, {
       text,
       atts: [],
+      contextPrefix: orchestration.promptPrefix,
+      permissionMode: permissionModeForVoicePlan(orchestration.plan),
       runnerId,
       msgId,
       speak: msg.speak === true,
@@ -5010,7 +5398,7 @@ const activityBuf = new Map<string, any[]>();
 // Fila POR MÁQUINA + SESSÃO, dona no HUB (não mais só no navegador): toda web vendo a sessão enxerga a MESMA
 // fila, e o flush roda no servidor quando o turno termina — sobrevive mesmo que o dispositivo que
 // enfileirou saia. Cada item guarda texto + anexos (+ model/effort do envio original).
-type QueueItem = { conversation?: boolean; text: string; atts: Array<{ name: string; content: string; image?: boolean; binary?: boolean; mime?: string; size?: number }>; model?: string; effort?: string; fastMode?: boolean; auto?: AutoRouteFlags; runnerId?: string; msgId?: string; actor?: ContextActor; queuedAt?: number; /** Resposta falada (fala do "Hey Jarvis" para sessão de outra máquina, VOZ-01). */ speak?: boolean; voiceFlowId?: string };
+type QueueItem = { conversation?: boolean; text: string; atts: Array<{ name: string; content: string; image?: boolean; binary?: boolean; mime?: string; size?: number }>; model?: string; effort?: string; fastMode?: boolean; permissionMode?: PermissionMode; auto?: AutoRouteFlags; runnerId?: string; msgId?: string; actor?: ContextActor; queuedAt?: number; /** Contexto mínimo preparado pelo orquestrador para uma fala encaminhada a outro Runner. */ contextPrefix?: string; /** Resposta falada (fala do "Hey Jarvis" para sessão de outra máquina, VOZ-01). */ speak?: boolean; voiceFlowId?: string };
 const queues = new Map<string, QueueItem[]>();
 // msgIds of queue items the user removed. A dequeue can land WHILE a flush is already mid-air: the
 // flush captures the items and clears the queue, then spends SECONDS in async routing (a CLI spawn)
@@ -5061,7 +5449,7 @@ function loadPendingInboundTurns(): void {
 function recoverPendingInboundTurns(): void {
   for (const [id, item] of [...pendingInboundTurns]) {
     const q = queueOf(LOCAL_ID, item.sessionId);
-    if (!q.some((queued) => queued.msgId === id)) pushQueueItem(LOCAL_ID, item.sessionId, { text: item.text, atts: item.atts || [], model: item.model, effort: item.effort, fastMode: item.fastMode, auto: item.auto, msgId: id, actor: { ...(item.actor || {}), source: "queue" } });
+    if (!q.some((queued) => queued.msgId === id)) pushQueueItem(LOCAL_ID, item.sessionId, { text: item.text, atts: item.atts || [], model: item.model, effort: item.effort, fastMode: item.fastMode, auto: item.auto, contextPrefix: item.contextPrefix, msgId: id, actor: { ...(item.actor || {}), source: "queue" } });
     pendingInboundTurns.delete(id);
     broadcastQueue(LOCAL_ID, item.sessionId);
   }
@@ -6472,8 +6860,10 @@ async function flushQueue(runnerId: string, sid: string): Promise<void> {
   const model = policy?.model;
   const effort = policy?.effort;
   const fastMode = policy?.fastMode === true;
+  const permissionMode = policy?.permissionMode;
   const automatic = policy?.auto || { agent: false, model: false, effort: false };
   const actor = policy?.actor ? { ...policy.actor, source: "queue" as const } : { source: "queue" as const };
+  const orchestrationPrefix = items.find((item) => item.contextPrefix)?.contextPrefix;
   clearPendingAsk(rid || LOCAL_ID, sid);
   let dispatched = false;
   // If a dequeue cancelled captured item(s) DURING the async preflight below (routing/personal context
@@ -6506,7 +6896,8 @@ async function flushQueue(runnerId: string, sid: string): Promise<void> {
           remoteSpeak.add(speakKey);
           if (flowId) remoteVoiceFlows.set(speakKey, flowId);
         }
-        const ok = sendOwnedRunnerTurn(rc, sid, turnId, actorPrincipalId(actor), { t: "send", text, contextPrefix: personal?.contextPrefix, agent: decision.agent, attachments: atts, model: decision.model, effort: decision.effort, fastMode: fastMode && supportsFastMode(decision.agent), opts: { permissionMode: remoteSessionModes.get(rc.id + " " + sid) }, actor });
+        const contextPrefix = [personal?.contextPrefix, orchestrationPrefix].filter(Boolean).join("\n\n") || undefined;
+         const ok = sendOwnedRunnerTurn(rc, sid, turnId, actorPrincipalId(actor), { t: "send", text, contextPrefix, agent: decision.agent, attachments: atts, model: decision.model, effort: decision.effort, fastMode: fastMode && supportsFastMode(decision.agent), opts: { permissionMode: permissionMode || remoteSessionModes.get(rc.id + " " + sid) }, actor });
         if (!ok) {
           if (speakKey) { remoteSpeak.delete(speakKey); remoteVoiceFlows.delete(speakKey); }
           if (flowId) failVoiceIngressFlow({ flowId }, "dispatch_rejected", "não foi possível enviar a fila para o Runner");
@@ -6529,14 +6920,16 @@ async function flushQueue(runnerId: string, sid: string): Promise<void> {
     if (abortIfCancelled()) return; // usuário removeu o item durante o preflight — não despacha
     if (isNativeId(sid)) {
       let _tDispatch = 0;
-      await deliverNativeTurn(null, sid, text, { model: decision.model, effort: decision.effort, fastMode: fastMode && supportsFastMode(decision.agent), attachments: atts, actor, contextPrefix: personal?.contextPrefix, authorize: () => sessionDispatchAuthorized(lease), onDispatch: () => { dispatched = true; _tDispatch = Date.now(); } });
+      const contextPrefix = [personal?.contextPrefix, orchestrationPrefix].filter(Boolean).join("\n\n") || undefined;
+       await deliverNativeTurn(null, sid, text, { model: decision.model, effort: decision.effort, fastMode: fastMode && supportsFastMode(decision.agent), permissionMode, attachments: atts, actor, contextPrefix, authorize: () => sessionDispatchAuthorized(lease), onDispatch: () => { dispatched = true; _tDispatch = Date.now(); } });
       log.debug("flush_timing", { sessionId: sid, native: true, auto: needsAuto(automatic), routeMs: _tRoute - _t0, personalMs: _tPersonal - _tRoute, toDispatchMs: (_tDispatch || Date.now()) - _tPersonal, totalMs: Date.now() - _t0 });
       return;
     }
     const { agentText, showText, images, files } = buildAttachments(atts, text);
     dispatched = true;
     const voiceFlowId = items.find((item) => item.voiceFlowId)?.voiceFlowId;
-    await runOwnedManagedTurn(sid, { showText, agentText: personal ? `${personal.contextPrefix}\n\n${agentText}` : agentText, manifestAgentText: agentText, model: decision.model, effort: decision.effort, fastMode: fastMode && supportsFastMode(decision.agent), images, files, turnId: items.find((q) => q.msgId)?.msgId, actor, speak: items.some((item) => item.speak === true) || !!voiceFlowId, voiceFlowId, onError: (message, limit) => broadcast(sid, { t: "error", message, limit }) });
+      const contextPrefix = [personal?.contextPrefix, orchestrationPrefix].filter(Boolean).join("\n\n");
+       await runOwnedManagedTurn(sid, { showText, agentText: contextPrefix ? `${contextPrefix}\n\n${agentText}` : agentText, manifestAgentText: agentText, model: decision.model, effort: decision.effort, fastMode: fastMode && supportsFastMode(decision.agent), permissionMode, images, files, turnId: items.find((q) => q.msgId)?.msgId, actor, speak: items.some((item) => item.speak === true) || !!voiceFlowId, voiceFlowId, onError: (message, limit) => broadcast(sid, { t: "error", message, limit }) });
   } catch (e: any) {
     if (!dispatched) restoreItems();
     broadcastOn(runnerId, sid, { t: "error", message: String(e?.message ?? e) });
@@ -6747,7 +7140,7 @@ async function interpretAskVoice(transcript: string, question: string, options: 
   }
 }
 
-async function deliverNativeTurn(ws: WebSocket | null, sid: string, text: string, opts: { model?: string; effort?: string; fastMode?: boolean; speak?: boolean; speaker?: string; attachments?: Array<{ name: string; content: string; image?: boolean; binary?: boolean; mime?: string; size?: number }>; actor?: ContextActor; contextPrefix?: string; authorize?: () => boolean; onDispatch?: () => void }): Promise<void> {
+async function deliverNativeTurn(ws: WebSocket | null, sid: string, text: string, opts: { model?: string; effort?: string; fastMode?: boolean; permissionMode?: PermissionMode; speak?: boolean; speaker?: string; attachments?: Array<{ name: string; content: string; image?: boolean; binary?: boolean; mime?: string; size?: number }>; actor?: ContextActor; contextPrefix?: string; authorize?: () => boolean; onDispatch?: () => void }): Promise<void> {
   const info = nativeInfo(sid);
   if (!info) { if (ws) send(ws, { t: "error", message: "sessão nativa não encontrada" }); return; }
   if (info.agent !== "claude-code" && info.agent !== "codex") { if (ws) send(ws, { t: "error", message: "este adapter não oferece retomada nativa importada" }); return; }
@@ -6782,7 +7175,7 @@ async function deliverNativeTurn(ws: WebSocket | null, sid: string, text: string
     const principalId = opts.actor?.userId || captureSessionOwnerGeneration(LOCAL_ID, sid).principalId || "local";
     const vk = voiceKey(LOCAL_ID, sid);
     voiceTurns.dispatched(vk, "native");
-    const reply = await executionPrincipalContext.run(principalId, () => agentTurn(sid, agent, agentSend, info.cwd || CWD, { model: opts.model, effort: opts.effort, fastMode: opts.fastMode && supportsFastMode(agent.name), turnId })).finally(() => voiceTurns.agentDone(vk));
+    const reply = await executionPrincipalContext.run(principalId, () => agentTurn(sid, agent, agentSend, info.cwd || CWD, { model: opts.model, effort: opts.effort, fastMode: opts.fastMode && supportsFastMode(agent.name), permissionMode: opts.permissionMode, turnId })).finally(() => voiceTurns.agentDone(vk));
     if (opts.speak) {
       await speakReplyChunks([vk], reply.text, (frame) => enqueueSpeech(LOCAL_ID, sid, { ...frame }, sessionViewers(LOCAL_ID, sid)));
     }
@@ -7140,6 +7533,7 @@ async function sendInitialState(ws: WebSocket): Promise<void> {
   send(ws, { t: "machines", machines: machineList(ws) });
   send(ws, { t: "update_status", status: updateStatus });
   send(ws, wakeStateMsg()); // o cliente não impõe mais o próprio cfg.wake: ele aprende o estado do PC aqui
+  send(ws, { t: "voice_ownership_state", state: voiceOwnership.snapshot(), devices: voiceOwnership.devicesSnapshot() });
   // The initial view is the local machine — only push its sessions/runs to a principal allowed to use
   // it, so a member granted only remote runners doesn't get the Hub's local session list unprompted
   // (mirrors the per-runner drive gate; the client then selects a machine it may access).
@@ -7163,7 +7557,49 @@ async function sendInitialState(ws: WebSocket): Promise<void> {
   await sendVoiceState(ws);
 }
 
-/** Auth handshake — the ONLY messages a connection may send before it is authenticated.
+/** Dedicated handshake for a machine-side listener. It deliberately does not create a browser
+ * principal: the socket is fenced to voice frames and the lease controller still decides whether it
+ * may capture. The token is bound to the stable device id on first use and can be revoked locally. */
+async function handleVoiceAuth(ws: WebSocket, msg: any, req: any): Promise<void> {
+  const { ip } = clientMeta(req);
+  if (principals.has(ws) || voicePrincipals.has(ws)) {
+    send(ws, { t: "voice_auth_error", error: "esta conexão já está autenticada" });
+    return;
+  }
+  if (guard.blockedFor(ip) > 0) {
+    send(ws, { t: "voice_auth_error", error: "muitas tentativas — aguarde" });
+    return;
+  }
+  const token = typeof msg.token === "string" ? msg.token : "";
+  const deviceId = typeof msg.deviceId === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(msg.deviceId) ? msg.deviceId : "";
+  if (!token || !deviceId) {
+    const r = guard.recordFail(ip);
+    auth.audit(r.blocked ? "voice_auth_blocked" : "voice_auth_fail", { ip, detail: "token ou deviceId ausente" });
+    send(ws, { t: "voice_auth_error", error: r.blocked ? "muitas tentativas — tente mais tarde" : "token ou deviceId inválido" });
+    if (r.blocked) try { ws.close(); } catch { /* ignore */ }
+    return;
+  }
+  const tokenPrincipal = auth.authenticateVoiceToken(token, { ip });
+  const bound = tokenPrincipal && auth.bindVoiceToken(tokenPrincipal.tokenId, deviceId);
+  if (!bound) {
+    const r = guard.recordFail(ip);
+    auth.audit(r.blocked ? "voice_auth_blocked" : "voice_auth_fail", { ip, detail: bound === null ? "token inválido, revogado ou deviceId não corresponde" : "token inválido" });
+    send(ws, { t: "voice_auth_error", error: r.blocked ? "muitas tentativas — tente mais tarde" : "token de listener inválido ou vinculado a outro dispositivo" });
+    if (r.blocked) try { ws.close(); } catch { /* ignore */ }
+    return;
+  }
+  guard.recordSuccess(ip);
+  const principal: VoiceConn = { tokenId: bound.tokenId, label: bound.label, deviceId };
+  voicePrincipals.set(ws, principal);
+  let sockets = voiceTokenSockets.get(principal.tokenId);
+  if (!sockets) { sockets = new Set<WebSocket>(); voiceTokenSockets.set(principal.tokenId, sockets); }
+  sockets.add(ws);
+  clearUnauthTimer(ws);
+  auth.audit("voice_auth_ok", { ip, detail: `${principal.tokenId} · ${principal.deviceId}` });
+  send(ws, { t: "voice_auth_ok", deviceId: principal.deviceId, label: principal.label });
+}
+
+/** Auth handshake — the ONLY messages a normal connection may send before it is authenticated.
  *  Device pairing: authinfo (claim state) / claim (owner bootstrap) / redeem (invite) / auth (token). */
 async function handleAuth(ws: WebSocket, msg: any, req: any): Promise<void> {
   const { ip, ua } = clientMeta(req);
@@ -7418,7 +7854,7 @@ async function handleVoiceStageMsg(ws: WebSocket, msg: any): Promise<boolean> {
       voiceCfg.wakePhrase = "Jarvis";
     }
     saveVoiceCfg(); send(ws, { t: "voice_cfg", cfg: { ...voiceCfg } });
-    for (const listener of wakeClients) send(listener, { t: "voice_cfg", cfg: listenerVoiceCfg() });
+    for (const listener of wakeRegisteredSockets) send(listener, { t: "voice_cfg", cfg: listenerVoiceCfg() });
     return true; }
   // --- catálogo de vozes / timbre falado (Gap 6): listar, trocar e ouvir prévia. Trocar é do dono
   //     (é a voz GLOBAL do Hub); listar e a prévia são inofensivos e ficam liberados. ---
@@ -7445,7 +7881,7 @@ async function handleVoiceStageMsg(ws: WebSocket, msg: any): Promise<boolean> {
 
 /** Wake-word control + speaker-identification / voice-gate messages, lifted from the router VERBATIM.
  *  Returns true if it handled `msg`. Behavior-preserving (same relative order at the call site). */
-async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
+async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFrame = false): Promise<boolean> {
   if (msg.t === "realtime_offer") {
     if (!requireOwner(ws)) return true;
     const requestId = typeof msg.requestId === "string" && msg.requestId ? msg.requestId.slice(0, 120) : randomUUID();
@@ -7482,7 +7918,7 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
     const ack = (accepted: boolean, errorCode?: VoiceFlowErrorCode, message?: string, duplicate = false): void => {
       send(ws, { t: "realtime_audio_ack", requestId: audioId, audioId, accepted, duplicate, ...(errorCode ? { errorCode } : {}), ...(message ? { message } : {}), flowId: wakeFlowId(msg) });
     };
-    if (!wakeClients.has(ws) || !audioId || !/^[A-Za-z0-9_-]{6,160}$/.test(audioId) || !audio || audio.length > 24 * 1024 * 1024) {
+    if (!isCurrentWakeOwner(ws) || !audioId || !/^[A-Za-z0-9_-]{6,160}$/.test(audioId) || !audio || audio.length > 24 * 1024 * 1024) {
       failVoiceIngressFlow(msg, "dispatch_rejected", "áudio Realtime inválido");
       ack(false, "dispatch_rejected", "áudio Realtime inválido");
       return true;
@@ -7543,7 +7979,7 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
     return true;
   }
   if (msg.t === "realtime_tool_call") {
-    if (!wakeClients.has(ws) && !requireOwner(ws)) return true;
+    if (!isCurrentWakeOwner(ws) && !requireOwner(ws)) return true;
     const text = typeof msg.text === "string" ? msg.text.trim().slice(0, 20_000) : "";
     const callId = typeof msg.callId === "string" ? msg.callId.slice(0, 120) : "";
     const requestId = typeof msg.requestId === "string" && /^[A-Za-z0-9_-]{6,64}$/.test(msg.requestId) ? msg.requestId : `rt_${randomUUID().replace(/-/g, "").slice(0, 28)}`;
@@ -7566,9 +8002,73 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
     const next = { ...voiceCfg, devices: { input, output } };
     try { writeJsonAtomic(VOICE_CFG_FILE, next, { pretty: true }); voiceCfg.devices = next.devices; }
     catch { result({ ok: false, error: "Não consegui salvar os dispositivos do listener" }); return true; }
-    for (const listener of wakeClients) send(listener, { t: "voice_cfg", cfg: listenerVoiceCfg() });
+    for (const listener of wakeRegisteredSockets) send(listener, { t: "voice_cfg", cfg: listenerVoiceCfg() });
     send(ws, { t: "voice_cfg", cfg: { ...voiceCfg } });
     result({ ok: true, devices: voiceCfg.devices }); return true;
+  }
+  if (msg.t === "voice_lease_ack") {
+    const deviceId = wakeDeviceIds.get(ws);
+    const leaseId = typeof msg.leaseId === "string" ? msg.leaseId : "";
+    const epoch = Number.isSafeInteger(msg.epoch) ? msg.epoch : -1;
+    const state = msg.state === "draining" ? "draining" : msg.state === "active" ? "active" : "";
+    const current = voiceOwnership.snapshot().activeLease;
+    if (!deviceId || !leaseId || epoch < 0 || !current || current.deviceId !== deviceId || current.leaseId !== leaseId || current.epoch !== epoch) {
+      sendVoiceOwnershipError(ws, { errorCode: "voice_lease_expired", message: "lease de voz inválido ou antigo" });
+      return true;
+    }
+    if (state === "active" && current.state === "active") {
+      const listenerId = wakeListenerLeases.get(ws) || `wl_${deviceId}`;
+      const ingress = voiceIngress.acquireListener(listenerId);
+      if (!ingress.ok) {
+        sendVoiceOwnershipError(ws, ingress);
+        return true;
+      }
+      wakeListenerLeases.set(ws, listenerId);
+      wakeLeaseSockets.set(ws, { leaseId, epoch });
+      wakeClients.add(ws);
+      log.info("voice_lease_acknowledged", { deviceId, epoch });
+      send(ws, { t: "voice_cfg", cfg: listenerVoiceCfg() });
+      send(ws, wakeStateMsg());
+      broadcastVoiceOwnershipState();
+      broadcastWakeState();
+      return true;
+    }
+    if (state === "draining" && current.state === "draining") {
+      const stopped = voiceOwnership.acknowledgeStop(leaseId, epoch);
+      if (!stopped.ok) { sendVoiceOwnershipError(ws, stopped); return true; }
+      releaseWakeIngress(ws);
+      wakeLeaseSockets.delete(ws);
+      log.info("voice_transfer_completed", { deviceId, epoch });
+      broadcastVoiceOwnershipState();
+      broadcastWakeState();
+      activateDesiredVoiceDevice();
+      maybeFailoverVoiceDevice();
+      return true;
+    }
+    sendVoiceOwnershipError(ws, { errorCode: "voice_invalid_command", message: "estado de ACK incompatível com o lease" });
+    return true;
+  }
+  if (msg.t === "voice_lease_renew") {
+    const deviceId = wakeDeviceIds.get(ws);
+    const leaseId = typeof msg.leaseId === "string" ? msg.leaseId : "";
+    const epoch = Number.isSafeInteger(msg.epoch) ? msg.epoch : -1;
+    const current = voiceOwnership.snapshot().activeLease;
+    if (!deviceId || !current || current.deviceId !== deviceId || current.leaseId !== leaseId || current.epoch !== epoch || !isCurrentWakeOwner(ws)) {
+      sendVoiceOwnershipError(ws, { errorCode: "voice_lease_expired", message: "lease de voz expirado" });
+      return true;
+    }
+    const renewed = voiceOwnership.renew(leaseId, epoch);
+    if (!renewed.ok) { sendVoiceOwnershipError(ws, renewed); return true; }
+    send(ws, { t: "voice_lease_offer", lease: renewed.value });
+    broadcastVoiceOwnershipState();
+    return true;
+  }
+  if (msg.t === "voice_listener_event") {
+    const leaseId = typeof msg.leaseId === "string" ? msg.leaseId : "";
+    const epoch = Number.isSafeInteger(msg.epoch) ? msg.epoch : -1;
+    if (!isCurrentWakeOwner(ws) || !voiceOwnership.isCurrent(leaseId, epoch)) return true;
+    if (typeof msg.event === "string") log.debug("voice_listener_event", { deviceId: wakeDeviceIds.get(ws), event: msg.event.slice(0, 32) });
+    return true;
   }
   // VOZ-01: avisos do aparelho que toca a fila de fala ("terminei", "a janela fechou sem fala").
   if (msg.t === "speech_caps") { if (msg.queue === 1) speech.markCapable(ws); return true; }
@@ -7581,30 +8081,78 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
   }
   if (msg.t === "tts_window_closed" && typeof msg.sessionId === "string") {
     const runnerId = typeof msg.runnerId === "string" && msg.runnerId ? msg.runnerId : LOCAL_ID;
-    if (((wakeClients.has(ws) && runnerId === LOCAL_ID) || canUseRunner(ws, runnerId)) && canAccessSession(ws, runnerId, msg.sessionId)) speech.windowClosed(runnerId, msg.sessionId);
+    if (((isCurrentWakeOwner(ws) && runnerId === LOCAL_ID) || canUseRunner(ws, runnerId)) && canAccessSession(ws, runnerId, msg.sessionId)) speech.windowClosed(runnerId, msg.sessionId);
     return true;
   }
   // "Hey Jarvis" no meio de uma fala tocada pelo listener: para a fila já, antes de a fala do dono chegar.
-  if (msg.t === "wake_barge_in") { if (wakeClients.has(ws)) speech.bargeIn(ws, "wake"); return true; }
+  if (msg.t === "wake_barge_in") { if (isCurrentWakeOwner(ws)) speech.bargeIn(ws, "wake"); return true; }
   if (msg.t === "wake_hello") {
-    const listenerId = wakeListenerLeases.get(ws) || `wl_${randomUUID().replace(/-/g, "").slice(0, 28)}`;
-    const lease = voiceIngress.acquireListener(listenerId);
-    if (!lease.ok) {
-      log.warn("wake_listener_rejected", { errorCode: lease.errorCode, reason: lease.message });
-      send(ws, { t: "wake_error", errorCode: lease.errorCode, message: lease.message });
+    const voicePrincipal = voicePrincipalOf(ws);
+    if (!trustedListenerFrame && !voicePrincipal) {
+      sendVoiceOwnershipError(ws, { errorCode: "voice_auth_required", message: "este computador precisa de um token dedicado de listener" });
       return true;
     }
-    wakeListenerLeases.set(ws, listenerId);
-    clearUnauthTimer(ws); wakeClients.add(ws); broadcastWakeState(); send(ws, { t: "voice_cfg", cfg: listenerVoiceCfg() }); return true;
+    const requestedDeviceId = typeof msg.deviceId === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(msg.deviceId) ? msg.deviceId : "";
+    if (voicePrincipal && requestedDeviceId && requestedDeviceId !== voicePrincipal.deviceId) {
+      sendVoiceOwnershipError(ws, { errorCode: "voice_device_not_authorized", message: "o token não pertence a este deviceId" });
+      return true;
+    }
+    const deviceId = voicePrincipal?.deviceId || requestedDeviceId || `desktop:${hostname()}`;
+    const previous = wakeDeviceSockets.get(deviceId);
+    if (previous && previous !== ws && previous.readyState === WebSocket.OPEN) {
+      sendVoiceOwnershipError(ws, { errorCode: "voice_transfer_in_progress", message: "já existe uma conexão para este listener" });
+      return true;
+    }
+    const kind = msg.kind === "android" || msg.kind === "hub" ? msg.kind : "desktop";
+    const capabilities = msg.capabilities && typeof msg.capabilities === "object" ? {
+      wake: msg.capabilities.wake === true,
+      capture: msg.capabilities.capture === true,
+      foregroundOnly: msg.capabilities.foregroundOnly === true,
+      realtimeClient: msg.capabilities.realtimeClient === true,
+    } : { wake: true, capture: true, foregroundOnly: false, realtimeClient: false };
+    const registered = voiceOwnership.registerDevice({
+      deviceId,
+      label: typeof msg.label === "string" && msg.label.trim() ? msg.label : voicePrincipal?.label || deviceId,
+      kind,
+      runnerId: typeof msg.runnerId === "string" ? msg.runnerId : undefined,
+      capabilities,
+    });
+    if (!registered.ok) { sendVoiceOwnershipError(ws, registered); return true; }
+    wakeDeviceIds.set(ws, deviceId);
+    wakeDeviceSockets.set(deviceId, ws);
+    wakeRegisteredSockets.add(ws);
+    clearUnauthTimer(ws);
+    send(ws, { t: "voice_ownership_state", state: voiceOwnership.snapshot(), devices: voiceOwnership.devicesSnapshot() });
+    send(ws, { t: "voice_cfg", cfg: listenerVoiceCfg() });
+    send(ws, wakeStateMsg());
+    if (wakeEnabled && voiceOwnership.snapshot().desiredDeviceId === deviceId) activateDesiredVoiceDevice();
+    broadcastVoiceOwnershipState();
+    broadcastWakeState();
+    return true;
   }
   if (msg.t === "wake") {
     if (!requireOwner(ws)) return true;
     const next = !!msg.enabled;
-    if (next !== wakeEnabled) { wakeEnabled = next; voiceCfg.wake = next; saveVoiceCfg(); log.info("wake_toggle", { enabled: next }); }
+    if (next !== wakeEnabled) {
+      wakeEnabled = next; voiceCfg.wake = next; saveVoiceCfg(); log.info("wake_toggle", { enabled: next });
+      if (!next) {
+        const active = voiceOwnership.snapshot().activeLease;
+        const stopping = voiceOwnership.requestDisable();
+        if (stopping.ok && stopping.value.previousLease) beginVoiceDrain(stopping.value.previousLease, "escuta desativada");
+        else if (!active) { broadcastVoiceOwnershipState(); broadcastWakeState(); }
+      } else {
+        const state = voiceOwnership.snapshot();
+        const candidate = state.desiredDeviceId || state.failoverOrder[0] || state.authorizedDeviceIds[0];
+        if (candidate) requestVoiceDeviceUse(candidate, "wake_toggle");
+      }
+    }
     broadcastWakeState(); return true;
   }
   if (msg.t === "wake_status") {
-    if (!wakeClients.has(ws)) return true;
+    if (!wakeRegisteredSockets.has(ws)) return true;
+    const lease = wakeLeaseFor(ws);
+    if (lease && !voiceOwnership.isCurrent(lease.leaseId, lease.epoch)) return true;
+    if (lease && (msg.leaseId !== lease.leaseId || Number(msg.epoch) !== lease.epoch)) return true;
     // "silent" (2026-10-26): o microfone abre mas entrega silêncio digital — mudo/desligado. Antes o
     // listener nem distinguia, e esta linha reduziria qualquer status novo a "unknown".
     wakeListener.mic = msg.mic === "ok" ? "ok" : msg.mic === "error" ? "error" : msg.mic === "silent" ? "silent" : "unknown";
@@ -7626,7 +8174,7 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
     // verificação da Alexa, o listener manda os ~2 s em volta do disparo e só toca o bipe se a
     // transcrição ouvir "Jarvis". Sem glossário (ele puxaria a própria palavra). O texto volta só para
     // o listener desta máquina; nada dele vai para o log do Hub.
-    if (!wakeClients.has(ws)) return true;
+    if (!listenerFrameHasCurrentLease(ws, msg)) return true;
     const id = typeof msg.id === "string" ? msg.id.slice(0, 40) : "";
     const audio = typeof msg.audio === "string" ? msg.audio : "";
     if (!id || !audio || audio.length > 400_000) { send(ws, { t: "wake_verify_result", id, error: "pedido inválido" }); return true; }
@@ -7646,8 +8194,8 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any): Promise<boolean> {
       else if (typeof v === "boolean") flowFields[k] = v;
       else if (typeof v === "string") flowFields[k] = v.slice(0, 80);
     }
-    if (typeof msg.phase === "string" && wakeClients.has(ws)) log.info("wake_flow", { phase: msg.phase.slice(0, 24), ...flowFields });
-    if (wakeClients.has(ws) && typeof msg.phase === "string") {
+    if (typeof msg.phase === "string" && listenerFrameHasCurrentLease(ws, msg)) log.info("wake_flow", { phase: msg.phase.slice(0, 24), ...flowFields });
+    if (listenerFrameHasCurrentLease(ws, msg) && typeof msg.phase === "string") {
       const flowId = wakeFlowId(msg);
       const phase = msg.phase.slice(0, 32);
       if (flowId && ["verify", "capturing", "capture", "realtime_connect", "realtime_fallback", "local_fallback", "dispatch", "tts", "realtime_done", "done", "error"].includes(phase)) {
@@ -7771,6 +8319,20 @@ wss.on("connection", (ws: WebSocket, req: any) => {
   ws.on("close", () => {
     log.debug("ws_disconnect", { ip, ms: Date.now() - _wsConnectedAt });
     subs.delete(ws);
+    const voicePrincipal = voicePrincipalOf(ws);
+    if (voicePrincipal) {
+      const sockets = voiceTokenSockets.get(voicePrincipal.tokenId);
+      sockets?.delete(ws);
+      if (sockets && !sockets.size) voiceTokenSockets.delete(voicePrincipal.tokenId);
+    }
+    const voiceDeviceId = wakeDeviceIds.get(ws);
+    if (voiceDeviceId) {
+      finishVoiceStop(ws, "socket_closed");
+      voiceOwnership.markOffline(voiceDeviceId);
+      if (wakeDeviceSockets.get(voiceDeviceId) === ws) wakeDeviceSockets.delete(voiceDeviceId);
+      wakeRegisteredSockets.delete(ws);
+      broadcastVoiceOwnershipState();
+    }
     const listenerId = wakeListenerLeases.get(ws);
     if (listenerId) { voiceIngress.releaseListener(listenerId); wakeListenerLeases.delete(ws); }
     if (wakeClients.delete(ws)) { if (!wakeClients.size) wakeListener.mic = "unknown"; broadcastWakeState(); }
@@ -7799,24 +8361,37 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     if (!msg || typeof msg !== "object" || typeof msg.t !== "string") return;
     try {
 
+    // Dedicated listener credentials are handled before the normal browser auth gate. They bypass
+    // the owner's UI passphrase only because the resulting socket is voice-only and never receives
+    // application state.
+    if (msg.t === "voice_auth" && !voicePrincipalOf(ws)) { await handleVoiceAuth(ws, msg, req); return; }
     // --- auth gate: until this connection is authenticated, ONLY the auth
     //     handshake is processed; every other message is dropped. ---
     const localWakeMsg = isLocalWakeMsg(ip, msg);
-    if (auth.AUTH_ENABLED && !principals.has(ws) && !localWakeMsg) {
+    const remoteVoiceMsg = !!voicePrincipalOf(ws) && isWakeListenerFrame(msg);
+    const trustedWakeMsg = localWakeMsg || remoteVoiceMsg;
+    if (auth.AUTH_ENABLED && !principals.has(ws) && !voicePrincipalOf(ws) && !localWakeMsg) {
       await handleAuth(ws, msg, req);
       return;
     }
     // --- 2nd factor gate: token accepted but owner passphrase not yet verified. ---
-    if (auth.AUTH_ENABLED && !fullyAuthed(ws) && !localWakeMsg) {
+    if (auth.AUTH_ENABLED && !fullyAuthed(ws) && !trustedWakeMsg) {
       if (msg.t === "verify") await handleVerify(ws, msg, req);
       else send(ws, { t: "need_pass" });
+      return;
+    }
+
+    // A dedicated voice token is not a general-purpose device login. Fence any UI/admin frame
+    // before it reaches the generic router, even if the token itself was valid.
+    if (voicePrincipalOf(ws) && !remoteVoiceMsg) {
+      send(ws, { t: "voice_error", errorCode: "voice_listener_frame_required", message: "conexão limitada ao protocolo do listener" });
       return;
     }
 
     // VOZ-02: a local wake frame is bound to the Hub-selected Runner before the generic message
     // router reads activeRunner(ws). The listener socket is separate from the browser socket, so
     // relying on its default would silently route every fallback to LOCAL_ID.
-    if (localWakeMsg && isWakeVoiceIngressFrame(msg) && !prepareWakeVoiceIngress(ws, msg)) return;
+    if (trustedWakeMsg && isWakeVoiceIngressFrame(msg) && !prepareWakeVoiceIngress(ws, msg)) return;
 
     // Personal context is bound to the authenticated principal, never to identity fields supplied
     // by the client. It is independent from the selected code runner and therefore runs before the
@@ -7838,9 +8413,9 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     // e só completa um turno aberto por ESTE mesmo socket — o rastreador recusa o resto.
     // VOZ-00 F4/F5: gravação em andamento (abrir, pedaços de áudio, fechar). Só transcreve para
     // decidir o fim da fala — nada é despachado daqui; o turno segue pela fala completa (`voice`).
-    if (msg.t === "voice_stream_open") { void voiceStreams.start(ws, msg.streamId, { lang: typeof msg.lang === "string" ? msg.lang : undefined }); return; }
-    if (msg.t === "voice_stream_chunk") { voiceStreams.push(ws, msg.streamId, msg.pcm); return; }
-    if (msg.t === "voice_stream_close") { voiceStreams.stop(ws, msg.streamId); return; }
+    if (msg.t === "voice_stream_open") { if (listenerFrameHasCurrentLease(ws, msg)) void voiceStreams.start(ws, msg.streamId, { lang: typeof msg.lang === "string" ? msg.lang : undefined }); return; }
+    if (msg.t === "voice_stream_chunk") { if (listenerFrameHasCurrentLease(ws, msg)) voiceStreams.push(ws, msg.streamId, msg.pcm); return; }
+    if (msg.t === "voice_stream_close") { if (listenerFrameHasCurrentLease(ws, msg)) voiceStreams.stop(ws, msg.streamId); return; }
     if (msg.t === "voice_client") {
       voiceTurns.client(msg.vtid, ws, { recMs: msg.recMs, endpointMs: msg.endpointMs, encodeMs: msg.encodeMs, stopToFirstAudioMs: msg.stopToFirstAudioMs });
       return;
@@ -7860,11 +8435,11 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     // --- per-runner authorization (drive gate) -------------------------------
     // A member may only act on machines granted in their invite; the owner has all. Checked BEFORE
     // routing and for both local + remote, so the default (unselected → LOCAL_ID) case is covered too.
-    if (RUNNER_OPS.has(msg.t) && !localWakeMsg && !canUseRunner(ws, activeRunner(ws))) { send(ws, { t: "error", message: "sem acesso a esta máquina" }); return; }
+    if (RUNNER_OPS.has(msg.t) && !trustedWakeMsg && !canUseRunner(ws, activeRunner(ws))) { send(ws, { t: "error", message: "sem acesso a esta máquina" }); return; }
     // Local-only ops (execute/read the Hub's OWN store) → require access to the LOCAL machine. Active-
     // machine ops (queue/cancel/summarize) → require access to the selected runner. Owner passes both.
     if (LOCAL_OPS.has(msg.t) && !canUseRunner(ws, LOCAL_ID)) { send(ws, { t: "error", message: "sem acesso a esta máquina" }); return; }
-    if (ACTIVE_OPS.has(msg.t) && !localWakeMsg && !canUseRunner(ws, activeRunner(ws))) { send(ws, { t: "error", message: "sem acesso a esta máquina" }); return; }
+    if (ACTIVE_OPS.has(msg.t) && !trustedWakeMsg && !canUseRunner(ws, activeRunner(ws))) { send(ws, { t: "error", message: "sem acesso a esta máquina" }); return; }
     const personalScope = messageSessionScope(ws, msg);
     if (personalScope?.sessionIds.some((sessionId) => !canAccessSession(ws, personalScope.runnerId, sessionId))) {
       send(ws, { t: "error", message: "esta sessão contém contexto pessoal de outro usuário" });
@@ -7890,6 +8465,12 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         if (task) change.seen = { ...conversationLedger.preferences(principal).seen, [task.id]: task.updatedAt };
       }
       conversationLedger.configure(principal, change); sendConversationInbox(ws); return;
+    }
+    if (msg.t === "voice_ownership_command") {
+      const parsed = typeof msg.command === "string" ? parseVoiceOwnershipCommand(msg.command) : null;
+      const command = parsed || { kind: "invalid", input: String(msg.command || "") } as const;
+      await handleVoiceOwnershipCommand(ws, typeof msg.sessionId === "string" ? msg.sessionId : WAKE_SESSION, { ...msg, speak: false }, command);
+      return;
     }
     if (msg.t === "conversation_request") { await conversationRequest(ws, msg, String(msg.text || "")); return; }
     if (msg.t === "conversation_memory") {
@@ -8438,7 +9019,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       return;
     }
     // wake-word + speaker-id/voice-gate → handleVoiceDeviceMsg (extração verbatim, mesma ordem)
-    if (await handleVoiceDeviceMsg(ws, msg)) return;
+    if (await handleVoiceDeviceMsg(ws, msg, trustedWakeMsg)) return;
     // read a file to view it ("ver antes de executar") — local machine
     if (msg.t === "readfile" && typeof msg.path === "string") {
       try {
@@ -10412,6 +10993,11 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       void looksLikeTopicShift(sid, text).then((shift) => { if (shift) send(ws, { t: "topic_shift", sessionId: sid, text }); }).catch(() => { /* sugestão é best-effort */ });
     }
     if (!text) return;
+    const voiceOwnershipCommand = msg.conversation === true ? null : parseVoiceOwnershipCommand(text);
+    if (voiceOwnershipCommand) {
+      await handleVoiceOwnershipCommand(ws, sid, msg, voiceOwnershipCommand);
+      return;
+    }
     if (msg.conversation === true) { await conversationRequest(ws, msg, text); return; }
     // Location is handled by PersonalAssistantService as a short-lived, purpose-bound envelope.
     // Legacy `geo` fields are intentionally ignored so raw coordinates never enter prompts,
@@ -10553,9 +11139,29 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         // fala (gole d'água) não se aplica aqui: o turno de outra máquina não é cancelável daqui.
         const { runnerId: rr, sessionId: rs } = wakeRemoteFocus;
         const online = !!runners.get(rr)?.ws;
+        const remoteOrchestration = buildVoiceOrchestrationContext({
+          text,
+          requestId: typeof msg.msgId === "string" && msg.msgId ? msg.msgId : undefined,
+          flowId: wakeFlowId(msg),
+          sessionId: rs,
+          runnerId: rr,
+          cwd: sessionCwdOn(rr, rs) || undefined,
+          listenerDeviceId: voiceOwnership.snapshot().activeLease?.deviceId,
+          actor: { userId: principalOf(ws)?.userId || auth.OWNER_IDENTITY, deviceId: principalOf(ws)?.deviceId || undefined, source: "voice" },
+          skills: defaultVoiceSkills(),
+          capabilities: voiceOrchestratorCapabilities(rr, sessionCwdOn(rr, rs) || undefined, [], runners.get(rr)?.info),
+          isOwner: voiceOrchestratorIsOwner({ userId: principalOf(ws)?.userId }),
+        });
+        log.info("orchestrator_request_classified", { requestId: remoteOrchestration.request.requestId, flowId: wakeFlowId(msg), route: remoteOrchestration.plan.route, skillId: remoteOrchestration.plan.skillId, sessionId: rs, runnerId: rr, reasonCode: remoteOrchestration.plan.reasonCode });
+        log.info("orchestrator_plan_created", { requestId: remoteOrchestration.request.requestId, flowId: wakeFlowId(msg), route: remoteOrchestration.plan.route, skillId: remoteOrchestration.plan.skillId, requiresConfirmation: remoteOrchestration.plan.requiresConfirmation, contextRefs: remoteOrchestration.plan.contextRefs });
+        auditVoiceOrchestration(remoteOrchestration);
+        if (remoteOrchestration.plan.route === "reject" || remoteOrchestration.plan.route === "clarify") {
+          failVoiceIngressFlow({ flowId: wakeFlowId(msg) }, "dispatch_rejected", voicePlanMessage(remoteOrchestration.plan, "não encontrei uma capacidade disponível para esse pedido na sessão selecionada"));
+          return;
+        }
         log.info("voice_route", { source: "wake", sessionId: rs, runnerId: rr, via: "vez_da_sessao_remota", online, chars: text.length });
         if (msg.t === "voice") voiceTurns.alias(voiceKey(LOCAL_ID, sid), voiceKey(rr, rs));
-        enqueueChatTurn(rr, rs, { text, atts: [], runnerId: rr, msgId: randomUUID(), speak: msg.speak === true, actor: actorOf(ws, "user") });
+        enqueueChatTurn(rr, rs, { text, atts: [], runnerId: rr, msgId: randomUUID(), contextPrefix: remoteOrchestration.promptPrefix, permissionMode: permissionModeForVoicePlan(remoteOrchestration.plan), speak: msg.speak === true, actor: actorOf(ws, "user") });
         if (!online) await voiceSay("A máquina dessa sessão está offline. O pedido ficou na fila e vai quando ela voltar.");
         void maybeFlushQueue(rr, rs, false);
         return;
@@ -10630,8 +11236,32 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         if (msg.speak) remoteSpeak.add(ar + "\0" + remoteSid);
         const personal = await personalContextForChat(ar, remoteSid, text, turnActor, () => refreshSessionDispatchAuthorization(lease));
         if (!sessionDispatchAuthorized(lease, ws, rc)) throw new Error("a autorização da sessão mudou durante o contexto pessoal");
+        const orchestration = buildVoiceOrchestrationContext({
+          text,
+          requestId: typeof msg.msgId === "string" && msg.msgId ? msg.msgId : undefined,
+          flowId: wakeFlowId(msg),
+          sessionId: remoteSid,
+          runnerId: ar,
+          cwd: state?.cwd || sessionCwdOn(ar, remoteSid) || undefined,
+         listenerDeviceId: voiceOwnership.snapshot().activeLease?.deviceId,
+         actor: { userId: turnActor.userId || auth.OWNER_IDENTITY, deviceId: turnActor.deviceId, source: "voice" },
+         skills: defaultVoiceSkills(),
+          capabilities: voiceOrchestratorCapabilities(ar, state?.cwd || sessionCwdOn(ar, remoteSid) || undefined, [], runners.get(ar)?.info),
+          isOwner: voiceOrchestratorIsOwner(turnActor) || !!voicePrincipalOf(ws),
+        });
+        log.info("orchestrator_request_classified", { requestId: orchestration.request.requestId, flowId: wakeFlowId(msg), route: orchestration.plan.route, skillId: orchestration.plan.skillId, sessionId: remoteSid, runnerId: ar, reasonCode: orchestration.plan.reasonCode });
+        log.info("orchestrator_plan_created", { requestId: orchestration.request.requestId, flowId: wakeFlowId(msg), route: orchestration.plan.route, skillId: orchestration.plan.skillId, requiresConfirmation: orchestration.plan.requiresConfirmation, contextRefs: orchestration.plan.contextRefs });
+        auditVoiceOrchestration(orchestration);
+        if (orchestration.plan.route === "reject" || orchestration.plan.route === "clarify") {
+          const message = voicePlanMessage(orchestration.plan, "não encontrei uma capacidade disponível para esse pedido na máquina selecionada");
+          failVoiceIngressFlow({ flowId: wakeFlowId(msg) }, "dispatch_rejected", message);
+          voiceTurns.end(voiceKey(ar, sid), "error");
+          send(ws, { t: "error", message });
+          return;
+        }
+        const orchestrationPrefix = [personal?.contextPrefix, orchestration.promptPrefix].filter(Boolean).join("\n\n") || undefined;
         const turnId = (typeof msg.msgId === "string" && msg.msgId) ? msg.msgId : randomUUID();
-        if (!sendOwnedRunnerTurn(rc, remoteSid, turnId, actorPrincipalId(turnActor), { t: "send", text, contextPrefix: personal?.contextPrefix, agent: decision.agent, opts: { model: decision.model, effort: decision.effort, fastMode: msg.fastMode === true && supportsFastMode(decision.agent), permissionMode: remoteSessionModes.get(rc.id + " " + remoteSid) }, attachments: Array.isArray(msg.attachments) ? msg.attachments : [], speaker, actor: turnActor })) {
+        if (!sendOwnedRunnerTurn(rc, remoteSid, turnId, actorPrincipalId(turnActor), { t: "send", text, contextPrefix: orchestrationPrefix, agent: decision.agent, opts: { model: decision.model, effort: decision.effort, fastMode: msg.fastMode === true && supportsFastMode(decision.agent), permissionMode: permissionModeForVoicePlan(orchestration.plan) || remoteSessionModes.get(rc.id + " " + remoteSid) }, attachments: Array.isArray(msg.attachments) ? msg.attachments : [], speaker, actor: turnActor })) {
           remoteSpeak.delete(ar + "\0" + remoteSid);
           voiceTurns.end(voiceKey(ar, sid), "error");
           send(ws, { t: "error", message: "não foi possível enviar para a máquina" });
@@ -10656,6 +11286,27 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     const turnActor = actorOf(ws);
     const queueLocalTurn = (): void => {
       const rid = activeRunner(ws);
+      const orchestration = msg.t === "voice" ? buildVoiceOrchestrationContext({
+        text: text ?? "",
+        requestId: typeof msg.msgId === "string" && msg.msgId ? msg.msgId : undefined,
+        flowId: wakeFlowId(msg),
+        sessionId: sid,
+        runnerId: rid,
+        cwd: sessionCwdOn(rid, sid) || undefined,
+        listenerDeviceId: voiceOwnership.snapshot().activeLease?.deviceId,
+        actor: { userId: turnActor.userId || auth.OWNER_IDENTITY, deviceId: turnActor.deviceId, source: "voice" },
+        skills: defaultVoiceSkills(),
+        capabilities: voiceOrchestratorCapabilities(rid, sessionCwdOn(rid, sid) || undefined, [], runners.get(rid)?.info),
+        isOwner: voiceOrchestratorIsOwner(turnActor) || !!voicePrincipalOf(ws),
+      }) : undefined;
+      if (orchestration) auditVoiceOrchestration(orchestration);
+      if (orchestration?.plan.route === "reject" || orchestration?.plan.route === "clarify") {
+        const message = voicePlanMessage(orchestration.plan, "Não encontrei uma capacidade disponível para esse pedido nesta sessão.");
+        failVoiceIngressFlow({ flowId: wakeFlowId(msg) }, "dispatch_rejected", message);
+        clearPendingInboundTurn(inboundKey);
+        send(ws, { t: "error", message });
+        return;
+      }
       enqueueChatTurn(LOCAL_ID, sid, {
         text: text ?? "", // já garantido não vazio acima; o `??` só porque `text` é reatribuído (continuação de fala)
         atts: Array.isArray(msg.attachments) ? msg.attachments : [],
@@ -10667,6 +11318,8 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         // Every queued item needs a stable id so it's removable by msgId + cancellable mid-flush.
         // Voice sends carry no client msgId, so mint one here.
         msgId: typeof msg.msgId === "string" && msg.msgId ? msg.msgId : randomUUID(),
+        contextPrefix: orchestration?.promptPrefix,
+        permissionMode: orchestration ? permissionModeForVoicePlan(orchestration.plan) : undefined,
         voiceFlowId: wakeFlowId(msg),
         actor: { ...turnActor, source: "queue" },
       });
@@ -10704,7 +11357,28 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         if (!sessionDispatchAuthorized(lease, ws)) throw new Error("a autorização da sessão mudou durante o roteamento");
         const personal = await personalContextForChat(LOCAL_ID, sid, text, turnActor, () => refreshSessionDispatchAuthorization(lease));
         if (!sessionDispatchAuthorized(lease, ws)) throw new Error("a autorização da sessão mudou durante o contexto pessoal");
-        await deliverNativeTurn(ws, sid, text, { model: decision.model, effort: decision.effort, fastMode: msg.fastMode === true && supportsFastMode(decision.agent), speak: !!msg.speak, speaker, attachments: Array.isArray(msg.attachments) ? msg.attachments : [], actor: turnActor, contextPrefix: personal?.contextPrefix, authorize: () => sessionDispatchAuthorized(lease, ws) });
+        const orchestration = msg.t === "voice" ? buildVoiceOrchestrationContext({
+          text,
+          requestId: typeof msg.msgId === "string" && msg.msgId ? msg.msgId : undefined,
+          flowId: wakeFlowId(msg),
+          sessionId: sid,
+          runnerId: LOCAL_ID,
+          cwd: sessionCwdOn(LOCAL_ID, sid) || undefined,
+          listenerDeviceId: voiceOwnership.snapshot().activeLease?.deviceId,
+          actor: { userId: turnActor.userId || auth.OWNER_IDENTITY, deviceId: turnActor.deviceId, source: "voice" },
+          skills: defaultVoiceSkills(),
+          capabilities: voiceOrchestratorCapabilities(LOCAL_ID, sessionCwdOn(LOCAL_ID, sid) || undefined, [], runners.get(LOCAL_ID)?.info),
+          isOwner: voiceOrchestratorIsOwner(turnActor) || !!voicePrincipalOf(ws),
+        }) : undefined;
+        if (orchestration) auditVoiceOrchestration(orchestration);
+        if (orchestration?.plan.route === "reject" || orchestration?.plan.route === "clarify") {
+          const message = voicePlanMessage(orchestration.plan, "Não encontrei uma capacidade disponível nesta sessão nativa.");
+          failVoiceIngressFlow({ flowId: wakeFlowId(msg) }, "dispatch_rejected", message);
+          send(ws, { t: "error", message });
+          return;
+        }
+        const orchestrationPrefix = [personal?.contextPrefix, orchestration?.promptPrefix].filter(Boolean).join("\n\n") || undefined;
+        await deliverNativeTurn(ws, sid, text, { model: decision.model, effort: decision.effort, fastMode: msg.fastMode === true && supportsFastMode(decision.agent), permissionMode: orchestration ? permissionModeForVoicePlan(orchestration.plan) : undefined, speak: !!msg.speak, speaker, attachments: Array.isArray(msg.attachments) ? msg.attachments : [], actor: turnActor, contextPrefix: orchestrationPrefix, authorize: () => sessionDispatchAuthorized(lease, ws) });
         clearPendingInboundTurn(inboundKey);
         return;
       }
@@ -10731,13 +11405,40 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       const _tPersonal = Date.now();
       const personal = await personalContextForChat(LOCAL_ID, sid, text, turnActor, () => refreshSessionDispatchAuthorization(lease));
       const _personalMs = Date.now() - _tPersonal;
+      const commandCatalog = listCommandsPublic(scwd);
+      const orchestration = msg.t === "voice" ? buildVoiceOrchestrationContext({
+        text,
+        requestId: typeof msg.msgId === "string" && msg.msgId ? msg.msgId : undefined,
+        flowId: wakeFlowId(msg),
+        sessionId: sid,
+        runnerId: LOCAL_ID,
+        cwd: scwd,
+        listenerDeviceId: voiceOwnership.snapshot().activeLease?.deviceId,
+        actor: { userId: turnActor.userId || auth.OWNER_IDENTITY, deviceId: turnActor.deviceId, source: "voice" },
+        skills: defaultVoiceSkills(commandCatalog),
+        capabilities: voiceOrchestratorCapabilities(LOCAL_ID, scwd, commandCatalog, runners.get(LOCAL_ID)?.info),
+        isOwner: voiceOrchestratorIsOwner(turnActor) || !!voicePrincipalOf(ws),
+      }) : undefined;
+      if (orchestration) {
+        log.info("orchestrator_request_classified", { requestId: orchestration.request.requestId, flowId: wakeFlowId(msg), route: orchestration.plan.route, skillId: orchestration.plan.skillId, sessionId: sid, runnerId: LOCAL_ID, reasonCode: orchestration.plan.reasonCode });
+        log.info("orchestrator_plan_created", { requestId: orchestration.request.requestId, flowId: wakeFlowId(msg), route: orchestration.plan.route, skillId: orchestration.plan.skillId, requiresConfirmation: orchestration.plan.requiresConfirmation, contextRefs: orchestration.plan.contextRefs });
+        auditVoiceOrchestration(orchestration);
+        if (orchestration.plan.route === "reject" || orchestration.plan.route === "clarify") {
+          const message = voicePlanMessage(orchestration.plan, "Não encontrei uma capacidade disponível para esse pedido nesta sessão.");
+          failVoiceIngressFlow({ flowId: wakeFlowId(msg) }, "dispatch_rejected", message);
+          send(ws, { t: "error", message });
+          return;
+        }
+      }
+      const orchestrationPrefix = [personal?.contextPrefix, orchestration?.promptPrefix].filter(Boolean).join("\n\n") || undefined;
       log.debug("local_dispatch", { sid, kind: msg.t, routeMs: _routeMs, expandMs: _expandMs, personalMs: _personalMs });
       if (!sessionDispatchAuthorized(lease, ws) || !store.get(sid)) throw new Error("a autorização da sessão mudou durante o contexto pessoal");
       await runOwnedManagedTurn(sid, {
-        showText, agentText: ((prefix) => prefix ? `${prefix}\n\n${manifestAgentText}` : manifestAgentText)(personal?.contextPrefix), manifestAgentText,
+        showText, agentText: ((prefix) => prefix ? `${prefix}\n\n${manifestAgentText}` : manifestAgentText)(orchestrationPrefix), manifestAgentText,
         model: decision.model,
         effort: decision.effort,
         fastMode: msg.fastMode === true && supportsFastMode(decision.agent),
+        permissionMode: orchestration ? permissionModeForVoicePlan(orchestration.plan) : undefined,
         speaker, images, files, speak: !!msg.speak, voiceFlowId: wakeFlowId(msg),
         turnId: typeof msg.msgId === "string" ? msg.msgId : undefined,
         actor: turnActor,
@@ -10775,6 +11476,23 @@ startAdminApi({ updateRoot: UPDATE_ROOT, port: PORT, applyHubUpdate, rollbackHub
   if (result.ok) scheduleRestart("rollback"); else hubUpdateInProgress = false; return result;
 }, queueAllRunnerUpdates: queueAllRemoteRunnerUpdates, restartHub: () => scheduleRestart("admin"), dropRevoked, refreshPrincipalRole, broadcastMachines,
    machineIds: () => [...new Set([LOCAL_ID, ...runners.keys(), ...Object.keys(runnerLabels)])],
+   voiceStatus: () => ({ state: voiceOwnership.snapshot(), devices: voiceOwnership.devicesSnapshot() }),
+   voiceCommand: async (input) => {
+     const parsed = parseVoiceOwnershipCommand(input);
+     const command = parsed || { kind: "invalid", input } as const;
+     const result = applyVoiceOwnershipCommand(command, "admin");
+     return { ...result, state: voiceOwnership.snapshot(), devices: voiceOwnership.devicesSnapshot() };
+   },
+   mintVoiceToken: (label, deviceId) => auth.mintVoiceToken(label, deviceId),
+   listVoiceTokens: () => auth.listVoiceTokens(),
+   revokeVoiceToken: (tokenId) => {
+     const revoked = auth.revokeVoiceToken(tokenId);
+     if (!revoked) return false;
+     for (const socket of voiceTokenSockets.get(tokenId) || []) {
+       try { send(socket, { t: "voice_auth_revoked", message: "token do listener revogado" }); socket.close(4003, "voice token revoked"); } catch { /* ignore */ }
+     }
+     return true;
+   },
    runners, runnerLabels, runnerSessions, sendToRunner });
 
 void refreshLocalAgents();

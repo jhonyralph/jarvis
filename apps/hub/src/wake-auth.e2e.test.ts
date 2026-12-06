@@ -42,6 +42,18 @@ async function waitHealth(port: number): Promise<void> {
   while (Date.now() < end) { try { const r = await fetch(`http://127.0.0.1:${port}/health`); if (r.ok) return; } catch { /* subindo */ } await new Promise((r) => setTimeout(r, 100)); }
   throw new Error("Hub não ficou saudável");
 }
+async function waitVoiceLeaseGone(adminPort: number): Promise<void> {
+  const end = Date.now() + 5_000;
+  while (Date.now() < end) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${adminPort}/admin/voice`);
+      const body = await response.json() as { state?: { activeLease?: unknown } };
+      if (!body.state?.activeLease) return;
+    } catch { /* Hub is still dispatching the close event */ }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error("o Hub não liberou o lease depois do fechamento do listener");
+}
 /** Abre um socket, manda UMA mensagem e devolve o primeiro frame — que é a resposta do portão. */
 async function askOnce(url: string, message: unknown, timeout = 10_000): Promise<any> {
   const ws = new WebSocket(url);
@@ -60,15 +72,25 @@ async function openSocket(url: string): Promise<WebSocket> {
   await new Promise<void>((res, rej) => { ws.once("open", () => res()); ws.once("error", rej); });
   return ws;
 }
-async function nextFrame(ws: WebSocket, predicate: (frame: any) => boolean, timeout = 10_000): Promise<any> {
+async function closeSocket(ws: WebSocket): Promise<void> {
+  if (ws.readyState === WebSocket.CLOSED) return;
+  await new Promise<void>((resolve) => {
+    ws.once("close", () => setTimeout(resolve, 100));
+    try { ws.close(); } catch { resolve(); }
+  });
+}
+async function nextFrame(ws: WebSocket, predicate: (frame: any) => boolean, timeout = 10_000, label = ""): Promise<any> {
+  const seen: any[] = [];
   return await new Promise<any>((res, rej) => {
     const onMessage = (raw: WebSocket.RawData) => {
       let frame: any;
       try { frame = JSON.parse(raw.toString()); } catch { return; }
+      seen.push(frame);
+      if (seen.length > 8) seen.shift();
       if (!predicate(frame)) return;
       clearTimeout(timer); ws.off("message", onMessage); res(frame);
     };
-    const timer = setTimeout(() => { ws.off("message", onMessage); rej(new Error("frame não chegou a tempo")); }, timeout);
+    const timer = setTimeout(() => { ws.off("message", onMessage); rej(new Error(`frame não chegou a tempo${label ? `: ${label}` : ""}; recebidos=${JSON.stringify(seen)}`)); }, timeout);
     ws.on("message", onMessage);
   });
 }
@@ -98,8 +120,66 @@ test("wake_hello sem o segredo local cai no portão de auth; com ele, passa", { 
     // O listener desta máquina lê o segredo do disco (só um processo local consegue) e segue vivo.
     const token = readFileSync(join(home, ".jarvis", "wake-token"), "utf8").trim();
     assert.ok(token.length >= 32, "o Hub grava um segredo de alta entropia por boot");
-    const comToken = await askOnce(`ws://127.0.0.1:${port}/`, { t: "wake_hello", wakeToken: token });
-    assert.equal(comToken.t, "wake_state", `com o segredo local o wake continua funcionando, veio ${JSON.stringify(comToken)}`);
+    const localSocket = await openSocket(`ws://127.0.0.1:${port}/`);
+    try {
+      localSocket.send(JSON.stringify({ t: "wake_hello", wakeToken: token }));
+      const registered = await nextFrame(localSocket, (m) => m.t === "voice_ownership_state" && Array.isArray(m.devices) && m.devices.some((d: any) => d.authorized === false), 10_000, "local ownership registration");
+      const localDevice = registered.devices.find((d: any) => d.authorized === false && typeof d.deviceId === "string");
+      assert.ok(localDevice?.deviceId, "o listener local precisa ser publicado antes da autorização");
+
+      const allowResponse = await fetch(`http://127.0.0.1:${adminPort}/admin/voice`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ command: `/voice allow ${localDevice.deviceId}` }),
+      });
+      assert.equal(allowResponse.ok, true);
+      const allowed = await allowResponse.json() as { ok?: boolean };
+      assert.equal(allowed.ok, true, "a autorização explícita do listener local deve passar");
+
+      const offerPromise = nextFrame(localSocket, (m) => m.t === "voice_lease_offer", 10_000, "local lease offer");
+      const useResponse = await fetch(`http://127.0.0.1:${adminPort}/admin/voice`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ command: `/voice use ${localDevice.deviceId}` }),
+      });
+      assert.equal(useResponse.ok, true);
+      const used = await useResponse.json() as { ok?: boolean };
+      assert.equal(used.ok, true, "o listener local autorizado deve poder ser selecionado");
+
+      const offer = await offerPromise;
+      localSocket.send(JSON.stringify({ t: "voice_lease_ack", leaseId: offer.lease.leaseId, epoch: offer.lease.epoch, state: "active", wakeToken: token }));
+      const comToken = await nextFrame(localSocket, (m) => m.t === "wake_state" && m.listener?.connected === 1 && m.ownership?.activeLease?.state === "active", 10_000, "local authenticated wake_state");
+      assert.equal(comToken.t, "wake_state", `com o segredo local o wake continua funcionando, veio ${JSON.stringify(comToken)}`);
+       } finally { await closeSocket(localSocket); await waitVoiceLeaseGone(adminPort); }
+
+    // A computer that is not the Hub host uses a dedicated least-privilege token. It must complete
+    // the token handshake before registering, and the same socket must never become a browser client.
+    {
+      const mintedResponse = await fetch(`http://127.0.0.1:${adminPort}/admin/voice-token`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ label: "Desktop remoto", deviceId: "desktop:remoto" }),
+      });
+      assert.equal(mintedResponse.ok, true);
+      const minted = await mintedResponse.json() as { token: string; tokenId: string; deviceId: string };
+      assert.ok(minted.token && minted.tokenId);
+      const remote = await openSocket(`ws://127.0.0.1:${port}/`);
+      try {
+        remote.send(JSON.stringify({ t: "voice_auth", token: minted.token, deviceId: minted.deviceId, label: "Desktop remoto" }));
+        const authed = await nextFrame(remote, (m) => m.t === "voice_auth_ok", 10_000, "voice_auth_ok");
+        assert.equal(authed.deviceId, "desktop:remoto");
+        remote.send(JSON.stringify({ t: "wake_hello", deviceId: "desktop:remoto", kind: "desktop", capabilities: { wake: true, capture: true } }));
+        const remoteState = await nextFrame(remote, (m) => m.t === "voice_ownership_state", 10_000, "remote voice_ownership_state");
+        assert.ok(Array.isArray(remoteState.devices));
+        remote.send(JSON.stringify({ t: "conversation_list" }));
+        const fenced = await nextFrame(remote, (m) => m.t === "voice_error", 10_000, "voice-only fence");
+        assert.equal(fenced.errorCode, "voice_listener_frame_required");
+      } finally { await closeSocket(remote); }
+
+      const wrongDevice = await openSocket(`ws://127.0.0.1:${port}/`);
+      try {
+        wrongDevice.send(JSON.stringify({ t: "voice_auth", token: minted.token, deviceId: "desktop:outro" }));
+        const rejected = await nextFrame(wrongDevice, (m) => m.t === "voice_auth_error", 10_000, "wrong-device rejection");
+        assert.match(String(rejected.error || ""), /vinculado|inválido/);
+      } finally { await closeSocket(wrongDevice); }
+    }
 
     // O wake autenticado não pode escolher o Runner local por conta própria: sem uma seleção
     // publicada pelo Hub, a voz falha fechada em vez de cair silenciosamente no processo local.
@@ -107,7 +187,9 @@ test("wake_hello sem o segredo local cai no portão de auth; com ele, passa", { 
       const ws = await openSocket(`ws://127.0.0.1:${port}/`);
       try {
         ws.send(JSON.stringify({ t: "wake_hello", wakeToken: token }));
-        await nextFrame(ws, (m) => m.t === "voice_cfg");
+        const offer = await nextFrame(ws, (m) => m.t === "voice_lease_offer", 10_000, "local test lease offer");
+        ws.send(JSON.stringify({ t: "voice_lease_ack", leaseId: offer.lease.leaseId, epoch: offer.lease.epoch, state: "active", wakeToken: token }));
+        await nextFrame(ws, (m) => m.t === "wake_state" && m.listener?.connected === 1 && m.ownership?.activeLease?.state === "active", 10_000, "local active wake_state");
         ws.send(JSON.stringify({
           t: "voice",
           sessionId: "voice",
@@ -117,25 +199,26 @@ test("wake_hello sem o segredo local cai no portão de auth; com ele, passa", { 
           flowId: "wf-no-runner",
           wakeToken: token,
         }));
-        const rejected = await nextFrame(ws, (m) => m.t === "voice_failed");
+        const rejected = await nextFrame(ws, (m) => m.t === "voice_failed", 10_000, "runner-not-selected voice_failed");
         assert.equal(rejected.errorCode, "runner_not_selected");
         assert.equal(rejected.flowId, "wf-no-runner");
-      } finally { try { ws.close(); } catch { /* ignore */ } }
+      } finally { await closeSocket(ws); await waitVoiceLeaseGone(adminPort); }
     }
 
     // Uma segunda aba/processo de wake não pode assumir o microfone nem disputar a mesma lease.
     {
       const first = await openSocket(`ws://127.0.0.1:${port}/`);
       const second = await openSocket(`ws://127.0.0.1:${port}/`);
-      try {
-        first.send(JSON.stringify({ t: "wake_hello", wakeToken: token }));
-        await nextFrame(first, (m) => m.t === "voice_cfg");
-        second.send(JSON.stringify({ t: "wake_hello", wakeToken: token }));
-        const rejected = await nextFrame(second, (m) => m.t === "wake_error");
-        assert.equal(rejected.errorCode, "listener_duplicate");
+     try {
+       first.send(JSON.stringify({ t: "wake_hello", wakeToken: token }));
+       await nextFrame(first, (m) => m.t === "voice_cfg", 10_000, "duplicate first voice_cfg");
+       second.send(JSON.stringify({ t: "wake_hello", wakeToken: token }));
+       const rejected = await nextFrame(second, (m) => m.t === "voice_error", 10_000, "duplicate listener rejection");
+       assert.equal(rejected.errorCode, "voice_transfer_in_progress");
       } finally {
-        try { first.close(); } catch { /* ignore */ }
-        try { second.close(); } catch { /* ignore */ }
+        await closeSocket(first);
+        await closeSocket(second);
+        await waitVoiceLeaseGone(adminPort);
       }
     }
 
@@ -161,7 +244,7 @@ test("wake_hello sem o segredo local cai no portão de auth; com ele, passa", { 
         assert.equal(silent.listener.device, "Microfone (G933)");
         ws.send(JSON.stringify({ t: "wake_status", mic: "ok", device: "Microfone (Webcam)", wakeToken: token }));
         await until((m) => m.listener?.mic === "ok" && m.listener?.device === "Microfone (Webcam)");
-      } finally { try { ws.close(); } catch { /* ignore */ } }
+       } finally { await closeSocket(ws); await waitVoiceLeaseGone(adminPort); }
     }
 
     // Um segredo ERRADO do mesmo tamanho não passa (a comparação é por valor, não por formato).

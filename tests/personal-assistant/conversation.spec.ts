@@ -116,6 +116,48 @@ test("PC listener device picker selects the headset and sends one canonical choi
   await expect(output).toHaveValue('23');
 });
 
+test("listener ownership keeps one authorized listener separate from the execution Runner", async ({ page }) => {
+  await openVoiceSettings(page);
+  await page.evaluate(() => (window as any).__jarvisTest.emit({
+    t: 'wake_state',
+    enabled: true,
+    ownership: {
+      schemaVersion: 1,
+      epoch: 4,
+      desiredDeviceId: 'desktop:a',
+      activeLease: { leaseId: 'lease-a', deviceId: 'desktop:a', epoch: 4, state: 'active', issuedAt: 1, expiresAt: 999999, lastRenewedAt: 2 },
+      authorizedDeviceIds: ['desktop:a'],
+      failoverEnabled: true,
+      failoverOrder: ['desktop:a', 'desktop:b'],
+      updatedAt: 2,
+    },
+    ownershipDevices: [
+      { deviceId: 'desktop:a', label: 'Computador principal', kind: 'desktop', authorized: true, lifecycle: 'active', capabilities: { wake: true, capture: true, foregroundOnly: false, realtimeClient: true }, updatedAt: 2 },
+      { deviceId: 'desktop:b', label: 'Notebook reserva', kind: 'desktop', authorized: false, lifecycle: 'available', capabilities: { wake: true, capture: true, foregroundOnly: false, realtimeClient: true }, updatedAt: 2 },
+    ],
+    listener: { connected: 1, devices: [], delivery: { pending: 0, failed: 0 } },
+  }));
+  const listener = page.locator('details.voice-listener');
+  await listener.locator('summary').click();
+  await expect(listener.getByText('Este listener é independente do Runner que executa as tarefas.', { exact: false })).toBeVisible();
+  const select = listener.getByLabel('Listener de escuta', { exact: true });
+  await expect(select).toHaveValue('desktop:a');
+  await select.selectOption('desktop:b');
+  await listener.getByRole('button', { name: 'Autorizar dispositivo', exact: true }).click();
+  await expect.poll(async () => page.evaluate(() => (window as any).__jarvisTest.sent.find((f: any) => f.t === 'voice_ownership_command')?.command)).toBe('/voice allow desktop:b');
+  await page.evaluate(() => (window as any).__jarvisTest.emit({
+    t: 'voice_control_result', ok: true, text: 'Dispositivo autorizado.',
+    state: { schemaVersion: 1, epoch: 4, desiredDeviceId: 'desktop:a', activeLease: { leaseId: 'lease-a', deviceId: 'desktop:a', epoch: 4, state: 'active', issuedAt: 1, expiresAt: 999999, lastRenewedAt: 2 }, authorizedDeviceIds: ['desktop:a', 'desktop:b'], failoverEnabled: true, failoverOrder: ['desktop:a', 'desktop:b'], updatedAt: 3 },
+    devices: [
+      { deviceId: 'desktop:a', label: 'Computador principal', kind: 'desktop', authorized: true, lifecycle: 'active', capabilities: { wake: true, capture: true, foregroundOnly: false, realtimeClient: true }, updatedAt: 2 },
+      { deviceId: 'desktop:b', label: 'Notebook reserva', kind: 'desktop', authorized: true, lifecycle: 'available', capabilities: { wake: true, capture: true, foregroundOnly: false, realtimeClient: true }, updatedAt: 3 },
+    ],
+  }));
+  await select.selectOption('desktop:b');
+  await listener.getByRole('button', { name: 'Usar este listener', exact: true }).click();
+  await expect.poll(async () => page.evaluate(() => (window as any).__jarvisTest.sent.filter((f: any) => f.t === 'voice_ownership_command').at(-1)?.command)).toBe('/voice use desktop:b');
+});
+
 test("wake settings expose only the Portuguese Jarvis trigger without changing the continuous toggle", async ({ page }) => {
   if (await page.locator("#menuBtn").isVisible()) await page.locator("#menuBtn").click();
   await page.locator("#settingsBtn").click();
