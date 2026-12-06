@@ -33,6 +33,19 @@ and these native controls remain available on the Hub without being injected int
 4. Minimize or lock the phone to stop the listener. Reopen the app to start it again when the mode is
    still enabled. The microphone button remains available as explicit push-to-talk.
 
+## Sending a listening diagnostic
+
+If the listener still appears to turn on and off or produces a repeated sound, use the bounded native
+diagnostic report instead of recording a conversation:
+
+1. In **Configuração → Voz**, tap **Limpar log**.
+2. Reproduce the problem once while the app is visible.
+3. Tap **Enviar log da escuta** and share the report through the Android share sheet.
+
+The report contains timestamps, lifecycle/state transitions, recognizer errors, restart reasons and
+durations. It does not contain audio, recognized phrases or command text, and it keeps only the latest
+240 events. Share the resulting text here so the failing transition can be identified.
+
 ## Native implementation spec
 
 The Android implementation uses a foreground service (`FOREGROUND_SERVICE` +

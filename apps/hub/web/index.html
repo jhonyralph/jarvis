@@ -3250,6 +3250,11 @@
           <div id="mobileWakeHint" class="mut nativeonly" style="font-size:12px;margin:-4px 0 6px">No Android, o Jarvis escuta enquanto o app está aberto. Ao minimizar ou bloquear, ele para; o pedido segue para o Hub.</div>
           <div id="mobileWakeStatus" class="mut nativeonly" style="font-size:12px;margin:-2px 0 6px"></div>
           <button id="mobileWakeGrant" class="ghost nativeonly" type="button" hidden>Permitir microfone e ativar</button>
+          <div class="nativeonly" style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px">
+            <button id="mobileWakeDiagnostics" class="ghost" type="button" hidden data-i18n="wakeAndroidDiagnostics">Enviar log da escuta</button>
+            <button id="mobileWakeClearDiagnostics" class="ghost" type="button" hidden data-i18n="wakeAndroidClearDiagnostics">Limpar log</button>
+          </div>
+          <div class="mut nativeonly" style="font-size:12px;margin:-1px 0 6px" data-i18n="wakeAndroidDiagnosticsHint">O relatório guarda apenas eventos e horários — não grava áudio nem texto. São mantidos os últimos 240 eventos.</div>
           <label class="row"><input type="checkbox" id="setNoise"> <span data-i18n="lblNoise">Filtro anti-ruído / detecção de fala (VAD)</span></label>
           <div class="sec">Identificação de voz (multiusuário)</div>
           <label class="row"><input type="checkbox" id="setGate"> Exigir voz cadastrada (bloquear vozes desconhecidas)</label>

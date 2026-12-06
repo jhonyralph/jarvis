@@ -14,6 +14,15 @@ export class JarvisWakeWeb extends WebPlugin implements JarvisWakePlugin {
   async status(): Promise<{ supported: boolean; running: boolean; reason: string }> {
     return { supported: false, running: false, reason: "web_no_background_mic" };
   }
+  async diagnostics(): Promise<{ text: string }> {
+    return { text: "Jarvis wake diagnostic v1\nplatform=web\nevents=(native plugin unavailable)\n" };
+  }
+  async clearDiagnostics(): Promise<void> {
+    /* no-op on web */
+  }
+  async recordDiagnostic(_options: { event: string; detail?: string }): Promise<void> {
+    /* no-op on web */
+  }
   async setHubOrigin(_options: { url: string }): Promise<void> {
     /* no-op on web */
   }

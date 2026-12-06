@@ -13,6 +13,12 @@ export interface JarvisWakePlugin {
   isSupported(): Promise<{ supported: boolean; running?: boolean; reason?: string; error?: string }>;
   /** Runtime diagnostics for settings screens / support. */
   status(): Promise<{ supported: boolean; running: boolean; keyword?: string; phrase?: string; mode?: string; engine?: string; reason?: string; error?: string }>;
+  /** Return a bounded, text-only event log for sharing with support. It never contains audio or hypotheses. */
+  diagnostics(): Promise<{ text: string }>;
+  /** Clear the bounded event log before reproducing a problem. */
+  clearDiagnostics(): Promise<void>;
+  /** Append a text-only WebView lifecycle event to the same diagnostic log. */
+  recordDiagnostic(options: { event: string; detail?: string }): Promise<void>;
   /** Remember the selected Hub origin so the generic Android shell can restore Capacitor on it. */
   setHubOrigin(options: { url: string }): Promise<void>;
   /** Start the bare "Jarvis" trigger. `foreground` is owned by the open app; `background` uses an
