@@ -1,9 +1,16 @@
-# voice service (local wake + GPT Realtime)
+# voice service (Hub gateway + optional GPT Realtime)
 
-The wake decision stays on the machine: the listener only opens a GPT Realtime turn after it has
-heard and locally confirmed the bare Portuguese trigger **Jarvis**. The Realtime session is then
+O Hub é a única porta de voz sempre ativa e o gateway central desta arquitetura. Instale e execute o
+listener desta pasta somente na máquina que hospeda o Hub; Android, desktop cliente e Runners não
+devem manter microfone ou wake word em segundo plano. O Android pode detectar o gatilho somente com
+o app aberto, capturar a fala no WebView e encaminhá-la ao Hub; ele não recebe chave de API nem abre
+uma sessão Realtime própria.
+
+For the always-on desktop path, the wake decision stays on the Hub machine: its listener only opens a
+GPT Realtime turn after it has heard and locally confirmed the bare Portuguese trigger **Jarvis**. The Realtime session is then
 authenticated with the OpenAI key loaded by the Hub launcher. If the cloud session is unavailable,
-the existing Hub voice delivery remains an explicit operational fallback.
+the existing Hub voice delivery remains an explicit operational fallback, with the failure reason
+reported to the Hub instead of being confused with a wake or microphone failure.
 
 ## Instalação
 
@@ -78,12 +85,13 @@ Windows/Linux com NVIDIA têm o caminho de GPU (ver **Hardware e arquitetura**).
 
 ## Wake trigger + GPT Realtime (working, machine-side)
 
-`wake_listener.py` runs on the machine (native, no phone battery). It uses local VAD plus the Hub's
+`wake_listener.py` runs on the Hub machine (native, no phone battery). It uses local VAD plus the Hub's
 Portuguese STT to recognize only the bare **Jarvis** trigger, captures the following utterance, and
 opens a GPT Realtime WebSocket turn. Realtime audio is PCM16 mono at 24 kHz; a `jarvis_request` tool
 call is routed back through the Hub, so tasks, history and approvals keep the existing behavior. The
-returned PCM audio is played on the configured output device. Self-triggering is suppressed while
-speaking.
+returned PCM audio is sent back to the Hub as WAV and enters the same central TTS queue as every other
+response; the listener waits for `tts_played` before opening a continuation. Self-triggering is
+suppressed while speaking.
 
 ```bash
 npm run install:voice                     # local VAD/STT + sounddevice + Hub/Realtime WebSockets
@@ -94,11 +102,17 @@ Say **"Jarvis"** (without “Hey”) followed by the request. The trigger is int
 `José`, `Maria`, `Leo`, `Hey Jarvis`, and arbitrary custom phrases are rejected. Portuguese STT
 variants that commonly represent the same pronunciation — `Javis`, `Jervis`, `Djarvis`, `Charvis`
 and `Jarves` — are accepted only as recognition variants of Jarvis. The chat microphone is a separate
-foreground action: clicking it starts/stops the same GPT Realtime session in the browser or APK.
+foreground action: clicking it starts/stops the same manual voice path in the browser or APK; it does
+not create another always-on listener.
+
+O destino não é inferido pelo listener. O Hub envia a seleção atual em `voice_cfg` e o fluxo usa
+`selected_runner_only`; se nenhum Runner estiver selecionado, ou se ele ficar offline, a tarefa falha
+explicitamente e não cai no Runner local.
 
 The listener launcher reads `~/.jarvis/hub.env`, so configure `OPENAI_API_KEY` there and restart the
-Hub/listener. The main settings expose the actual Realtime status and the native Android wake modes;
-the desktop listener reports the selected microphone/output and any Realtime fallback in its status.
+Hub/listener. The main settings expose the actual Hub Realtime status; Android's foreground wake
+detector only starts while the APK is visible and sends the captured request through the Hub. The
+desktop listener reports the selected microphone/output and any Realtime fallback in its status.
 
 Relevant environment: `JARVIS_HUB_WS`, `JARVIS_WAKE_SESSION` (=voice), `OPENAI_API_KEY` or
 `JARVIS_OPENAI_API_KEY`, `JARVIS_REALTIME` (=1), `JARVIS_REALTIME_MODEL` (=gpt-realtime-2.1),
@@ -119,7 +133,8 @@ audio driver blocks the open; past the deadline the listener reports it and exit
 
 > Realtime still needs a valid OpenAI API key and network access after the local trigger. No audio is
 > sent to OpenAI before “Jarvis” is locally accepted; when Realtime is unavailable, the listener
-> records the fallback event and uses the existing Hub voice path.
+> records `realtime_not_configured`, `realtime_network` or `realtime_protocol` and uses the existing
+> Hub voice path. The key remains on the Hub and is never sent to Android or a Runner.
 
 ## Voice identification — Resemblyzer (working, multi-user)
 

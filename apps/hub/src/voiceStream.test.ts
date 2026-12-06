@@ -9,7 +9,7 @@ function harness(opts: { openFails?: boolean } = {}) {
   let closed = 0;
   let emit: (ev: StreamEvent) => void = () => {};
   const streams = new VoiceStreams<string>({
-    open: async (_id, onEvent) => {
+    open: async (_id, _options, onEvent) => {
       if (opts.openFails) throw new Error("serviço indisponível");
       emit = onEvent;
       return { push: (p) => { pushed.push(p); }, close: () => { closed++; } };

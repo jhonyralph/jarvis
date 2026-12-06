@@ -1,4 +1,6 @@
-# Registra (ou corrige) a tarefa agendada "JarvisWake": o listener local do "Jarvis".
+# Registra (ou corrige) a tarefa agendada "JarvisWake": o listener local do "Jarvis" no Hub.
+# Execute este instalador somente na máquina que hospeda o Hub. Runners não têm microfone nem
+# listener de wake; Android e desktop cliente usam texto/push-to-talk contra o Hub.
 #
 # Por que este script existe (analise de 2026-10-07): a tarefa era criada a mao, so com gatilho de
 # logon e `powershell -WindowStyle Hidden`. Com o Windows Terminal como terminal padrao, o console da

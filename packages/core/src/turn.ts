@@ -143,7 +143,7 @@ export interface TurnCtx {
     files?: Array<{ name: string; content?: string }>;
   }): ContextManifest;
   recordContextManifest?(manifest: ContextManifest): void;
-  speak(sid: string, replyText: string, also?: string[]): Promise<void>;
+  speak(sid: string, replyText: string, also?: string[], voiceFlowId?: string): Promise<void>;
   checkBudget?(sid: string): { blocked: boolean; message?: string };
   seen?(turnId: string): boolean;
   /** Called only after the assistant message has been durably added to the session store. */
@@ -173,6 +173,8 @@ export interface ManagedTurnInput {
   files?: Array<{ name: string; content?: string }>;
   speak?: boolean;
   speakAlso?: string[];
+  /** Optional Hub-owned voice ingress id carried through the shared TTS path. */
+  voiceFlowId?: string;
   turnId?: string;
   actor?: ContextActor;
   onError(message: string, limit: boolean): void;
@@ -263,7 +265,7 @@ export async function runManagedTurn(ctx: TurnCtx, sid: string, o: ManagedTurnIn
     ctx.pushSessions();
     ctx.afterStored?.(sid, turnId);
     ctx.afterTurn?.(sid);
-    if (o.speak) await ctx.speak(sid, reply.text, o.speakAlso);
+    if (o.speak) await ctx.speak(sid, reply.text, o.speakAlso, o.voiceFlowId);
   };
 
   // Um turno que morre no meio (cancelado pela pessoa, ou derrubado por erro) ainda costuma ter

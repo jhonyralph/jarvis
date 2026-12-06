@@ -131,6 +131,10 @@ them). Close it per OS:
 ## Notes / limits
 
 - The runner is **headless** — no voice/UI there; the single UI is the Hub.
+- Do **not** run `npm run install:voice`, `scripts/install-wake.ps1` or the wake listener on this
+  machine. Voice ingress, microphone, local wake verification, Realtime configuration and TTS stay
+  on the Hub. From a client, use text or manual push-to-talk in the Hub; the Hub then targets the
+  selected Runner.
 - Sharing a machine normally means giving a shell on it (`full-access` is the default).
   For guests, run the runner in a container/VM. See docs/security.md.
 - Full parity with the local machine: browse folders, pick agent/cwd for new

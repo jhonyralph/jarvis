@@ -11,6 +11,7 @@ import io
 import json
 import os
 import sys
+import threading
 import unittest
 import tempfile
 from unittest.mock import patch
@@ -74,6 +75,7 @@ class ListenerQueueTest(unittest.TestCase):
         self.socket = FakeSocket()
         wl._ws_holder["ws"] = self.socket
         wl._stopped_rids.clear()
+        wl._realtime_audio_replies.clear()
         wl._play.update(qid=None, rid=None, cut=False)
         wl._window["pending"] = None
         while not wl._play_q.empty():
@@ -171,6 +173,62 @@ class ListenerQueueTest(unittest.TestCase):
             self.assertEqual(sent[0]["t"], "voice")
             self.assertTrue(sent[0]["conversation"])
             self.assertTrue(sent[0]["vtid"])
+
+    def test_audio_realtime_usa_a_fila_central_e_falha_nao_reenvia_o_pedido(self):
+        import types
+        from delivery import DeliveryJournal
+
+        class Result:
+            input_text = "pedido já executado"
+            text = "resposta pronta"
+            audio = np.ones(24_000, dtype=np.int16)
+
+        realtime = types.SimpleNamespace(
+            configured=lambda: True,
+            complete_turn=lambda *_a, **_k: Result(),
+        )
+        hub = FakeHub()
+        with tempfile.TemporaryDirectory(prefix="jarvis-realtime-output-test-") as directory:
+            journal = DeliveryJournal(os.path.join(directory, "journal.json"))
+            journal.configure({"mode": "until_done", "days": 7, "deviceMb": 50})
+            path = os.path.join(directory, "capture.wav")
+            with open(path, "wb") as f:
+                f.write(b"test")
+            flow_id = wl.new_flow_id("pc2", "voice")
+            try:
+                central_audio = []
+                sent = []
+
+                def reject_central_audio(_ws, message):
+                    sent.append(message)
+                    if message.get("t") == "realtime_audio":
+                        central_audio.append(message)
+                        with wl._realtime_replies_lock:
+                            pending = wl._realtime_audio_replies[message["audioId"]]
+                            pending["ack"] = {"accepted": True}
+                            pending["status"] = "error"
+                            pending["error"] = "speaker offline"
+                            pending["event"].set()
+                    return True
+
+                with patch.dict(sys.modules, {"realtime": realtime}), patch.object(wl, "_delivery", journal), patch.object(wl, "GATE", False), patch.object(wl, "pcm_to_wav", return_value=path), patch.object(wl, "_hub_send", side_effect=reject_central_audio), patch.object(wl, "play_realtime_pcm", side_effect=AssertionError("Realtime nao pode tocar fora da fila do Hub")), patch.object(wl, "send_status"):
+                    self.assertFalse(self._orig["send_utterance"](hub, np.ones(wl.SR, dtype=np.int16), True))
+            finally:
+                wl.clear_flow()
+            self.assertFalse(os.path.exists(path))
+            self.assertEqual(journal.status()["pending"], 0)
+            self.assertFalse([m for m in hub.ws.sent if m["t"] == "voice"], "o mesmo pedido não pode cair no fallback após execução Realtime")
+            self.assertTrue(central_audio, "o áudio Realtime deve entrar na fila central")
+            errors = [m for m in sent if m["t"] == "wake_event" and m["phase"] == "error"]
+            self.assertEqual(errors[-1]["errorCode"], "tts_unavailable")
+            self.assertEqual(errors[-1]["flowId"], flow_id)
+
+    def test_audio_realtime_recebe_confirmacao_da_fila_ao_terminar(self):
+        pending = {"event": threading.Event(), "status": None, "error": None}
+        wl._realtime_audio_replies["ra-central"] = pending
+        wl.play_one({"audio": _wav_b64(), "qid": "q-central", "rid": "ra-central"})
+        self.assertEqual(pending["status"], "completed")
+        self.assertTrue(pending["event"].is_set())
 
     def _window(self, capture):
         hub = FakeHub()

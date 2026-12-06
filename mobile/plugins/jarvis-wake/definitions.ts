@@ -23,7 +23,7 @@ export interface JarvisWakePlugin {
   /** Fired when the wake word is detected — the JS side then starts a normal Jarvis voice capture. */
   addListener(
     eventName: "wake",
-    listenerFunc: (data: { at: number }) => void,
+    listenerFunc: (data: { at: number; heard?: string; command?: string }) => void,
   ): Promise<PluginListenerHandle> & PluginListenerHandle;
   addListener(
     eventName: "status",

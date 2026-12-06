@@ -55,6 +55,23 @@ async function askOnce(url: string, message: unknown, timeout = 10_000): Promise
     });
   } finally { try { ws.close(); } catch { /* ignore */ } }
 }
+async function openSocket(url: string): Promise<WebSocket> {
+  const ws = new WebSocket(url);
+  await new Promise<void>((res, rej) => { ws.once("open", () => res()); ws.once("error", rej); });
+  return ws;
+}
+async function nextFrame(ws: WebSocket, predicate: (frame: any) => boolean, timeout = 10_000): Promise<any> {
+  return await new Promise<any>((res, rej) => {
+    const onMessage = (raw: WebSocket.RawData) => {
+      let frame: any;
+      try { frame = JSON.parse(raw.toString()); } catch { return; }
+      if (!predicate(frame)) return;
+      clearTimeout(timer); ws.off("message", onMessage); res(frame);
+    };
+    const timer = setTimeout(() => { ws.off("message", onMessage); rej(new Error("frame não chegou a tempo")); }, timeout);
+    ws.on("message", onMessage);
+  });
+}
 
 test("wake_hello sem o segredo local cai no portão de auth; com ele, passa", { timeout: 90_000 }, async () => {
   const root = resolve(import.meta.dirname, "../../..");
@@ -83,6 +100,44 @@ test("wake_hello sem o segredo local cai no portão de auth; com ele, passa", { 
     assert.ok(token.length >= 32, "o Hub grava um segredo de alta entropia por boot");
     const comToken = await askOnce(`ws://127.0.0.1:${port}/`, { t: "wake_hello", wakeToken: token });
     assert.equal(comToken.t, "wake_state", `com o segredo local o wake continua funcionando, veio ${JSON.stringify(comToken)}`);
+
+    // O wake autenticado não pode escolher o Runner local por conta própria: sem uma seleção
+    // publicada pelo Hub, a voz falha fechada em vez de cair silenciosamente no processo local.
+    {
+      const ws = await openSocket(`ws://127.0.0.1:${port}/`);
+      try {
+        ws.send(JSON.stringify({ t: "wake_hello", wakeToken: token }));
+        await nextFrame(ws, (m) => m.t === "voice_cfg");
+        ws.send(JSON.stringify({
+          t: "voice",
+          sessionId: "voice",
+          speak: true,
+          audio: "YQ==",
+          vtid: "vtid-no-runner",
+          flowId: "wf-no-runner",
+          wakeToken: token,
+        }));
+        const rejected = await nextFrame(ws, (m) => m.t === "voice_failed");
+        assert.equal(rejected.errorCode, "runner_not_selected");
+        assert.equal(rejected.flowId, "wf-no-runner");
+      } finally { try { ws.close(); } catch { /* ignore */ } }
+    }
+
+    // Uma segunda aba/processo de wake não pode assumir o microfone nem disputar a mesma lease.
+    {
+      const first = await openSocket(`ws://127.0.0.1:${port}/`);
+      const second = await openSocket(`ws://127.0.0.1:${port}/`);
+      try {
+        first.send(JSON.stringify({ t: "wake_hello", wakeToken: token }));
+        await nextFrame(first, (m) => m.t === "voice_cfg");
+        second.send(JSON.stringify({ t: "wake_hello", wakeToken: token }));
+        const rejected = await nextFrame(second, (m) => m.t === "wake_error");
+        assert.equal(rejected.errorCode, "listener_duplicate");
+      } finally {
+        try { first.close(); } catch { /* ignore */ }
+        try { second.close(); } catch { /* ignore */ }
+      }
+    }
 
     // Microfone que abre mas entrega silêncio digital (2026-10-26: headset mudo, "Hey Jarvis" surdo por
     // 15 h com o listener dizendo "ok"). O listener agora reporta "silent", e o Hub tem que repassar esse

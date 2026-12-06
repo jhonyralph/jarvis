@@ -131,18 +131,19 @@ paths. Order below is by value/risk.
 - Device test: share a file in → lands as an attachment; lock/reopen → biometric prompt unlocks.
 
 ### 3. Realtime voice + native wake trigger — highest risk
-- The web client uses WebRTC with an ephemeral Realtime client secret minted by the Hub; the long-lived
-  OpenAI key never reaches the browser or APK. Tool calls return to the Hub so history, tasks and
-  approvals continue using the existing coordinator.
-- Android detects the bare **Jarvis** trigger with the system `SpeechRecognizer` in `pt-BR`. The APK
-  exposes three modes: disabled, app open, and background/screen locked. The last mode uses an Android
-  microphone foreground service and remains subject to OS permission, notification and battery policy.
+- The Hub remains the voice gateway and router. The Android app does not receive an OpenAI key and does
+  not open a direct Realtime session: after the native wake detector hears the bare **Jarvis** trigger,
+  the WebView captures the request and sends the normal voice frame to the Hub.
+- Android detects the bare **Jarvis** trigger with the system `SpeechRecognizer` in `pt-BR` only while
+  the app is visible. The APK exposes two active choices: disabled or app open. Minimizing or locking
+  the app stops the listener; background/screen-locked wake is intentionally not enabled.
 - The desktop listener keeps the first-stage trigger local, then uses the same GPT Realtime contract
   over an authenticated WebSocket and plays the returned PCM audio on the selected output device.
   Local Hub voice delivery remains an outage fallback when Realtime is unavailable.
-- Device test: test the microphone button, then each Android mode separately; in background mode lock
-  the screen, say “Jarvis”, and verify that the app resumes and starts a Realtime turn. Also verify the
-  foreground-service notification, battery policy and Portuguese recognition.
+- Device test: test the microphone button, enable **app aberto**, say “Jarvis” while the APK is visible,
+  and verify that the request reaches the selected Runner through the Hub. Minimize and lock the phone,
+  confirm the listener stops, then reopen the app and confirm it resumes. Also verify microphone
+  permission, the foreground-service notification while the app is visible, and Portuguese recognition.
 
 ## Staged plan
 

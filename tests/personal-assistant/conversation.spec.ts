@@ -168,14 +168,16 @@ test("Android wake settings request native permission and report the Android lis
     localStorage.setItem("jarvis", JSON.stringify({ mobileWakeMode: "disabled" }));
     const listeners: Record<string, (value: unknown) => void> = {};
     const state: any = { supported: true, running: false, permission: "not_granted", permissionGranted: false, mode: "foreground", engine: "test" };
+    let permissionPrompted = false;
     const copy = () => ({ ...state });
     const wake = {
       isSupported: async () => copy(),
       status: async () => copy(),
-      start: async (options: any) => { state.mode = options?.mode || "foreground"; state.running = true; state.permission = "granted"; state.permissionGranted = true; listeners.status?.(copy()); return copy(); },
+      start: async (options: any) => { state.mode = options?.mode || "foreground"; if(!permissionPrompted){ permissionPrompted=true; listeners.status?.(copy()); return copy(); } state.running = true; state.permission = "granted"; state.permissionGranted = true; listeners.status?.(copy()); return copy(); },
       stop: async () => { state.running = false; listeners.status?.(copy()); return copy(); },
       addListener: async (name: string, fn: (value: unknown) => void) => { listeners[name] = fn; return { remove: async () => { delete listeners[name]; } }; },
     };
+    (window as any).__emitNativeWake = () => listeners.wake?.({ at: Date.now() });
     (window as any).__nativeWakeCalls = [];
     const originalStart = wake.start;
     wake.start = async (options: any) => { (window as any).__nativeWakeCalls.push(options); return originalStart(options); };
@@ -194,10 +196,15 @@ test("Android wake settings request native permission and report the Android lis
   await expect(page.locator("#mobileWakeGrant")).toBeVisible();
   await page.locator("#mobileWakeGrant").click();
   await expect(page.locator("#mobileWakeStatus")).toContainText("escuta ativa");
-  await page.locator("#mobileWakeMode").selectOption("background");
+  await expect(page.locator("#mobileWakeMode option")).toHaveCount(2);
+  await expect(page.locator("#mobileWakeMode option[value=background]")).toHaveCount(0);
+  await page.locator("#mobileWakeMode").selectOption("disabled");
   await page.locator("#settingsSave").click();
-  await expect.poll(async () => page.evaluate(() => (window as any).__nativeWakeCalls.at(-1)?.mode)).toBe("background");
-  await expect(page.locator("#mobileWakeStatus")).toContainText("segundo plano");
+  await expect(page.locator("#mobileWakeStatus")).toContainText("escuta desativada");
+  await page.locator("#mobileWakeMode").selectOption("foreground");
+  await page.locator("#settingsSave").click();
+  await expect.poll(async () => page.evaluate(() => (window as any).__nativeWakeCalls.at(-1)?.mode)).toBe("foreground");
+  await expect(page.locator("#mobileWakeStatus")).toContainText("escuta ativa");
 });
 
 test("invalid playback reports error, never successful completion", async ({ page }) => {
