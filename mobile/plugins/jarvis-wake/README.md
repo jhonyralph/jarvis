@@ -1,9 +1,14 @@
-# jarvis-wake (custom Capacitor plugin) - Portuguese Jarvis trigger
+# jarvis-wake (custom Capacitor plugin) - legacy Android trigger
 
-Detects the bare **"Jarvis"** trigger in Portuguese. A browser PWA cannot keep a microphone listener
-alive in the background, so its implementation is a no-op. Android uses the system
-`SpeechRecognizer` in `pt-BR`; `foreground` is owned by the open app and `background` uses a
-foreground microphone service. iOS is still pending.
+This plugin is retained as legacy code, but it is **not started by the current app**. VOZ-02 has one
+voice ingress: the Hub machine's desktop listener. Android is a manual client (text or push-to-talk)
+and must not keep a microphone listener or a permanent Realtime session.
+
+The implementation below documents the old native capability for maintenance and possible future
+reintroduction behind a new approved design. It is not part of the active VOZ-02 runtime.
+
+The old implementation detects the bare **"Jarvis"** trigger in Portuguese. The browser PWA path is
+a no-op, and the active Android app deliberately does not start this listener. iOS is still pending.
 
 The Android implementation lives under `mobile/android/app/src/main/java/chat/jarvis/app/` because it
 is registered directly in the Capacitor shell.
@@ -20,19 +25,12 @@ and these native controls remain available on the Hub without being injected int
    npm --prefix mobile run android:debug
    ```
 
-2. In the APK, abra Configurações → Voz → Escuta do APK Android e escolha:
-   - **Desativada** — nenhum listener nativo;
-   - **App aberto** — escuta somente enquanto o app está ativo;
-   - **Segundo plano** — usa um foreground service, inclusive com o app minimizado/tela bloqueada
-     quando o Android e as políticas de bateria permitirem.
-
-The native engine asks the Android speech service for `pt-BR` recognition and accepts only a first
-token equivalent to `Jarvis` (`Jarvis`, `Javis`, `Jervis`, etc.). “Hey Jarvis” is intentionally not
-the configured phrase. No paid wake-word provider or ONNX asset is required.
+2. The active APK configuration intentionally keeps the native listener disabled. Use the Hub
+   machine for the always-on trigger and use the Android microphone only for an explicit manual action.
 
 ## Native implementation spec
 
-**Android:** implemented with a foreground service (`FOREGROUND_SERVICE` +
+**Legacy Android implementation:** implemented with a foreground service (`FOREGROUND_SERVICE` +
 `FOREGROUND_SERVICE_MICROPHONE`) and `RECORD_AUDIO`. On detection the service brings `MainActivity`
 forward and emits the retained `wake` event to the JS bridge. The web client then opens the same
 Realtime/WebRTC conversation used in the browser. Android may stop or throttle background speech
@@ -45,11 +43,6 @@ permanent while the background mode is selected.
   battery/permission caveats. Capture via `AVAudioEngine`, feed the engine, emit `wake`.
 - `NSMicrophoneUsageDescription` in Info.plist.
 
-**Bridge to the voice pipeline:** on detection the plugin only fires the `wake` JS event. The existing
-Jarvis client starts the Realtime/WebRTC session and routes `jarvis_request` tool calls through the
-Hub, preserving tasks, history and approvals. If the WebView cannot open WebRTC, the explicit local
-recording fallback remains available from the microphone button.
-
-**Test on device:** verify each mode separately; in background mode, lock the screen, say “Jarvis”,
-unlock if the Android version requires it, and confirm the Realtime session starts. Also verify the
-foreground-service notification, battery policy, and the Android speech recognizer language.
+**Legacy bridge:** the old implementation fired a `wake` JS event and opened a Realtime/WebRTC
+session. The active client no longer consumes this as a voice ingress; manual Android capture goes
+through the Hub's normal push-to-talk path.

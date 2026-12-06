@@ -9,6 +9,14 @@ const log = [
   L({ ev: "wake_flow", phase: "verify", flow: "wf0", reason: "recusado", sttMs: 410, score: 0.84 }),
   L({ ev: "wake_flow", phase: "verify", flow: "wf1", reason: "aceito", sttMs: 380, score: 0.8 }),
   L({ ev: "wake_detect", score: 0.8, flow: "wf1" }),
+  L({ ev: "voice_flow", flowId: "vf1", source: "hub-wake", sessionId: "voice", runnerId: "runner-remote", stage: "wake_verify", mode: "realtime" }),
+  L({ ev: "voice_flow", flowId: "vf1", source: "hub-wake", sessionId: "voice", runnerId: "runner-remote", stage: "capture", mode: "realtime" }),
+  L({ ev: "voice_flow", flowId: "vf1", source: "hub-wake", sessionId: "voice", runnerId: "runner-remote", stage: "realtime_connect", mode: "realtime" }),
+  L({ ev: "voice_flow", flowId: "vf1", source: "hub-wake", sessionId: "voice", runnerId: "runner-remote", stage: "local_fallback", mode: "local", errorCode: "realtime_network" }),
+  L({ ev: "voice_flow", flowId: "vf1", source: "hub-wake", sessionId: "voice", runnerId: "runner-remote", stage: "dispatch", mode: "local" }),
+  L({ ev: "voice_flow", flowId: "vf1", source: "hub-wake", sessionId: "voice", runnerId: "runner-remote", stage: "tts", mode: "local" }),
+  L({ ev: "voice_flow", flowId: "vf1", source: "hub-wake", sessionId: "voice", runnerId: "runner-remote", stage: "done", mode: "local" }),
+  L({ ev: "voice_flow", flowId: "vf2", source: "hub-wake", sessionId: "voice", stage: "error", errorCode: "runner_not_selected" }),
   L({ ev: "wake_flow", phase: "capture", flow: "wf1", end: "pausa_neutra", secs: 6.5, readyMs: 120, followUp: false }),
   L({ ev: "voice_stream_endpoint", source: "wake", reason: "pausa_neutra", silenceMs: 1400, speechMs: 5000, shape: "unknown" }),
   L({ ev: "wake_flow", phase: "capture", flow: "wf1", end: "pausa_neutra", secs: 3.1, readyMs: 90, followUp: true }),
@@ -22,7 +30,7 @@ const log = [
 
 test("lê só os eventos de voz e ignora linha quebrada", () => {
   const ev = parseLines(log);
-  assert.equal(ev.length, 12);
+  assert.equal(ev.length, 20);
   assert.ok(!ev.some((e) => e.ev === "hub_boot"));
 });
 
@@ -41,6 +49,11 @@ test("resume cada etapa do fluxo", () => {
   assert.deepEqual(s.filtroDescartou, { "wake:modelo:conversa paralela": 1 });
   assert.equal(s.turnoDeVoz.falaAteDespachoMs.p50, 2100);
   assert.equal(s.configuracao.mergeMs, 10000);
+  assert.equal(s.ingressoHub.fluxos, 2);
+  assert.deepEqual(s.ingressoHub.resultados, { done: 1, runner_not_selected: 1 });
+  assert.deepEqual(s.ingressoHub.erros, { runner_not_selected: 1 });
+  assert.deepEqual(s.ingressoHub.fallbackRealtime, { realtime_network: 1 });
+  assert.equal(s.ingressoHub.incompletos, 0);
 });
 
 test("linha do tempo em ordem, sem campos aninhados", () => {

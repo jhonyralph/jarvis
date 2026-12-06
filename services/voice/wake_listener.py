@@ -278,6 +278,10 @@ _window = {"pending": None, "lock": threading.Lock()}
 # A thread que mantém o WebSocket do Hub só sinaliza; a captura aguarda fora dela.
 _realtime_replies: dict[str, dict] = {}
 _realtime_replies_lock = threading.Lock()
+# Áudio produzido pela sessão Realtime e entregue à fila única de TTS do Hub. O listener espera o
+# `tts_played` correspondente antes de abrir uma continuação; assim o Realtime não cria uma segunda
+# fila local nem deixa a captura disputar o alto-falante central.
+_realtime_audio_replies: dict[str, dict] = {}
 
 
 def send_status():
@@ -325,12 +329,15 @@ def start_ws():
             # sem receber nada — durante toda a fala.
             _play_q.put(m)
         elif t == "tts" and m.get("qid"):
-            _ack_played(m["qid"], "skipped")  # marcador de fim, nao prova reproducao
+            _ack_played(m["qid"], "skipped", flow_id=m.get("flowId"), rid=m.get("rid"))  # marcador de fim, nao prova reproducao
         elif t in ("voice_ack", "voice_failed"):
             if _delivery:
                 _delivery.received(m)
             if t == "voice_failed":
                 print("[wake] fala nao concluida: " + str(m.get("message") or "erro de voz"), flush=True)
+                if m.get("flowId"):
+                    wake_log(ws, "error", flowId=m.get("flowId"), runnerId=_flow.get("runnerId") or _voice_target.get("runnerId"), sessionId=_flow.get("sessionId") or _voice_target.get("sessionId") or SESSION,
+                             errorCode=str(m.get("errorCode") or "dispatch_rejected"), reason="despacho recusado")
             else:
                 print("[wake] fala confirmada pelo Hub: " + str(m.get("vtid")), flush=True)
             send_status()
@@ -342,6 +349,15 @@ def start_ws():
                     if pending is not None:
                         pending["message"] = m
                         pending["event"].set()
+        elif t == "realtime_audio_ack":
+            audio_id = str(m.get("audioId") or m.get("requestId") or "")
+            if audio_id:
+                with _realtime_replies_lock:
+                    pending = _realtime_audio_replies.get(audio_id)
+                    if pending is not None:
+                        pending["ack"] = m
+                        if m.get("accepted") is not True:
+                            pending["event"].set()
         elif t == "wake_retry_delivery" and _delivery:
             _delivery.retry_failed()
             _delivery.flush(lambda item: _hub_send(run, item))
@@ -349,6 +365,11 @@ def start_ws():
         elif t == "voice_cfg" and _delivery:
             cfg = m.get("cfg") or {}
             _delivery.configure(cfg.get("audio") or {})
+            selected_runner = cfg.get("runnerId")
+            _voice_target["runnerId"] = selected_runner.strip() if isinstance(selected_runner, str) and selected_runner.strip() else None
+            selected_session = cfg.get("sessionId")
+            _voice_target["sessionId"] = selected_session.strip() if isinstance(selected_session, str) and selected_session.strip() else SESSION
+            _voice_target["policy"] = str(cfg.get("targetPolicy") or "selected_runner_only")
             requested_model = "jarvis"
             requested_mode = "custom_stt"
             requested_phrase = "Jarvis"
@@ -624,11 +645,19 @@ def take_fallback():
     return r
 
 
-def _ack_played(qid, status="completed", error=None):
+def _ack_played(qid, status="completed", error=None, flow_id=None, rid=None):
     """Avisa o Hub que a fala `qid` terminou (so falas da fila trazem qid)."""
+    if rid:
+        with _realtime_replies_lock:
+            pending = _realtime_audio_replies.get(rid)
+            if pending is not None:
+                pending["status"] = status
+                pending["error"] = error
+                pending["event"].set()
     if qid and _ws_holder["ws"]:
         try:
-            _ws_holder["ws"].send(json.dumps({"t": "tts_played", "qid": qid, "status": status, "error": error, "wakeToken": _wake_token()}))
+            _ws_holder["ws"].send(json.dumps({"t": "tts_played", "qid": qid, "status": status, "error": error,
+                                               "flowId": flow_id, "rid": rid, "wakeToken": _wake_token()}))
         except Exception:
             pass
 
@@ -637,14 +666,15 @@ def play_one(m):
     """Toca uma fala do Hub e avisa "terminei" - salvo se foi interrompida."""
     qid, rid = m.get("qid"), m.get("rid")
     if rid and rid in _stopped_rids:
-        _ack_played(qid, "skipped")
+        _ack_played(qid, "skipped", flow_id=m.get("flowId"), rid=rid)
         return
     _play.update(qid=qid, rid=rid, cut=False)
     def started():
         _output.update(status="playing", error=None)
         if _ws_holder["ws"]:
             try:
-                _ws_holder["ws"].send(json.dumps({"t": "tts_started", "qid": qid, "vtid": m.get("vtid"), "wakeToken": _wake_token()}))
+                _ws_holder["ws"].send(json.dumps({"t": "tts_started", "qid": qid, "vtid": m.get("vtid"),
+                                                   "flowId": m.get("flowId"), "rid": rid, "wakeToken": _wake_token()}))
                 timing = _client_timings.pop(m.get("vtid"), None)
                 if timing:
                     _ws_holder["ws"].send(json.dumps({"t": "voice_client", "vtid": m["vtid"], "recMs": timing["recMs"],
@@ -662,7 +692,7 @@ def play_one(m):
     cut = _play["cut"]
     _play.update(qid=None, rid=None, cut=False)
     if not cut:
-        _ack_played(qid, "error" if error else "completed", error)
+        _ack_played(qid, "error" if error else "completed", error, m.get("flowId"), rid)
     if not error:
         _output.update(status="idle", error=None)
     send_status()
@@ -820,8 +850,10 @@ def _realtime_hub_call(ws, text: str) -> dict:
                 "requestId": request_id,
                 "callId": "call_" + os.urandom(10).hex(),
                 "text": text,
-                "sessionId": SESSION,
-                "runnerId": "local",
+                "sessionId": _flow.get("sessionId") or _voice_target.get("sessionId") or SESSION,
+                "runnerId": _flow.get("runnerId") or _voice_target.get("runnerId"),
+                "flowId": _flow.get("id"),
+                "voiceMode": "realtime",
             },
         )
         if not sent:
@@ -841,13 +873,38 @@ def _realtime_hub_call(ws, text: str) -> dict:
 # Monitoramento do fluxo (2026-10-27): cada "Jarvis" ganha um id (`flow`) e cada etapa vira um
 # `wake_event` para o Hub, que grava no log estruturado (evento `wake_flow`) — junto dos eventos do
 # proprio Hub sobre a mesma fala (fim de fala, juncao, fila de fala, `voice_turn`). Nunca o texto falado.
-_flow = {"id": None}
+_flow = {"id": None, "runnerId": None, "sessionId": SESSION}
+# A seleção vem do Hub por `voice_cfg`; ela não é inferida pelo listener e não cai para `local`.
+# O valor é copiado para cada flow no primeiro evento do wake, para uma troca de seleção durante a
+# captura não mover silenciosamente a mesma fala para outro Runner.
+_voice_target = {"runnerId": None, "sessionId": SESSION, "policy": "selected_runner_only"}
 # Como terminou a ultima captura (preenchido por capture_with_hub).
 _last_capture = {}
 
 
+def new_flow_id(runner_id=None, session_id=None):
+    _flow.update(id="wf" + os.urandom(6).hex(), runnerId=runner_id if runner_id is not None else _voice_target.get("runnerId"), sessionId=session_id or _voice_target.get("sessionId") or SESSION)
+    return _flow["id"]
+
+
+def clear_flow():
+    _flow.update(id=None, runnerId=None, sessionId=SESSION)
+
+
 def wake_log(ws, phase, **fields):
-    _hub_send(ws, {"t": "wake_event", "phase": phase, "flow": _flow["id"], **fields})
+    explicit_flow = fields.pop("flowId", None)
+    explicit_runner = fields.pop("runnerId", None)
+    explicit_session = fields.pop("sessionId", None)
+    flow_id = explicit_flow or _flow.get("id")
+    runner_id = explicit_runner or _flow.get("runnerId")
+    session_id = explicit_session or _flow.get("sessionId") or SESSION
+    if flow_id == _flow.get("id") and flow_id and runner_id is None and phase in ("verify", "capturing", "window"):
+        _flow["runnerId"] = _voice_target.get("runnerId")
+        _flow["sessionId"] = _voice_target.get("sessionId") or SESSION
+        runner_id = _flow.get("runnerId")
+        session_id = _flow.get("sessionId") or SESSION
+    _hub_send(ws, {"t": "wake_event", "phase": phase, "flow": flow_id, "flowId": flow_id,
+                   "runnerId": runner_id, "sessionId": session_id, **fields})
 
 
 def capture_with_hub(stream, ws, follow_up=False, no_speech_secs=6.0):
@@ -934,10 +991,13 @@ def send_utterance(ws, pcm, hub_ok):
         # "Jarvis". O áudio nunca é aberto para a nuvem antes deste ponto.
         # Sem chave/configuração ou se o transporte falhar, o contrato legado
         # de entrega ao Hub continua disponível como fallback operacional.
+        realtime_configured = False
         try:
-            from realtime import RealtimeError, complete_turn, configured
+            from realtime import complete_turn, configured
 
-            if configured():
+            realtime_configured = bool(configured())
+            if realtime_configured:
+                wake_log(ws, "realtime_connect", configured=True, mode="realtime")
                 realtime_started = time.time()
                 result = complete_turn(pcm, tool_handler=lambda text: _realtime_hub_call(ws, text))
                 wake_log(
@@ -947,21 +1007,78 @@ def send_utterance(ws, pcm, hub_ok):
                     outputChars=len(result.text),
                     audioMs=round(result.audio.size / 24_000 * 1000),
                     elapsedMs=round((time.time() - realtime_started) * 1000),
+                    mode="realtime",
                 )
                 if result.audio.size:
-                    play_realtime_pcm(result.audio, ws)
+                    # The command has already been executed when complete_turn returns. The response
+                    # therefore goes back through the Hub's single TTS queue; playing it directly in
+                    # this process would create a second queue and would bypass the selected device,
+                    # barge-in and tts_played accounting.
+                    audio_id = "ra" + os.urandom(10).hex()
+                    pending_audio = {"event": threading.Event(), "ack": None, "status": None, "error": None}
+                    with _realtime_replies_lock:
+                        _realtime_audio_replies[audio_id] = pending_audio
+                    try:
+                        audio = pcm_wav_b64(result.audio)
+                        sent = _hub_send(ws, {
+                            "t": "realtime_audio",
+                            "requestId": audio_id,
+                            "audioId": audio_id,
+                            "audio": audio,
+                            "text": str(result.text or "")[:20_000],
+                            "flowId": _flow.get("id"),
+                            "runnerId": _flow.get("runnerId") or _voice_target.get("runnerId"),
+                            "sessionId": _flow.get("sessionId") or _voice_target.get("sessionId") or SESSION,
+                            "voiceMode": "realtime",
+                        })
+                        if not sent:
+                            raise RuntimeError("Hub desconectado antes de enfileirar a resposta Realtime")
+                        timeout = max(10.0, float(os.environ.get("JARVIS_REALTIME_AUDIO_TIMEOUT", "90")))
+                        if not pending_audio["event"].wait(timeout):
+                            raise RuntimeError("a fila central de TTS não confirmou a reprodução")
+                        ack = pending_audio.get("ack") or {}
+                        if ack.get("accepted") is not True:
+                            error_code = str(ack.get("errorCode") or "tts_unavailable")
+                            reason = str(ack.get("message") or "o Hub recusou o áudio Realtime")
+                            wake_log(ws, "error", configured=True, errorCode=error_code, mode="realtime", reason=reason)
+                            send_status()
+                            return False
+                        if pending_audio.get("status") != "completed":
+                            wake_log(ws, "error", configured=True, errorCode="tts_unavailable", mode="realtime",
+                                     reason=str(pending_audio.get("error") or "a fila central não reproduziu o áudio Realtime"))
+                            send_status()
+                            return False
+                    except Exception as error:  # noqa: BLE001 - terminal TTS failure
+                        print(f"[wake] Realtime respondeu, mas a fila central de áudio falhou: {error}", flush=True)
+                        wake_log(ws, "error", configured=True, errorCode="tts_unavailable", mode="realtime",
+                                 reason="fila central de TTS indisponível")
+                        send_status()
+                        return False
+                    finally:
+                        with _realtime_replies_lock:
+                            _realtime_audio_replies.pop(audio_id, None)
+                else:
+                    wake_log(ws, "error", configured=True, errorCode="tts_unavailable", mode="realtime",
+                             reason="Realtime retornou sem áudio")
+                    send_status()
+                    return False
+                wake_log(ws, "done", mode="realtime", reason="resposta Realtime reproduzida")
                 print("[wake] resposta Realtime concluída", flush=True)
                 send_status()
                 return True
+            wake_log(ws, "realtime_fallback", configured=False, errorCode="realtime_not_configured", mode="local", reason="configuração ausente")
         except Exception as error:  # noqa: BLE001 - local fallback is intentional
+            message = str(error).lower()
+            error_code = "realtime_protocol" if any(token in message for token in ("protocol", "json", "evento inválido", "evento invalido", "session.updated")) else "realtime_network"
             print(f"[wake] Realtime indisponível; usando entrega local do Hub: {error}", flush=True)
-            wake_log(ws, "realtime_fallback", reason=str(error)[:240])
+            wake_log(ws, "realtime_fallback", configured=realtime_configured, errorCode=error_code, mode="local", reason="transporte Realtime indisponível")
         # Falha do acompanhamento/VAD nao implica que o endpoint de audio esteja indisponivel.
         # Enviar texto local sem ACK contornava o contrato de entrega e o portao do Hub.
         audio = flac_b64(pcm)
         if len(audio) > MAX_AUDIO_B64:
             raise RuntimeError("gravacao excede o limite de envio; divida o pedido em falas menores")
-        message = {"t": "voice", "audio": audio, "ext": "flac", "speak": True, "sessionId": SESSION,
+        message = {"t": "voice", "audio": audio, "ext": "flac", "speak": True, "sessionId": _flow.get("sessionId") or _voice_target.get("sessionId") or SESSION,
+                   "runnerId": _flow.get("runnerId") or _voice_target.get("runnerId"), "flowId": _flow.get("id"), "voiceMode": "local",
                    "handsFree": False, "conversation": True, "vtid": _last_capture.get("streamId") or "wk" + os.urandom(8).hex(),
                    "endpointReason": _last_capture.get("end")}
         if _delivery is None:
@@ -992,6 +1109,17 @@ def flac_b64(pcm: np.ndarray) -> str:
 
     buf = io.BytesIO()
     sf.write(buf, pcm, SR, format="FLAC", subtype="PCM_16")
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def pcm_wav_b64(pcm: np.ndarray) -> str:
+    """Codifica a resposta PCM do Realtime para a mesma carga WAV usada pela fila central."""
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(24_000)
+        w.writeframes(np.asarray(pcm, dtype=np.int16).tobytes())
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
@@ -1249,7 +1377,7 @@ def listen_and_send(stream, ws):
 def run_window(stream, ws, w):
     """Janela de resposta: escuta sem repetir "Jarvis"; a fala vai para a sessao que acabou de falar (o Hub
     sabe qual e: a que tem a vez). Sem fala, fecha a janela e a fila segue."""
-    _flow["id"] = "wf" + os.urandom(6).hex()
+    new_flow_id(w.get("runnerId") or None, w.get("sessionId") or SESSION)
     wake_log(ws, "window", reason="aberta")
     chime(CHIME_WINDOW, stream)
     pcm, hub_ok, spoke = capture_with_hub(stream, ws, follow_up=True, no_speech_secs=WINDOW_SECS)
@@ -1388,7 +1516,7 @@ def main():
                             close_window(ws, w, "atrasada")
                         else:
                             run_window(stream, ws, w)
-                            _flow["id"] = None
+                            clear_flow()
                             if model is not None:
                                 model.reset()
                             reset_custom_vad(custom_vad)
@@ -1417,7 +1545,7 @@ def main():
                         ended = custom_silence >= int(CUSTOM_END_SILENCE * SR / FRAME) or segment_secs >= CUSTOM_MAX_SECS
                         if ended and custom_speech_frames * FRAME / SR >= 0.25:
                             clip = np.concatenate(custom_segment)
-                            _flow["id"] = "wf" + os.urandom(6).hex()
+                            new_flow_id()
                             verdict, heard, verify_ms = verify_wake(stream, ws, clip, force=True)
                             clip_base = save_clip(clip, {
                                 "flow": _flow["id"], "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
@@ -1443,7 +1571,7 @@ def main():
                             custom_silence = 0
                             custom_speech_frames = 0
                             reset_custom_vad(custom_vad)
-                            _flow["id"] = None
+                            clear_flow()
                         continue
                     if time.time() < custom_cooldown_until:
                         continue
@@ -1453,7 +1581,7 @@ def main():
                 barge = state["speaking"]
                 if score < (BARGE_THRESHOLD if barge else THRESHOLD):
                     continue
-                _flow["id"] = "wf" + os.urandom(6).hex()
+                new_flow_id()
                 if barge:
                     # "Jarvis" no meio da fala: cala ja e avisa o Hub, que segura a vez da sessao
                     # que falava; o que o dono disser vai para ela (RN-O7).
@@ -1484,7 +1612,7 @@ def main():
                         if model is not None:
                             model.reset()
                         reset_custom_vad(custom_vad)
-                        _flow["id"] = None
+                        clear_flow()
                         continue
                     print(f"[wake] detected (score {score:.2f}, confirmacao {verdict}) -> capturing", flush=True)
                 wake_log(ws, "capturing", score=round(float(score), 3), device=(current.get("name") or "")[:60])
@@ -1494,7 +1622,7 @@ def main():
                 spoke_after = listen_and_send(stream, ws)
                 update_clip(clip_base, spokeAfter=bool(spoke_after))
                 preroll.clear()
-                _flow["id"] = None
+                clear_flow()
                 if model is not None:
                     model.reset()
                 reset_custom_vad(custom_vad)

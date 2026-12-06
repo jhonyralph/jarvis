@@ -19,6 +19,7 @@ export const VOICE_EVENTS = new Set([
   "wake_detect", "wake_flow", "voice_stream_open", "voice_stream_endpoint", "voice_stream_failed", "voice_stream_closed",
   "voice_continuation", "voice_route", "voice_ignored", "voice_turn", "speech_play", "speech_played", "speech_window",
   "speech_window_closed", "speech_barge_in", "speech_heard", "speech_command", "speech_dropped", "speech_parked", "voice_flow_config",
+  "voice_flow",
 ]);
 
 export function parseLines(text) {
@@ -46,6 +47,28 @@ function count(items, key) {
 function stats(values) {
   const v = values.filter((x) => typeof x === "number" && Number.isFinite(x));
   return v.length ? { n: v.length, p50: pct(v, 50), p95: pct(v, 95), max: Math.max(...v) } : { n: 0 };
+}
+
+function hubFlowSummary(events) {
+  const ingress = events.filter((e) => e.ev === "voice_flow");
+  const lastByFlow = new Map();
+  for (const event of ingress) {
+    if (typeof event.flowId !== "string" || event.flowId === "unassigned") continue;
+    lastByFlow.set(event.flowId, event);
+  }
+  const last = [...lastByFlow.values()];
+  const terminal = last.filter((e) => e.stage === "done" || e.stage === "error");
+  const errors = terminal.filter((e) => e.stage === "error");
+  return {
+    fluxos: last.length,
+    estagios: count(ingress, (e) => e.stage),
+    modos: count(ingress.filter((e) => e.mode), (e) => e.mode),
+    runners: count(last, (e) => e.runnerId || "não selecionado"),
+    resultados: count(terminal, (e) => e.stage === "error" ? (e.errorCode || "erro_sem_codigo") : "done"),
+    erros: count(errors, (e) => e.errorCode || "erro_sem_codigo"),
+    fallbackRealtime: count(ingress.filter((e) => e.stage === "local_fallback"), (e) => e.errorCode || e.reason || "sem_motivo"),
+    incompletos: last.filter((e) => e.stage !== "done" && e.stage !== "error").length,
+  };
 }
 
 /** Resumo por etapa. Puro (testado em voice-flow-report.test.mjs). */
@@ -77,6 +100,7 @@ export function summarize(events) {
         scoreRecusados: stats(flow.filter((e) => e.phase === "verify" && e.reason === "recusado").map((e) => e.score)),
       },
     },
+    ingressoHub: hubFlowSummary(events),
     fimDeFala: {
       porMotivo: count(endpoints, (e) => `${e.source || "?"}:${e.reason}`),
       silencioQueEncerrouMs: stats(endpoints.map((e) => e.silenceMs)),
@@ -125,7 +149,7 @@ function day(d) { return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(
 
 function main(argv) {
   const arg = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
-  const dir = join(homedir(), ".jarvis", "logs");
+  const dir = join(process.env.JARVIS_HOME || homedir(), ".jarvis", "logs");
   const days = [];
   if (arg("--date")) days.push(arg("--date"));
   else {
