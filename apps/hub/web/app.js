@@ -3544,7 +3544,7 @@
         }catch(e){ N._wakeError=(e&&e.message)||String(e||'não consegui iniciar o gatilho'); N.wakeLog('web_start_failed','type='+(e&&e.name||'Error')); N._wakeStatus=Object.assign({},N._wakeStatus||{},{supported:true,running:false,error:N._wakeError}); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return false; } };
         N.wakeStop=async function(){ try{ N.wakeLog('web_stop_requested',''); await Wake.stop(); N._wakeStatus=Wake.status?await Wake.status():Object.assign({},N._wakeStatus||{},{running:false}); N._wakeError=''; N.wakeLog('web_stop_resolved','running='+(N._wakeStatus&&N._wakeStatus.running===true)); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); }catch(e){ N._wakeError=(e&&e.message)||String(e||'não consegui parar o gatilho'); N.wakeLog('web_stop_failed','type='+(e&&e.name||'Error')); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); } };
         try{ Wake.addListener&&Wake.addListener('wake',function(data){ try{ N.wakeLog('bridge_wake_received','commandChars='+(data&&typeof data.command==='string'?data.command.length:0)); onNativeWake(data); }catch(e){ N.wakeLog('bridge_wake_handler_failed','type='+(e&&e.name||'Error')); } }); }catch(e){ N.wakeLog('bridge_wake_listener_failed','type='+(e&&e.name||'Error')); }
-        try{ Wake.addListener&&Wake.addListener('status',function(s){ N._wakeStatus=s||null; N._wakeError=s&&s.error||''; N.wakeLog('bridge_status_received','running='+(s&&s.running===true)+';error='+(!!(s&&s.error))); try{ renderNativeWakeStatus(N._wakeStatus); }catch(e){} }); }catch(e){ N.wakeLog('bridge_status_listener_failed','type='+(e&&e.name||'Error')); }
+        try{ Wake.addListener&&Wake.addListener('status',function(s){ N._wakeStatus=s||null; N._wakeError=s&&s.error||''; N.wakeLog('bridge_status_received','running='+(s&&s.running===true)+';error='+(!!(s&&s.error))); try{ if(s&&s.running===false&&s.error&&nativeVoiceLeaseActive) handleNativeWakeFailure(s); else renderNativeWakeStatus(N._wakeStatus); }catch(e){} }); }catch(e){ N.wakeLog('bridge_status_listener_failed','type='+(e&&e.name||'Error')); }
         if(P.App) P.App.addListener('appStateChange',function(s){
           N.wakeLog('web_app_state','active='+(s&&s.isActive===true));
           if(s&&s.isActive){ if(authed){ void registerNativeVoiceDevice(); if(nativeVoiceLease&&cfg.mobileWakeMode!=='disabled') void handleNativeVoiceLeaseOffer(nativeVoiceLease); } }
@@ -6794,6 +6794,15 @@
         if(N&&N.wakeStop) await N.wakeStop();
       }
     }
+    function handleNativeWakeFailure(status){
+      const N=window.__jarvisNative, lease=nativeVoiceLease;
+      if(!lease||!nativeVoiceLeaseActive)return;
+      nativeVoiceLeaseActive=false; stopNativeLeaseRenewal();
+      tx({t:'voice_visibility',leaseId:lease.leaseId,epoch:lease.epoch,visible:false});
+      if(N&&N.wakeLog)N.wakeLog('web_native_listener_failed','error='+String(status&&status.error||'falha').slice(0,160));
+      renderNativeWakeStatus(status||N&&N._wakeStatus||null);
+      if(typeof toast==='function')toast('O Android não conseguiu abrir o microfone: '+String(status&&status.error||'falha na escuta').slice(0,160));
+    }
     async function handleNativeVoiceLeaseOffer(lease){
       const N=window.__jarvisNative;
       if(!N||N.platform!=='android'||!lease||typeof lease.leaseId!=='string')return;
@@ -6840,9 +6849,9 @@
       else if(mode==='disabled') text=t('wakeAndroidOff');
       else if(state.supported===false){ text=t('wakeAndroidUnavailable')+(state.error?': '+state.error:''); color='var(--warn, #c80)'; }
       else if(state.permission && state.permission!=='granted'&&state.permissionGranted!==true){ text=t('wakeAndroidPermission'); color='var(--warn, #c80)'; }
+      else if(state.error) { text=t('wakeAndroidError')+': '+state.error; color='var(--warn, #c80)'; }
       else if(state.running) text=t('wakeAndroidActive')+' · '+nativeWakeModeLabel(mode)+(nativeVoiceLeaseActive?'':' · aguardando lease');
       else if(mode!=='disabled'&&!nativeVoiceLeaseActive) text='Aguardando autorização/lease do listener no Hub.';
-      else if(state.error) { text=t('wakeAndroidError')+': '+state.error; color='var(--warn, #c80)'; }
       else text=t('wakeAndroidStarting')+' · '+nativeWakeModeLabel(mode);
       el.textContent=text;
       el.style.color=color;

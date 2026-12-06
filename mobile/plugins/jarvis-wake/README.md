@@ -26,8 +26,10 @@ and these native controls remain available on the Hub without being injected int
    ```
 
 2. Open the APK, authenticate against the Hub, and keep the app visible.
-3. In **Configuração → Voz**, select **Com o app aberto** and grant microphone permission. Say
-   **"Hey Jarvis"**, wait for the visual listening indicator, and speak the request. The APK does not
+3. In **Configuração → Voz**, select **Com o app aberto**. Then open **Teste sua voz → Dispositivos da escuta**,
+   select the Android device, tap **Autorizar dispositivo**, **Usar este listener**, and **Ativar escuta**.
+   The Hub sends a lease only after this explicit ownership step; only then does the APK request microphone
+   permission. Grant it when Android asks. Say **"Hey Jarvis"**, wait for the visual listening indicator, and speak the request. The APK does not
    intentionally play a cue while the wake listener stays armed; the request is routed through the
    Hub to the currently selected Runner.
 4. Minimize or lock the phone to stop the listener. Reopen the app to start it again when the mode is

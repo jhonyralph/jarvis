@@ -146,7 +146,7 @@
     const el=(tag,text,parent)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(parent)parent.append(n);return n;};
     const box=el('section');box.className='voice-diagnostics';panel.prepend(box);
     el('h3','Teste sua voz',box);
-    el('p','Escolha os dispositivos deste aparelho e faça um teste rápido. O listener do PC tem uma configuração separada logo abaixo.',box);
+    el('p','Escolha os dispositivos deste aparelho e faça um teste rápido. O listener contínuo (PC ou Android) tem uma configuração separada logo abaixo.',box);
     const status=el('p','A captura só começa quando você tocar em Testar microfone.',box);status.className='voice-diagnostics-status';status.setAttribute('role','status');
     const deviceGrid=el('div','',box);deviceGrid.className='voice-device-grid';
     const inputCard=el('div','',deviceGrid);inputCard.className='voice-device-card';
@@ -183,7 +183,7 @@
     const ids=['setVoiceAgent','setVoiceModel','setVoiceEffort','setVoiceFastMode','setVoiceEscalate','setVoiceGateLevel','setContinueSec','setSilenceSec','setSmartEnd','setAudioDays','setAudioHubMb','setAudioDeviceMb'];
     for(const id of ids){const node=document.getElementById(id)?.closest('label');if(node)advanced.append(node);}
     const catalog=document.getElementById('voiceCatalog');if(catalog){const detail=el('details');detail.className='voice-advanced';el('summary','Escolher timbre da voz',detail);catalog.before(detail);detail.append(catalog);}
-    const listener=el('details','',box);listener.className='voice-listener';el('summary','Dispositivos da escuta no PC',listener);
+    const listener=el('details','',box);listener.className='voice-listener';el('summary','Dispositivos da escuta',listener);
     const listenerNote=el('p','O listener precisa estar conectado para liberar a escolha.',listener);listenerNote.className='voice-device-meta';listenerNote.setAttribute('role','status');
     const ownershipStyle=el('style');ownershipStyle.textContent='.voice-ownership{border:1px solid #29445e;border-radius:10px;padding:10px;margin:8px 0 12px;background:#0b1622}.voice-ownership h4{margin:0 0 5px;font-size:12px}.voice-ownership p{margin:5px 0;color:var(--mut,#9aa7b8);font-size:11px;line-height:1.4}.voice-ownership select{width:100%;min-height:34px;padding:6px 8px;border:1px solid #29445e;border-radius:8px;color:inherit;background:#102033;font:inherit}.voice-ownership-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.voice-ownership-actions button{min-height:32px;padding:6px 9px;border:1px solid #29445e;border-radius:8px;color:#b9d5ee;background:#102033;font-size:10.5px}.voice-ownership-actions button:disabled{opacity:.48;cursor:not-allowed}.voice-ownership-status{display:block;min-height:1.4em;margin-top:8px!important;color:#b9d5ee!important}.voice-ownership-status[data-state=active]{color:#73e0d4!important}.voice-ownership-status[data-state=draining]{color:#f6c873!important}.voice-ownership-status[data-state=failed]{color:#fca5a5!important}';document.head.append(ownershipStyle);
     const ownership=el('section','',listener);ownership.className='voice-ownership';

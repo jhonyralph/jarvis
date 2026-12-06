@@ -218,11 +218,13 @@ import com.rementia.openwakeword.lib.WakeWordEngine
 import com.rementia.openwakeword.lib.model.DetectionMode
 import com.rementia.openwakeword.lib.model.WakeWordModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.util.concurrent.CancellationException
 import java.util.Locale
 
 class JarvisWakeService : Service() {
@@ -240,7 +242,13 @@ class JarvisWakeService : Service() {
         private const val DETECTION_COOLDOWN_MS = 2_000L
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, error ->
+            if (error !is CancellationException) {
+                handleEngineFailure(error)
+            }
+        }
+    )
     private var wakeWordEngine: WakeWordEngine? = null
     private var detectionJob: Job? = null
     private var mode = DEFAULT_MODE
@@ -248,6 +256,14 @@ class JarvisWakeService : Service() {
 
     private fun diag(event: String, detail: String = "") {
         JarvisWakeEvents.record(this, "service", event, detail)
+    }
+
+    private fun handleEngineFailure(error: Throwable) {
+        val detail = error.message?.trim()?.take(180).orEmpty().ifEmpty { error.javaClass.simpleName }
+        lastError = detail
+        diag("engine_failed", "type=" + error.javaClass.simpleName + ";message=" + detail)
+        stopWake(lastError)
+        stopSelf()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -694,6 +710,8 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.webkit.PermissionRequest;
 import android.webkit.WebView;
 import android.webkit.WebView.HitTestResult;
@@ -710,6 +728,16 @@ import com.getcapacitor.JSExport;
 import com.getcapacitor.PluginHandle;
 
 public class MainActivity extends BridgeActivity {
+    private final Handler lifecycleHandler = new Handler(Looper.getMainLooper());
+    private final Runnable stopWakeWhenHidden = () ->
+            stopService(new Intent(MainActivity.this, JarvisWakeService.class));
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        lifecycleHandler.removeCallbacks(stopWakeWhenHidden);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(JarvisWakePlugin.class);
@@ -793,8 +821,16 @@ public class MainActivity extends BridgeActivity {
     public void onStop() {
         super.onStop();
         if (!isChangingConfigurations()) {
-            stopService(new Intent(this, JarvisWakeService.class));
+            // Permission sheets and short WebView transitions can produce a transient stop.
+            // Give onStart a chance to cancel before treating the app as really hidden.
+            lifecycleHandler.postDelayed(stopWakeWhenHidden, 750L);
         }
+    }
+
+    @Override
+    public void onDestroy() {
+        lifecycleHandler.removeCallbacks(stopWakeWhenHidden);
+        super.onDestroy();
     }
 
     private void installRemoteBridge(String origin) {

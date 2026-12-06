@@ -244,11 +244,12 @@ test("Android wake settings request native permission and report the Android lis
     const wake = {
       isSupported: async () => copy(),
       status: async () => copy(),
-      start: async (options: any) => { state.mode = options?.mode || "foreground"; if(!permissionPrompted){ permissionPrompted=true; listeners.status?.(copy()); return copy(); } state.running = true; state.permission = "granted"; state.permissionGranted = true; listeners.status?.(copy()); return copy(); },
+      start: async (options: any) => { state.mode = options?.mode || "foreground"; if(!permissionPrompted){ permissionPrompted=true; listeners.status?.(copy()); return copy(); } state.running = true; state.error = ""; state.permission = "granted"; state.permissionGranted = true; listeners.status?.(copy()); return copy(); },
       stop: async () => { state.running = false; listeners.status?.(copy()); return copy(); },
       addListener: async (name: string, fn: (value: unknown) => void) => { listeners[name] = fn; return { remove: async () => { delete listeners[name]; } }; },
     };
     (window as any).__emitNativeWake = () => listeners.wake?.({ at: Date.now() });
+    (window as any).__emitNativeWakeStatus = (next: any) => { Object.assign(state, next); listeners.status?.(copy()); };
     (window as any).__nativeWakeCalls = [];
     const originalStart = wake.start;
     wake.start = async (options: any) => { (window as any).__nativeWakeCalls.push(options); return originalStart(options); };
@@ -272,6 +273,9 @@ test("Android wake settings request native permission and report the Android lis
   await expect(page.locator("#mobileWakeGrant")).toBeVisible();
   await page.locator("#mobileWakeGrant").click();
   await expect(page.locator("#mobileWakeStatus")).toContainText("escuta ativa");
+  await page.evaluate(() => (window as any).__emitNativeWakeStatus({ running: false, error: "Failed to initialize AudioRecord" }));
+  await expect(page.locator("#mobileWakeStatus")).toContainText("escuta falhou");
+  await expect.poll(async () => page.evaluate(() => (window as any).__jarvisTest.sent.some((f: any) => f.t === "voice_visibility" && f.leaseId === "android-lease" && f.visible === false))).toBe(true);
   await expect(page.locator("#mobileWakeMode option")).toHaveCount(2);
   await expect(page.locator("#mobileWakeMode option[value=background]")).toHaveCount(0);
   await page.locator("#mobileWakeMode").selectOption("disabled");
