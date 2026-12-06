@@ -1,3 +1,10 @@
+## [0.60.6](https://github.com/jhonyralph/jarvis/compare/v0.60.5...v0.60.6) (2026-12-06)
+
+
+### Bug Fixes
+
+* **voice:** stabilize Portuguese Android wake ([bb656f8](https://github.com/jhonyralph/jarvis/commit/bb656f84abbc47febf8ff4118bdd8931484f096f))
+
 ## [0.60.5](https://github.com/jhonyralph/jarvis/compare/v0.60.4...v0.60.5) (2026-12-05)
 
 
