@@ -1,3 +1,12 @@
+# [0.61.0](https://github.com/jhonyralph/jarvis/compare/v0.60.10...v0.61.0) (2026-12-06)
+
+
+### Features
+
+* **voice:** add listener ownership and hybrid orchestrator ([c9cd4cb](https://github.com/jhonyralph/jarvis/commit/c9cd4cb7baff76819aa26107738cebfba7586c91))
+* **voice:** centralize listener ownership and orchestrator ([37d7435](https://github.com/jhonyralph/jarvis/commit/37d7435a0c6e0e81241d53638957a21887fe6a6d))
+* **voice:** integrate listener ownership and hybrid orchestrator ([9bed38c](https://github.com/jhonyralph/jarvis/commit/9bed38c92eed3a449b32f7c7c60e9111dd1a1f66))
+
 ## [0.60.10](https://github.com/jhonyralph/jarvis/compare/v0.60.9...v0.60.10) (2026-12-06)
 
 
