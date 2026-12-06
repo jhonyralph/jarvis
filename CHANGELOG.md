@@ -1,3 +1,10 @@
+## [0.61.1](https://github.com/jhonyralph/jarvis/compare/v0.61.0...v0.61.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **android:** expose lifecycle callback publicly ([b04faf9](https://github.com/jhonyralph/jarvis/commit/b04faf93aba6cec9c97e8a631aefb0f299463d14))
+
 # [0.61.0](https://github.com/jhonyralph/jarvis/compare/v0.60.10...v0.61.0) (2026-12-06)
 
 
