@@ -103,14 +103,13 @@ browser, active only inside the Capacitor shell), so the PWA keeps working uncha
 1. **Push (APNs/FCM).** Plugin: `@capacitor/push-notifications`. The app registers and sends its token
    to the Hub; the Hub delivers via APNs/FCM. Needs Firebase (Android) + an Apple Push key (iOS) — a
    server-side integration distinct from the browser's web-push/VAPID. **Status: to wire + test.**
-2. **Foreground voice + wake trigger.** With the app visible, Android uses the native Portuguese
-   `SpeechRecognizer` only for the final wake result. It accepts the bare **Jarvis** at the beginning
-   of the phrase; if the same utterance already contains a command, the suffix is forwarded as text
-   so it is not lost when Android releases its microphone. A bare trigger starts a WebView capture,
-   whose audio is sent through the Hub with STT pinned to Portuguese. The APK does not receive an
-   OpenAI key or open a direct Realtime session. Configuração → Voz offers **desativado** or **app
-   aberto**. Minimizing or locking the app stops the listener; background wake is not part of the
-   active client. iOS still needs its own native audio implementation.
+2. **Foreground voice + wake trigger.** With the app visible, Android uses local OpenWakeWord +
+   `AudioRecord` to detect **Hey Jarvis** continuously. The native detector releases the mic after
+   detection; the WebView captures the request and sends its audio through the Hub with STT pinned to
+   Portuguese. The APK does not receive an OpenAI key or open a direct Realtime session. Configuração
+   → Voz offers **desativado** or **app aberto**. Minimizing or locking the app stops the listener;
+   background wake is not part of the active client. iOS still needs its own native audio
+   implementation.
 3. **Share + biometric unlock.** Share INTO Jarvis (share-sheet target) needs a native share extension
    (iOS) / intent filter (Android); sharing OUT uses `@capacitor/share`. Biometric app-unlock (Face
    ID / fingerprint instead of the passphrase) via a maintained biometric plugin (verify the current

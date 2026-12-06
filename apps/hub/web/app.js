@@ -529,7 +529,7 @@
         {name:'Falar respostas',what:'Se o Jarvis lê as respostas em voz alta.',use:'Ative para ouvir; escolha o timbre no catálogo abaixo.',data:'Preferência do aparelho; o áudio é gerado sob demanda, não fica salvo.'},
         {name:'Catálogo de vozes (timbre)',what:'A voz usada na fala (homem/mulher, PT/EN/ES).',use:'Toque para ouvir uma prévia e escolher.',data:'Apenas seleção; nada é gravado.'},
         {name:'Escuta contínua e silêncio',what:'Continua ouvindo após responder e corta a gravação por pausa.',use:'Ajuste o tempo de silêncio (segundos) que encerra a fala.',data:'Controla a captura; nada é enviado sem você falar.'},
-         {name:'Gatilho Jarvis',what:'Ativa a detecção do gatilho Jarvis.',use:'Com o app Android aberto, ele detecta “Jarvis”, captura a fala seguinte e envia o pedido ao Hub. Minimizar ou bloquear para a escuta.',data:'A detecção roda no aparelho; a fala do pedido é enviada ao Hub depois do gatilho.'},
+         {name:'Gatilho Jarvis',what:'Ativa a detecção do gatilho Jarvis.',use:'Com o app Android aberto, ele detecta “Hey Jarvis” localmente, captura a fala seguinte e envia o pedido ao Hub. Minimizar ou bloquear para a escuta.',data:'A detecção roda no aparelho; a fala do pedido é enviada ao Hub depois do gatilho.'},
         {name:'Supressão de ruído',what:'Reduz ruído de fundo na captura.',use:'Ligue em ambientes barulhentos.',data:'Processamento local do áudio.'},
         {name:'Exigir voz cadastrada',what:'Bloqueia vozes desconhecidas no modo voz (multiusuário).',use:'Cadastre a sua voz antes de exigir, senão o modo voz trava.',data:'A impressão de voz fica no Hub, por usuário, e pode ser removida.'},
       ]},
@@ -586,7 +586,7 @@
         {name:'Speak replies',what:'Whether Jarvis reads replies out loud.',use:'Enable it to listen; pick the timbre in the catalog below.',data:'Device preference; audio is generated on demand, not stored.'},
         {name:'Voice catalog (timbre)',what:'The voice used for speech (male/female, PT/EN/ES).',use:'Tap to hear a preview and choose.',data:'Selection only; nothing is recorded.'},
         {name:'Continuous listening and silence',what:'Keeps listening after replying and trims the recording on a pause.',use:'Adjust the silence time (seconds) that ends the utterance.',data:'Controls capture; nothing is sent unless you speak.'},
-         {name:'Jarvis trigger',what:'Turns on detection of the Jarvis trigger.',use:'With the Android app open, it detects “Jarvis”, captures the next speech and sends the request to the Hub. Minimizing or locking stops listening.',data:'Detection runs on the device; the request speech goes to the Hub only after the trigger.'},
+         {name:'Jarvis trigger',what:'Turns on detection of the Jarvis trigger.',use:'With the Android app open, it detects “Hey Jarvis” locally, captures the next speech and sends the request to the Hub. Minimizing or locking stops listening.',data:'Detection runs on the device; the request speech goes to the Hub only after the trigger.'},
         {name:'Noise suppression',what:'Reduces background noise in the capture.',use:'Turn it on in noisy places.',data:'Local audio processing.'},
         {name:'Require enrolled voice',what:'Blocks unknown voices in voice mode (multi-user).',use:'Enroll your voice before requiring it, or voice mode locks.',data:'The voiceprint stays in the Hub, per user, and can be removed.'},
       ]},
@@ -738,8 +738,8 @@
     Object.assign(I18N.es,{openingNavigation:'Abriendo navegación…',popupBlocked:'El navegador bloqueó la nueva ventana. Permite popups para Jarvis e inténtalo de nuevo.',navigationOpenFailed:'No se pudo abrir el destino de navegación.',navigationAckInvalid:'El Hub no confirmó correctamente el handoff de navegación.',navigationOpened:'Apertura de navegación confirmada.',actionStateFailed:'La acción falló.',actionAwaitingClientAck:'Esperando la confirmación del navegador.',actionClientAckDeadline:'Plazo de confirmación:',actionClientAckChecking:'El plazo de confirmación terminó. Verificando el estado con el Hub.',actionClientAckUnavailable:'El Hub no devolvió un estado final después del plazo.',navigationAckExpired:'La confirmación de apertura de la ruta no llegó dentro del plazo.'});
     // Android is a foreground wake client, not a second backend voice gateway:
     // the open app detects Jarvis, captures the request locally, and sends it to Hub.
-    Object.assign(I18N.pt,{hWake:'O Hub continua sendo a porta de voz e o roteador. No Android, o app aberto pode ouvir “Jarvis” e enviar o pedido ao Hub.',hWakeLocked:'Com o app aberto, o Android detecta “Jarvis” e envia a fala ao Hub. Ao minimizar ou bloquear, a escuta para; não há microfone em segundo plano.',helpWakeLockedTitle:'Gatilho Jarvis no telefone',wakeAndroidHubOnly:'Android: escuta apenas com o app aberto; o pedido vai para o Hub',wakeAndroidBackground:'segundo plano não usado'});
-    Object.assign(I18N.en,{hWake:'The Hub remains the voice gateway and router. With the Android app open, it can hear “Jarvis” and send the request to the Hub.',hWakeLocked:'With the app open, Android detects “Jarvis” and sends the request audio to the Hub. When minimized or locked, listening stops; there is no background microphone.',helpWakeLockedTitle:'Jarvis trigger on the phone',wakeAndroidHubOnly:'Android: listens only while the app is open; requests go to the Hub',wakeAndroidBackground:'background not used'});
+    Object.assign(I18N.pt,{hWake:'O Hub continua sendo a porta de voz e o roteador. No Android, o app aberto pode ouvir “Hey Jarvis” localmente e enviar o pedido ao Hub.',hWakeLocked:'Com o app aberto, o Android detecta “Hey Jarvis” localmente e envia a fala ao Hub. Ao minimizar ou bloquear, a escuta para; não há microfone em segundo plano.',helpWakeLockedTitle:'Gatilho Jarvis no telefone',wakeAndroidHubOnly:'Android: detecta Hey Jarvis localmente com o app aberto; o pedido vai para o Hub',wakeAndroidBackground:'segundo plano não usado'});
+    Object.assign(I18N.en,{hWake:'The Hub remains the voice gateway and router. With the Android app open, it can detect “Hey Jarvis” locally and send the request to the Hub.',hWakeLocked:'With the app open, Android detects “Hey Jarvis” locally and sends the request audio to the Hub. When minimized or locked, listening stops; there is no background microphone.',helpWakeLockedTitle:'Jarvis trigger on the phone',wakeAndroidHubOnly:'Android: detects Hey Jarvis locally while the app is open; requests go to the Hub',wakeAndroidBackground:'background not used'});
     Object.assign(I18N.es,{hWake:'El Hub sigue siendo la puerta de voz y el router. Con la app de Android abierta, puede escuchar “Jarvis” y enviar el pedido al Hub.',hWakeLocked:'Con la app abierta, Android detecta “Jarvis” y envía el audio del pedido al Hub. Al minimizar o bloquear, la escucha se detiene; no hay micrófono en segundo plano.',helpWakeLockedTitle:'Activador Jarvis en el teléfono',wakeAndroidHubOnly:'Android: escucha solo con la app abierta; los pedidos van al Hub',wakeAndroidBackground:'segundo plano no usado'});
     let lang = cfg.lang || (navigator.language||'pt').slice(0,2); if(!I18N[lang]) lang='pt';
     const t = k => (I18N[lang]&&I18N[lang][k]) || I18N.pt[k] || k;
@@ -3540,14 +3540,14 @@
           const before=Wake.status?await Wake.status():(Wake.isSupported?await Wake.isSupported():null); N._wakeStatus=before||null;
           N.wakeLog('web_start_status','supported='+(before&&before.supported!==false)+';running='+(before&&before.running===true));
           if(before&&before.supported===false){ N._wakeError=before.error||before.reason||'gatilho não suportado neste aparelho'; N.wakeLog('web_start_rejected','supported=false'); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return false; }
-          var o=typeof options==='string'?{keyword:options}:Object.assign({keyword:'jarvis'},options||{}); o.keyword='jarvis'; o.mode='foreground'; N._wakeMode='foreground'; const result=await Wake.start(o); N._wakeStatus=(result&&typeof result==='object')?result:(Wake.status?await Wake.status():Object.assign({},before||{},{running:true,mode:o.mode})); N._wakeError=N._wakeStatus&&N._wakeStatus.error||''; N.wakeLog('web_start_resolved','running='+(N._wakeStatus&&N._wakeStatus.running===true)); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return true;
+          var o=typeof options==='string'?{keyword:options}:Object.assign({keyword:'hey_jarvis'},options||{}); o.keyword='hey_jarvis'; o.mode='foreground'; N._wakeMode='foreground'; const result=await Wake.start(o); N._wakeStatus=(result&&typeof result==='object')?result:(Wake.status?await Wake.status():Object.assign({},before||{},{running:true,mode:o.mode})); N._wakeError=N._wakeStatus&&N._wakeStatus.error||''; N.wakeLog('web_start_resolved','running='+(N._wakeStatus&&N._wakeStatus.running===true)); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return true;
         }catch(e){ N._wakeError=(e&&e.message)||String(e||'não consegui iniciar o gatilho'); N.wakeLog('web_start_failed','type='+(e&&e.name||'Error')); N._wakeStatus=Object.assign({},N._wakeStatus||{},{supported:true,running:false,error:N._wakeError}); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return false; } };
         N.wakeStop=async function(){ try{ N.wakeLog('web_stop_requested',''); await Wake.stop(); N._wakeStatus=Wake.status?await Wake.status():Object.assign({},N._wakeStatus||{},{running:false}); N._wakeError=''; N.wakeLog('web_stop_resolved','running='+(N._wakeStatus&&N._wakeStatus.running===true)); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); }catch(e){ N._wakeError=(e&&e.message)||String(e||'não consegui parar o gatilho'); N.wakeLog('web_stop_failed','type='+(e&&e.name||'Error')); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); } };
         try{ Wake.addListener&&Wake.addListener('wake',function(data){ try{ N.wakeLog('bridge_wake_received','commandChars='+(data&&typeof data.command==='string'?data.command.length:0)); onNativeWake(data); }catch(e){ N.wakeLog('bridge_wake_handler_failed','type='+(e&&e.name||'Error')); } }); }catch(e){ N.wakeLog('bridge_wake_listener_failed','type='+(e&&e.name||'Error')); }
         try{ Wake.addListener&&Wake.addListener('status',function(s){ N._wakeStatus=s||null; N._wakeError=s&&s.error||''; N.wakeLog('bridge_status_received','running='+(s&&s.running===true)+';error='+(!!(s&&s.error))); try{ renderNativeWakeStatus(N._wakeStatus); }catch(e){} }); }catch(e){ N.wakeLog('bridge_status_listener_failed','type='+(e&&e.name||'Error')); }
         if(P.App) P.App.addListener('appStateChange',function(s){
           N.wakeLog('web_app_state','active='+(s&&s.isActive===true));
-          if(s&&s.isActive){ if(cfg.mobileWakeMode==='foreground'&&N.wakeStart) N.wakeStart({keyword:'jarvis',mode:'foreground'}); }
+          if(s&&s.isActive){ if(cfg.mobileWakeMode==='foreground'&&N.wakeStart) N.wakeStart({keyword:'hey_jarvis',mode:'foreground'}); }
           else if(N.wakeStop) N.wakeStop();
         });
       }
@@ -3675,11 +3675,9 @@
       status('listening',t('wakeDetected'));
       toast(t('wakeDetectedToast'));
       if(typeof recording!=='undefined'&&recording){ if(N&&N.wakeLog)N.wakeLog('web_wake_ignored','reason=already_recording'); return; }
-      // The Android recognizer may hear "Jarvis, faça X" in the same utterance.
-      // It owns that audio before the WebView can open its microphone, so use the
-      // command suffix directly instead of starting a second recorder that would
-      // miss the request. A bare "Jarvis" still follows the normal cue + capture
-      // path below, whose final transcription is pinned to Portuguese on Android.
+      // The current Android detector only emits the wake edge. Older native shells
+      // may still provide a command suffix, so keep that compatibility path; the
+      // current WebView opens a separate recorder after AudioRecord is released.
       const command=typeof data?.command==='string'?data.command.trim():'';
       if(command&&currentSession){
         if(N&&N.wakeLog)N.wakeLog('web_command_forward_scheduled','chars='+command.length);
@@ -6628,7 +6626,9 @@
       }
       if(vmsg.runnerId && vmsg.runnerId!==sessionRunner()){toast(audioKeepPolicy().mode==='off'?'Você mudou de máquina durante a gravação. A fala não foi enviada; retenção desligada.':'A fala ficou guardada para a máquina de origem. Volte a ela para reenviar.');return;}
       voiceSentAt.set(vmsg.vtid,Date.now());
-      if(!tx(vmsg)){status('');toast(audioKeepPolicy().mode==='off'?'Sem conexão e retenção desligada: esta fala não foi enviada.':'Sem conexão: fala guardada neste aparelho para reenviar.');}
+      const sent=tx(vmsg);
+      if(window.__jarvisNative&&window.__jarvisNative.wakeLog)window.__jarvisNative.wakeLog('web_audio_sent','bytes='+Math.round(vmsg.audio.length*0.75)+';sent='+sent);
+      if(!sent){status('');toast(audioKeepPolicy().mode==='off'?'Sem conexão e retenção desligada: esta fala não foi enviada.':'Sem conexão: fala guardada neste aparelho para reenviar.');}
     }
     async function pruneVoiceStore(){ const pol=audioKeepPolicy(), days=Number(pol.days)||7, capMb=Number(pol.deviceMb)||50, now=Date.now();
       const items=((await voiceStore.all())||[]).sort((a,b)=>a.at-b.at); let total=0; const keep=[];
@@ -6655,7 +6655,9 @@
       for(const [k,v] of voiceTurnsPending) if(now-v.stopAt>30*60*1000) voiceTurnsPending.delete(k);
       voiceTurnsPending.set(vtid,data); }
     function voiceTurnStarted(vtid){ const p=vtid&&voiceTurnsPending.get(vtid); if(!p) return; voiceTurnsPending.delete(vtid);
-      tx({t:'voice_client',vtid,recMs:p.recMs,endpointMs:p.endpointMs,encodeMs:p.encodeMs,stopToFirstAudioMs:Math.round(performance.now()-p.stopAt)}); }
+      const stopToFirstAudioMs=Math.round(performance.now()-p.stopAt);
+      if(window.__jarvisNative&&window.__jarvisNative.wakeLog)window.__jarvisNative.wakeLog('web_first_audio','stopToFirstAudioMs='+stopToFirstAudioMs);
+      tx({t:'voice_client',vtid,recMs:p.recMs,endpointMs:p.endpointMs,encodeMs:p.encodeMs,stopToFirstAudioMs}); }
     // VOZ-00 F4/F5: enquanto você fala, pedaços do áudio (PCM 16 kHz) vão ao Hub, que decide o fim da fala
     // pelo detector de voz por modelo + o sentido da frase parcial. O fim por volume (abaixo) segue como
     // reserva: só é desligado depois que o Hub confirma a gravação, e volta se o Hub avisar falha.
@@ -6803,7 +6805,7 @@
         return false;
       }
       if(!N.wakeStart){ renderNativeWakeStatus(N._wakeStatus||null); if(notify)toast(t('wakeAndroidUnavailable')); return false; }
-      const ok=await N.wakeStart({keyword:'jarvis',mode:'foreground'});
+      const ok=await N.wakeStart({keyword:'hey_jarvis',mode:'foreground'});
       renderNativeWakeStatus(N._wakeStatus||null);
       if(!ok&&notify)toast(N._wakeError||t('wakeAndroidError'));
       return ok;
@@ -6857,7 +6859,11 @@
       if(!paused||cfg.mobileWakeMode==='disabled'||!N||!N.wakeStart)return;
       if(document.visibilityState==='hidden')return;
       if(N.wakeLog)N.wakeLog('web_resume_scheduled','delayMs=450');
-      setTimeout(()=>{ if(document.visibilityState==='hidden'){ if(N.wakeLog)N.wakeLog('web_resume_skipped','reason=hidden'); return; } try{ N.wakeStart({keyword:'jarvis',mode:cfg.mobileWakeMode||'foreground'}); }catch(e){ if(N.wakeLog)N.wakeLog('web_resume_failed','type='+(e&&e.name||'Error')); } },450);
+      setTimeout(()=>{ if(document.visibilityState==='hidden'){ if(N.wakeLog)N.wakeLog('web_resume_skipped','reason=hidden'); return; } try{
+        const resumed=N.wakeStart({keyword:'jarvis',mode:cfg.mobileWakeMode||'foreground'});
+        if(resumed&&typeof resumed.then==='function')resumed.then(()=>{if(N.wakeLog)N.wakeLog('wake_resumed','');}).catch(e=>{if(N.wakeLog)N.wakeLog('web_resume_failed','type='+(e&&e.name||'Error'));});
+        else if(N.wakeLog)N.wakeLog('wake_resumed','');
+      }catch(e){ if(N.wakeLog)N.wakeLog('web_resume_failed','type='+(e&&e.name||'Error')); } },450);
     }
     function micErrorText(e){
       const name=String((e&&e.name)||''), msg=String((e&&e.message)||e||'');
@@ -6935,7 +6941,7 @@
       const N=window.__jarvisNative;
       if(N&&cfg.mobileWakeMode!=='disabled'&&N.wakeStop){
         // The native stop command is dispatched asynchronously. Give Android time to
-        // release SpeechRecognizer's audio input before WebRTC calls getUserMedia.
+        // release the wake detector's AudioRecord input before WebRTC calls getUserMedia.
         if(N.wakeLog)N.wakeLog('web_pause_for_realtime','');
         await N.wakeStop();
         await new Promise(r=>setTimeout(r,180));

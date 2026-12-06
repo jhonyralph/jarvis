@@ -132,17 +132,17 @@ paths. Order below is by value/risk.
 
 ### 3. Realtime voice + native wake trigger — highest risk
 - The Hub remains the voice gateway and router. The Android app does not receive an OpenAI key and does
-  not open a direct Realtime session: after the native wake detector hears the bare **Jarvis** trigger,
+  not open a direct Realtime session: after the native wake detector hears **Hey Jarvis**,
   the WebView captures the request and sends the normal voice frame to the Hub.
-- Android detects the bare **Jarvis** trigger with the system `SpeechRecognizer` in `pt-BR` only while
-  the app is visible. On Android 13+ the listener requests a segmented recognizer session so ordinary
-  speech does not cause a repeated open/close cycle; incompatible providers fall back to a debounced
-  one-shot session. The APK exposes two active choices: disabled or app open. Minimizing or locking
-  the app stops the listener; background/screen-locked wake is intentionally not enabled.
+- Android detects **Hey Jarvis** locally with OpenWakeWord + `AudioRecord` only while the app is
+  visible. The detector keeps one audio stream open instead of reopening a speech recognizer after
+  each ordinary utterance, then releases the mic for the WebView command capture. The APK exposes two
+  active choices: disabled or app open. Minimizing or locking the app stops the listener;
+  background/screen-locked wake is intentionally not enabled.
 - The desktop listener keeps the first-stage trigger local, then uses the same GPT Realtime contract
   over an authenticated WebSocket and plays the returned PCM audio on the selected output device.
   Local Hub voice delivery remains an outage fallback when Realtime is unavailable.
-- Device test: test the microphone button, enable **app aberto**, say “Jarvis” while the APK is visible,
+- Device test: test the microphone button, enable **app aberto**, say “Hey Jarvis” while the APK is visible,
   and verify that the request reaches the selected Runner through the Hub. Minimize and lock the phone,
   confirm the listener stops, then reopen the app and confirm it resumes. Also verify microphone
   permission, the foreground-service notification while the app is visible, and Portuguese recognition.

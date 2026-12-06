@@ -1,7 +1,7 @@
 import type { PluginListenerHandle } from "@capacitor/core";
 
 /**
- * Custom Capacitor plugin contract: an on-device Portuguese "Jarvis" trigger that can run while the
+ * Custom Capacitor plugin contract: an on-device "Hey Jarvis" trigger that can run while the
  * app is open or through an Android foreground service. The mode is explicit because Android's
  * background-microphone policy and battery controls differ from a normal WebView session.
  *
@@ -21,9 +21,9 @@ export interface JarvisWakePlugin {
   recordDiagnostic(options: { event: string; detail?: string }): Promise<void>;
   /** Remember the selected Hub origin so the generic Android shell can restore Capacitor on it. */
   setHubOrigin(options: { url: string }): Promise<void>;
-  /** Start the bare "Jarvis" trigger. `foreground` is owned by the open app; `background` uses an
+  /** Start the "Hey Jarvis" trigger. `foreground` is owned by the open app; `background` uses an
    * Android microphone foreground service and may require the user to exempt the app from battery saving. */
-  start(options?: { keyword?: "jarvis" | string; mode?: "disabled" | "foreground" | "background" }): Promise<void>;
+  start(options?: { keyword?: "hey_jarvis" | string; mode?: "disabled" | "foreground" | "background" }): Promise<void>;
   /** Stop listening and release the mic. */
   stop(): Promise<void>;
   /** Fired when the wake word is detected — the JS side then starts a normal Jarvis voice capture. */

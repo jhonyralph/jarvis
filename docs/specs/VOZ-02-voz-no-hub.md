@@ -28,7 +28,7 @@ a verificação inicial continuam locais em cada superfície autorizada; uma ses
 o fluxo cai para o caminho local do Hub com uma razão observável. A tarefa é enviada somente ao Runner
 selecionado no Hub; não existe fallback silencioso para outro Runner.
 
-Com o app Android aberto, o APK pode detectar o gatilho **Jarvis**, capturar a fala seguinte no WebView
+Com o app Android aberto, o APK pode detectar localmente o gatilho **Hey Jarvis**, capturar a fala seguinte no WebView
 e encaminhá-la como voz normal ao Hub. O APK não recebe chave de API, não abre Realtime próprio e para
 o listener ao ser minimizado ou bloqueado. Os Runners continuam headless e não capturam áudio.
 

@@ -28,10 +28,23 @@ if (androidSigningRequired && (Object.values(androidSigningEnv).some((value) => 
   throw new Error("Android release signing is required, but the keystore environment is incomplete");
 }
 
-// The Android trigger is deliberately not backed by the old `hey_jarvis.onnx` asset. The native
-// service uses Android's Portuguese SpeechRecognizer and accepts only the bare word Jarvis, so a
-// stale Hey Jarvis model cannot silently remain active in a newly generated APK.
-const wakeAssets = [];
+// Keep wake detection local and continuous. The Android library owns AudioRecord and runs the
+// OpenWakeWord model without sending pre-trigger audio to the network. The model is intentionally
+// the two-word phrase because the bare one-word model had unacceptable false activations on phones.
+const wakeAssets = [
+  {
+    name: "melspectrogram.onnx",
+    url: "https://huggingface.co/Soulcreek2/speechkit-wakeword-models/resolve/main/melspectrogram.onnx",
+  },
+  {
+    name: "embedding_model.onnx",
+    url: "https://huggingface.co/Soulcreek2/speechkit-wakeword-models/resolve/main/embedding_model.onnx",
+  },
+  {
+    name: "hey_jarvis.onnx",
+    url: "https://huggingface.co/Soulcreek2/speechkit-wakeword-models/resolve/main/hey_jarvis.onnx",
+  },
+];
 
 function write(path, text) {
   mkdirSync(dirname(path), { recursive: true });
@@ -189,7 +202,8 @@ final class JarvisWakeEvents {
 `);
 
 remove(join(javaDir, "JarvisWakeService.java"));
-write(join(javaDir, "JarvisWakeService.kt"), `package chat.jarvis.app
+write(join(javaDir, "JarvisWakeService.kt"), `
+package chat.jarvis.app
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -198,17 +212,17 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.os.Build
-import android.os.Bundle
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
-import android.os.SystemClock
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import androidx.core.app.NotificationCompat
-import java.text.Normalizer
+import com.rementia.openwakeword.lib.WakeWordEngine
+import com.rementia.openwakeword.lib.model.DetectionMode
+import com.rementia.openwakeword.lib.model.WakeWordModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 class JarvisWakeService : Service() {
@@ -218,28 +232,19 @@ class JarvisWakeService : Service() {
         const val EXTRA_MODE = "mode"
 
         private const val NOTIFICATION_ID = 4217
-        // A channel keeps its sound settings across app updates. The v2 id makes an
-        // older noisy channel impossible to reuse after upgrading the APK.
-        private const val CHANNEL_ID = "jarvis_wake_silent_v2"
-        private const val DEFAULT_KEYWORD = "Jarvis"
+        private const val CHANNEL_ID = "jarvis_wake_silent_v3"
+        private const val DEFAULT_MODEL = "hey_jarvis.onnx"
+        private const val DEFAULT_KEYWORD = "Hey Jarvis"
         private const val DEFAULT_MODE = "foreground"
-        private const val SEGMENTED_SESSION_MIN_API = 33
-        private const val NO_WAKE_RESTART_DELAY_MS = 1_200L
-        private const val RECOGNIZER_ERROR_RESTART_DELAY_MS = 1_800L
-        private const val START_EXCEPTION_RESTART_DELAY_MS = 2_500L
+        private const val DEFAULT_THRESHOLD = 0.45f
+        private const val DETECTION_COOLDOWN_MS = 2_000L
     }
 
-    private val handler = Handler(Looper.getMainLooper())
-    private var recognizer: SpeechRecognizer? = null
-    private var restart: Runnable? = null
-    private var running = false
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var wakeWordEngine: WakeWordEngine? = null
+    private var detectionJob: Job? = null
     private var mode = DEFAULT_MODE
-    private var triggered = false
     private var lastError = ""
-    private var speechStartedAt = 0L
-    private var lastPartialAt = 0L
-    private var listening = false
-    private var segmentedSession = false
 
     private fun diag(event: String, detail: String = "") {
         JarvisWakeEvents.record(this, "service", event, detail)
@@ -258,10 +263,8 @@ class JarvisWakeService : Service() {
         return try {
             mode = normalizeMode(intent?.getStringExtra(EXTRA_MODE))
             diag("service_mode", "mode=" + mode)
-            startForeground(NOTIFICATION_ID, notification("Escutando Jarvis · $mode"))
+            startForeground(NOTIFICATION_ID, notification("Escutando " + DEFAULT_KEYWORD + " · " + mode))
             startWake(intent)
-            // Foreground mode belongs to the visible WebView. Do not resurrect it after
-            // the app process is gone; only the legacy compatibility mode is sticky.
             if (mode == "background") START_STICKY else START_NOT_STICKY
         } catch (ex: Exception) {
             lastError = ex.message ?: ex.toString()
@@ -278,292 +281,79 @@ class JarvisWakeService : Service() {
     override fun onDestroy() {
         diag("service_destroy", "")
         stopWake(lastError)
+        scope.cancel()
         super.onDestroy()
     }
 
     private fun startWake(intent: Intent?) {
-        if (recognizer != null) {
-            diag("start_ignored", "recognizer=already_created")
+        if (wakeWordEngine != null) {
+            diag("start_ignored", "engine=already_created")
             broadcastStatus(true, "")
             return
         }
 
         val requestedKeyword = intent?.getStringExtra(EXTRA_KEYWORD)?.trim().orEmpty()
-        if (requestedKeyword.isNotEmpty() && !requestedKeyword.equals("jarvis", ignoreCase = true) && !requestedKeyword.equals("hey_jarvis", ignoreCase = true)) {
-            throw IllegalArgumentException("O único gatilho do APK é Jarvis")
+        if (requestedKeyword.isNotEmpty()
+            && !requestedKeyword.equals("jarvis", ignoreCase = true)
+            && !requestedKeyword.equals("hey_jarvis", ignoreCase = true)
+        ) {
+            throw IllegalArgumentException("O único gatilho do APK é Hey Jarvis")
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(applicationContext)) {
-            diag("recognizer_unavailable", "")
-            throw IllegalStateException("O Android não disponibilizou reconhecimento de fala em português neste aparelho")
+
+        val model = WakeWordModel(DEFAULT_KEYWORD, DEFAULT_MODEL, DEFAULT_THRESHOLD)
+        val engine = WakeWordEngine(
+            context = applicationContext,
+            models = listOf(model),
+            detectionMode = DetectionMode.SINGLE_BEST,
+            detectionCooldownMs = DETECTION_COOLDOWN_MS,
+            scope = scope
+        )
+
+        detectionJob = scope.launch {
+            engine.detections.collect {
+                onWakeDetected()
+            }
         }
-        diag("recognizer_create", "")
-        recognizer = SpeechRecognizer.createSpeechRecognizer(applicationContext)
-        recognizer?.setRecognitionListener(listener)
-        running = true
+        wakeWordEngine = engine
         lastError = ""
-        diag("listener_armed", "mode=" + mode + ";segmentedApi=" + (Build.VERSION.SDK_INT >= SEGMENTED_SESSION_MIN_API))
-        startListening()
+        diag("listener_armed", "mode=" + mode + ";engine=openwakeword;model=" + DEFAULT_MODEL)
+        engine.start()
         broadcastStatus(true, "")
     }
 
-    private val listener = object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) {
-            lastError = ""
-            diag("ready_for_speech", "")
-            broadcastStatus(true, "")
-        }
-        override fun onBeginningOfSpeech() {
-            speechStartedAt = SystemClock.elapsedRealtime()
-            diag("beginning_of_speech", "")
-        }
-        override fun onRmsChanged(rmsdB: Float) {}
-        override fun onBufferReceived(buffer: ByteArray?) {}
-        // In one-shot mode Android only permits another startListening call after
-        // onResults or onError. In segmented mode, onEndOfSpeech is only a boundary
-        // inside the same recognizer session; restarting there would reintroduce the
-        // microphone flicker this service is trying to avoid.
-        override fun onEndOfSpeech() {
-            val duration = if (speechStartedAt > 0L) SystemClock.elapsedRealtime() - speechStartedAt else -1L
-            diag("end_of_speech", "durationMs=" + duration)
-            speechStartedAt = 0L
-        }
-        override fun onError(error: Int) {
-            diag("recognizer_error", "code=" + error + ";running=" + running + ";triggered=" + triggered)
-            // Cancelling/destroying the recognizer after a wake can still deliver a
-            // terminal callback. Never re-open the microphone after the service has
-            // been stopped for the voice turn.
-            if (!running || triggered) return
-            listening = false
-            segmentedSession = false
-            if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                lastError = "Permissão de microfone não concedida pelo Android."
-                broadcastStatus(false, lastError)
-                stopWake(lastError)
-                stopSelf()
-                return
-            }
-            lastError = recognizerError(error).orEmpty()
-            if (lastError.isNotEmpty()) {
-                broadcastStatus(running, lastError)
-            } else {
-                // ERROR_NO_MATCH (7) and ERROR_SPEECH_TIMEOUT (6) are normal ends
-                // for a wake-word recognizer. They are not a UI/service state change.
-                diag("recognizer_normal_end", "code=" + error)
-            }
-            scheduleRestart(RECOGNIZER_ERROR_RESTART_DELAY_MS, "recognizer_error")
-        }
-        override fun onEvent(eventType: Int, params: Bundle?) {}
-
-        override fun onSegmentResults(results: Bundle) {
-            if (!running || triggered) return
-            handleRecognitionResults(results, false, "segment_results")
-        }
-
-        override fun onEndOfSegmentedSession() {
-            if (!running || triggered) return
-            listening = false
-            segmentedSession = false
-            diag("segmented_session_end", "")
-            scheduleRestart(RECOGNIZER_ERROR_RESTART_DELAY_MS, "segmented_session_end")
-        }
-
-        override fun onPartialResults(results: Bundle?) {
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastPartialAt >= 750L) {
-                lastPartialAt = now
-                diag("partial_results", "hypotheses=" + hypothesisCount(results))
-            }
-            // Do not wake from partial hypotheses. Android may revise a partial from
-            // ordinary Portuguese into a different phrase, and firing here used to
-            // create false wakes plus a cue every time the recognizer restarted.
-        }
-
-        override fun onResults(results: Bundle?) {
-            if (!running || triggered) return
-            listening = false
-            if (segmentedSession) {
-                // A provider that ignores EXTRA_SEGMENTED_SESSION falls back to the
-                // ordinary one-shot callback. Keep the fact visible in the report and
-                // use the safe one-shot retry path from this point onward.
-                segmentedSession = false
-                diag("segmented_session_fallback", "callback=onResults")
-            }
-            handleRecognitionResults(results, true, "final_results")
-        }
-    }
-
-    private fun handleRecognitionResults(results: Bundle?, terminal: Boolean, event: String) {
-        if (!running || triggered) return
-        val heard = recognitionText(results)
-        val command = wakeCommand(heard)
-        diag(event, "chars=" + heard.length + ";wake=" + (command != null))
-        if (command != null) {
-            triggered = true
-            finishAfterWake(heard, command)
-            return
-        }
-        // A segmented result is not a terminal callback. The same recognizer remains
-        // open and will deliver the next segment without any start/stop sound.
-        if (terminal) scheduleRestart(NO_WAKE_RESTART_DELAY_MS, "no_wake_result")
-    }
-
-    private fun startListening() {
-        if (!running || triggered) return
-        if (listening) {
-            diag("start_ignored", "recognizer=listening")
-            return
-        }
-        diag("start_listening_requested", "")
-        val requestSegmentedSession = Build.VERSION.SDK_INT >= SEGMENTED_SESSION_MIN_API
-        segmentedSession = requestSegmentedSession
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pt-BR")
-            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            // Only the first hypothesis is authoritative. Joining all alternatives
-            // made a stray "Jarvis" in hypothesis #2 activate an unrelated phrase.
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 250L)
-            // Keep one utterance open long enough for natural phrases such as
-            // "ei, Charvis"; a very short window drops the wake word before the
-            // Android recognizer returns its result and causes needless restarts.
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1_200L)
-            if (requestSegmentedSession) {
-                // Android 13+ can keep one recognizer session alive and deliver
-                // utterances through onSegmentResults instead of reopening the
-                // microphone after every ordinary phrase.
-                putExtra(
-                    RecognizerIntent.EXTRA_SEGMENTED_SESSION,
-                    RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS
-                )
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
-            }
-        }
-        try {
-            recognizer?.startListening(intent)
-            listening = true
-            diag("start_listening_called", "segmented=" + requestSegmentedSession)
-        } catch (ex: Exception) {
-            listening = false
-            segmentedSession = false
-            lastError = ex.message ?: ex.toString()
-            diag("start_listening_failed", "type=" + ex.javaClass.simpleName)
-            broadcastStatus(running, lastError)
-            scheduleRestart(START_EXCEPTION_RESTART_DELAY_MS, "start_exception")
-        }
-    }
-
-    private fun recognizerError(error: Int): String? {
-        return when (error) {
-            SpeechRecognizer.ERROR_NO_MATCH,
-            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> null
-            SpeechRecognizer.ERROR_AUDIO -> "O Android não conseguiu abrir o microfone."
-            SpeechRecognizer.ERROR_NETWORK,
-            SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "O reconhecimento de fala do Android está sem rede; tentando novamente."
-            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "O reconhecedor de fala do Android está ocupado; tentando novamente."
-            SpeechRecognizer.ERROR_SERVER -> "O serviço de reconhecimento do Android falhou; tentando novamente."
-            else -> "O reconhecedor Android está reiniciando (código $error)."
-        }
-    }
-
-    private fun scheduleRestart(delayMs: Long, reason: String) {
-        if (!running || triggered) return
-        if (restart != null) {
-            diag("restart_ignored", "pending=true;reason=" + reason)
-            return
-        }
-        diag("restart_scheduled", "delayMs=" + delayMs + ";reason=" + reason)
-        val next = Runnable {
-            restart = null
-            diag("restart_fired", "reason=" + reason)
-            if (running && !triggered) startListening()
-        }
-        restart = next
-        handler.postDelayed(next, delayMs)
-    }
-
-    private fun recognitionText(results: Bundle?): String {
-        val values = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: return ""
-        return values.firstOrNull()?.trim().orEmpty()
-    }
-
-    private fun hypothesisCount(results: Bundle?): Int {
-        return results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.size ?: 0
-    }
-
-    /**
-     * Returns the text after the canonical wake word, or null when this is not a
-     * wake phrase. The Android recognizer is only the wake edge; the WebView sends
-     * a phrase after the cue through the Hub's Portuguese STT path. If the user
-     * says the request in the same utterance, carrying the suffix avoids throwing
-     * it away when the native recognizer releases the microphone.
-     */
-    private fun wakeCommand(value: String): String? {
-        val rawTokens = value.trim().split(Regex("\\\\s+")).filter { it.isNotBlank() }
-        if (rawTokens.isEmpty()) return null
-        val wakeWords = setOf("jarvis", "javis", "jervis", "djarvis", "charvis", "jarves")
-        val normalized = rawTokens.map { token ->
-            Normalizer.normalize(token, Normalizer.Form.NFD)
-                .replace("\\\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
-                .lowercase(Locale.ROOT)
-                .replace(Regex("[^a-z0-9]"), "")
-        }
-        val fillers = setOf("ei", "oi", "alo", "ola")
-        val index = normalized.indexOfFirst { token -> token in wakeWords }
-        if (index < 0 || index > 1 || (index == 1 && normalized.first() !in fillers)) return null
-        return rawTokens.drop(index + 1).joinToString(" ")
-            .replace(Regex("^[,;:!?\\\\-\\\\s]+"), "")
-            .trim()
-    }
-
-    private fun onWakeDetected(heard: String, command: String) {
+    private fun onWakeDetected() {
         val at = System.currentTimeMillis()
-        diag("wake_detected", "heardChars=" + heard.length + ";commandChars=" + command.length)
+        diag("wake_detected", "phrase=" + DEFAULT_KEYWORD)
         val prefs = getSharedPreferences(JarvisWakeEvents.PREFS, MODE_PRIVATE)
         prefs.edit()
             .putLong(JarvisWakeEvents.PREF_LAST_WAKE_AT, at)
-            .putString(JarvisWakeEvents.PREF_LAST_HEARD, heard.take(500))
-            .putString(JarvisWakeEvents.PREF_LAST_COMMAND, command.take(500))
+            .putString(JarvisWakeEvents.PREF_LAST_HEARD, DEFAULT_KEYWORD)
+            .putString(JarvisWakeEvents.PREF_LAST_COMMAND, "")
             .apply()
 
         val wake = Intent(JarvisWakeEvents.ACTION_WAKE).setPackage(packageName)
         wake.putExtra(JarvisWakeEvents.EXTRA_AT, at)
-        wake.putExtra(JarvisWakeEvents.EXTRA_HEARD, heard.take(500))
-        wake.putExtra(JarvisWakeEvents.EXTRA_COMMAND, command.take(500))
+        wake.putExtra(JarvisWakeEvents.EXTRA_HEARD, DEFAULT_KEYWORD)
         sendBroadcast(wake)
 
         val open = Intent(this, MainActivity::class.java)
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         open.putExtra(JarvisWakeEvents.EXTRA_AT, at)
-        open.putExtra(JarvisWakeEvents.EXTRA_HEARD, heard.take(500))
-        open.putExtra(JarvisWakeEvents.EXTRA_COMMAND, command.take(500))
+        open.putExtra(JarvisWakeEvents.EXTRA_HEARD, DEFAULT_KEYWORD)
         startActivity(open)
-    }
 
-    private fun finishAfterWake(heard: String, command: String) {
-        diag("stop_after_wake", "")
-        onWakeDetected(heard, command)
-        // The wake recognizer must release the audio input before the WebView
-        // opens the Realtime/WebRTC microphone. The web client will arm this
-        // service again after that voice session ends.
+        // Release AudioRecord immediately so the WebView can open its normal command capture.
         stopWake("")
         stopSelf()
     }
 
     private fun stopWake(error: String) {
-        val wasActive = running || recognizer != null || restart != null
+        val wasActive = wakeWordEngine != null || detectionJob != null
         if (wasActive) diag("stop_wake", "error=" + error.isNotBlank())
-        running = false
-        listening = false
-        segmentedSession = false
-        restart?.let { handler.removeCallbacks(it) }
-        restart = null
-        recognizer?.cancel()
-        recognizer?.destroy()
-        recognizer = null
-        triggered = false
+        detectionJob?.cancel()
+        detectionJob = null
+        wakeWordEngine?.release()
+        wakeWordEngine = null
         if (wasActive) broadcastStatus(false, error)
     }
 
@@ -616,7 +406,7 @@ class JarvisWakeService : Service() {
     }
 
     private fun ensureChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
             return
         }
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
@@ -628,7 +418,7 @@ class JarvisWakeService : Service() {
             "Jarvis wake word",
             NotificationManager.IMPORTANCE_LOW
         )
-        channel.description = "Mantem o microfone escutando a palavra de ativacao do Jarvis."
+        channel.description = "Mantém o microfone escutando Hey Jarvis."
         channel.setSound(null, null)
         channel.enableVibration(false)
         channel.setShowBadge(false)
@@ -646,7 +436,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.net.Uri;
-import android.speech.SpeechRecognizer;
 import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSObject;
@@ -815,21 +604,17 @@ public class JarvisWakePlugin extends Plugin {
     }
 
     private void startService(PluginCall call) {
-        String keyword = call.getString("keyword", "jarvis");
+        String keyword = call.getString("keyword", "hey_jarvis");
         JarvisWakeEvents.record(getContext(), "plugin", "start_service", "mode=" + call.getString("mode", "foreground"));
         if (keyword != null && !keyword.trim().isEmpty()
                 && !"jarvis".equalsIgnoreCase(keyword.trim())
                 && !"hey_jarvis".equalsIgnoreCase(keyword.trim())) {
-            call.reject("O único gatilho do APK é Jarvis.");
+            call.reject("O único gatilho do APK é Hey Jarvis.");
             return;
         }
         String requestedMode = call.getString("mode", "foreground");
         if (!"foreground".equals(requestedMode) && !"background".equals(requestedMode)) {
             call.reject("Modo Android inválido. Use app aberto ou segundo plano.");
-            return;
-        }
-        if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
-            call.reject("Este aparelho não disponibilizou reconhecimento de fala em português.");
             return;
         }
         Intent intent = new Intent(getContext(), JarvisWakeService.class).setAction(JarvisWakeService.ACTION_START);
@@ -853,15 +638,15 @@ public class JarvisWakePlugin extends Plugin {
 
     private JSObject baseStatus() {
         JSObject result = new JSObject();
-        result.put("supported", SpeechRecognizer.isRecognitionAvailable(getContext()));
+        result.put("supported", true);
         result.put("running", running);
         PermissionState permission = getPermissionState("microphone");
         result.put("permission", permission == PermissionState.GRANTED ? "granted" : "not_granted");
         result.put("permissionGranted", permission == PermissionState.GRANTED);
-        result.put("keyword", "jarvis");
-        result.put("phrase", "Jarvis");
+        result.put("keyword", "hey_jarvis");
+        result.put("phrase", "Hey Jarvis");
         result.put("mode", mode);
-        result.put("engine", "android-speech-recognizer-pt-BR");
+        result.put("engine", "openwakeword");
         if (lastError != null && !lastError.isEmpty()) {
             result.put("error", lastError);
         }
@@ -1117,6 +902,12 @@ patch(join(app, "build.gradle"), (text) => {
       '    implementation "androidx.webkit:webkit:$androidxWebkitVersion"'
     );
   }
+  if (!out.includes("xyz.rementia:openwakeword")) {
+    out = out.replace(
+      /implementation\s+"androidx\.core:core-splashscreen:\$coreSplashScreenVersion"/,
+      `$&\n    implementation "xyz.rementia:openwakeword:0.1.5"\n    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"`
+    );
+  }
   if (!out.includes("kotlinOptions")) {
     out = out.replace(
       /(\n\s*buildFeatures\s*\{[\s\S]*?\n\s*\}\n)(\s*\}\n)/,
@@ -1166,7 +957,7 @@ def jarvisSigningEnabled = jarvisKeystorePath && jarvisKeystorePassword && jarvi
 });
 
 console.log(
-  `[android-native] applied JarvisWake Android native plugin with Portuguese Jarvis trigger` +
+  `[android-native] applied JarvisWake Android native plugin with local openWakeWord Hey Jarvis trigger` +
     (androidSigningEnv.path ? " and stable release signing" : "") +
     (androidVersionName ? ` (${androidVersionName}, code ${androidVersionCode})` : "")
 );
