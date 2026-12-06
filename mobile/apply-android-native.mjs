@@ -96,11 +96,17 @@ await downloadWakeAssets();
 
 write(join(javaDir, "JarvisWakeEvents.java"), `package chat.jarvis.app;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Build;
+import android.util.Log;
+
 final class JarvisWakeEvents {
     static final String ACTION_WAKE = "chat.jarvis.app.JARVIS_WAKE_DETECTED";
     static final String ACTION_STATUS = "chat.jarvis.app.JARVIS_WAKE_STATUS";
     static final String ACTION_STOP = "chat.jarvis.app.JARVIS_WAKE_STOP";
     static final String PREFS = "jarvis_wake";
+    static final String PREF_DIAGNOSTICS = "diagnostics";
     static final String PREF_LAST_WAKE_AT = "lastWakeAt";
     static final String PREF_LAST_HEARD = "lastHeard";
     static final String PREF_LAST_COMMAND = "lastCommand";
@@ -112,7 +118,73 @@ final class JarvisWakeEvents {
     static final String EXTRA_ERROR = "error";
     static final String EXTRA_MODE = "mode";
 
+    private static final String TAG = "JarvisWakeDiag";
+    private static final int MAX_DIAGNOSTIC_LINES = 240;
+
     private JarvisWakeEvents() {}
+
+    static synchronized void record(Context context, String component, String event, String detail) {
+        if (context == null) {
+            return;
+        }
+        String line = System.currentTimeMillis()
+            + "|" + clean(component, 32)
+            + "|" + clean(event, 64)
+            + "|" + clean(detail, 220);
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            String previous = prefs.getString(PREF_DIAGNOSTICS, "");
+            String[] lines = previous.isEmpty() ? new String[0] : previous.split("\\n");
+            StringBuilder next = new StringBuilder();
+            int first = Math.max(0, lines.length - (MAX_DIAGNOSTIC_LINES - 1));
+            for (int i = first; i < lines.length; i++) {
+                if (next.length() > 0) next.append('\\n');
+                next.append(lines[i]);
+            }
+            if (next.length() > 0) next.append('\\n');
+            next.append(line);
+            prefs.edit().putString(PREF_DIAGNOSTICS, next.toString()).apply();
+        } catch (Exception ignored) {
+            // Diagnostics must never affect microphone control.
+        }
+        try {
+            Log.i(TAG, line);
+        } catch (Exception ignored) {}
+    }
+
+    static synchronized String diagnostics(Context context) {
+        if (context == null) {
+            return "Jarvis wake diagnostic v1";
+        }
+        StringBuilder report = new StringBuilder();
+        report.append("Jarvis wake diagnostic v1").append(System.lineSeparator());
+        report.append("package=").append(context.getPackageName()).append(System.lineSeparator());
+        report.append("android_sdk=").append(Build.VERSION.SDK_INT).append(System.lineSeparator());
+        report.append("device=").append(clean(Build.MANUFACTURER + " " + Build.MODEL, 100)).append(System.lineSeparator());
+        report.append("events (epoch_ms|component|event|detail)").append(System.lineSeparator());
+        String events = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(PREF_DIAGNOSTICS, "");
+        report.append(events.isEmpty() ? "(no events)" : events);
+        report.append(System.lineSeparator());
+        return report.toString();
+    }
+
+    static synchronized void clearDiagnostics(Context context) {
+        if (context == null) {
+            return;
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(PREF_DIAGNOSTICS).apply();
+    }
+
+    private static String clean(String value, int max) {
+        String result = value == null ? "" : value
+            .replace('\\n', ' ')
+            .replace('\\r', ' ')
+            .replace('|', '/');
+        result = result.trim();
+        return result.length() > max ? result.substring(0, max) : result;
+    }
 }
 `);
 
@@ -131,6 +203,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -159,10 +232,18 @@ class JarvisWakeService : Service() {
     private var mode = DEFAULT_MODE
     private var triggered = false
     private var lastError = ""
+    private var speechStartedAt = 0L
+    private var lastPartialAt = 0L
+
+    private fun diag(event: String, detail: String = "") {
+        JarvisWakeEvents.record(this, "service", event, detail)
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action ?: ""
+        diag("service_start", "action=" + action + ";startId=" + startId)
         if (JarvisWakeEvents.ACTION_STOP == action) {
+            diag("stop_requested", "source=service_intent")
             stopWake("")
             stopSelf()
             return START_NOT_STICKY
@@ -170,6 +251,7 @@ class JarvisWakeService : Service() {
 
         return try {
             mode = normalizeMode(intent?.getStringExtra(EXTRA_MODE))
+            diag("service_mode", "mode=" + mode)
             startForeground(NOTIFICATION_ID, notification("Escutando Jarvis · $mode"))
             startWake(intent)
             // Foreground mode belongs to the visible WebView. Do not resurrect it after
@@ -177,6 +259,7 @@ class JarvisWakeService : Service() {
             if (mode == "background") START_STICKY else START_NOT_STICKY
         } catch (ex: Exception) {
             lastError = ex.message ?: ex.toString()
+            diag("service_start_failed", "type=" + ex.javaClass.simpleName)
             broadcastStatus(false, lastError)
             stopWake(lastError)
             stopSelf()
@@ -187,12 +270,14 @@ class JarvisWakeService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        diag("service_destroy", "")
         stopWake(lastError)
         super.onDestroy()
     }
 
     private fun startWake(intent: Intent?) {
         if (recognizer != null) {
+            diag("start_ignored", "recognizer=already_created")
             broadcastStatus(true, "")
             return
         }
@@ -202,12 +287,15 @@ class JarvisWakeService : Service() {
             throw IllegalArgumentException("O único gatilho do APK é Jarvis")
         }
         if (!SpeechRecognizer.isRecognitionAvailable(applicationContext)) {
+            diag("recognizer_unavailable", "")
             throw IllegalStateException("O Android não disponibilizou reconhecimento de fala em português neste aparelho")
         }
+        diag("recognizer_create", "")
         recognizer = SpeechRecognizer.createSpeechRecognizer(applicationContext)
         recognizer?.setRecognitionListener(listener)
         running = true
         lastError = ""
+        diag("listener_armed", "mode=" + mode)
         startListening()
         broadcastStatus(true, "")
     }
@@ -215,16 +303,25 @@ class JarvisWakeService : Service() {
     private val listener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
             lastError = ""
+            diag("ready_for_speech", "")
             broadcastStatus(true, "")
         }
-        override fun onBeginningOfSpeech() {}
+        override fun onBeginningOfSpeech() {
+            speechStartedAt = SystemClock.elapsedRealtime()
+            diag("beginning_of_speech", "")
+        }
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
         // Android only permits another startListening call after onResults or onError.
         // Restarting from onEndOfSpeech races the recognizer's terminal callback and
         // causes the microphone to flicker with ERROR_RECOGNIZER_BUSY/ERROR_CLIENT.
-        override fun onEndOfSpeech() {}
+        override fun onEndOfSpeech() {
+            val duration = if (speechStartedAt > 0L) SystemClock.elapsedRealtime() - speechStartedAt else -1L
+            diag("end_of_speech", "durationMs=" + duration)
+            speechStartedAt = 0L
+        }
         override fun onError(error: Int) {
+            diag("recognizer_error", "code=" + error + ";running=" + running + ";triggered=" + triggered)
             // Cancelling/destroying the recognizer after a wake can still deliver a
             // terminal callback. Never re-open the microphone after the service has
             // been stopped for the voice turn.
@@ -238,11 +335,16 @@ class JarvisWakeService : Service() {
             }
             lastError = recognizerError(error).orEmpty()
             broadcastStatus(running, lastError)
-            scheduleRestart(650L)
+            scheduleRestart(650L, "recognizer_error")
         }
         override fun onEvent(eventType: Int, params: Bundle?) {}
 
         override fun onPartialResults(results: Bundle?) {
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastPartialAt >= 750L) {
+                lastPartialAt = now
+                diag("partial_results", "hypotheses=" + hypothesisCount(results))
+            }
             // Do not wake from partial hypotheses. Android may revise a partial from
             // ordinary Portuguese into a different phrase, and firing here used to
             // create false wakes plus a cue every time the recognizer restarted.
@@ -252,17 +354,19 @@ class JarvisWakeService : Service() {
             if (!running || triggered) return
             val heard = recognitionText(results)
             val command = wakeCommand(heard)
+            diag("final_results", "chars=" + heard.length + ";wake=" + (command != null))
             if (command != null) {
                 triggered = true
                 finishAfterWake(heard, command)
                 return
             }
-            scheduleRestart(350L)
+            scheduleRestart(350L, "no_wake_result")
         }
     }
 
     private fun startListening() {
         if (!running || triggered) return
+        diag("start_listening_requested", "")
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
@@ -280,10 +384,12 @@ class JarvisWakeService : Service() {
         }
         try {
             recognizer?.startListening(intent)
+            diag("start_listening_called", "")
         } catch (ex: Exception) {
             lastError = ex.message ?: ex.toString()
+            diag("start_listening_failed", "type=" + ex.javaClass.simpleName)
             broadcastStatus(running, lastError)
-            scheduleRestart(1_500L)
+            scheduleRestart(1_500L, "start_exception")
         }
     }
 
@@ -300,11 +406,13 @@ class JarvisWakeService : Service() {
         }
     }
 
-    private fun scheduleRestart(delayMs: Long) {
+    private fun scheduleRestart(delayMs: Long, reason: String) {
         if (!running || triggered) return
         restart?.let { handler.removeCallbacks(it) }
+        diag("restart_scheduled", "delayMs=" + delayMs + ";reason=" + reason)
         val next = Runnable {
             restart = null
+            diag("restart_fired", "reason=" + reason)
             if (running && !triggered) startListening()
         }
         restart = next
@@ -314,6 +422,10 @@ class JarvisWakeService : Service() {
     private fun recognitionText(results: Bundle?): String {
         val values = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: return ""
         return values.firstOrNull()?.trim().orEmpty()
+    }
+
+    private fun hypothesisCount(results: Bundle?): Int {
+        return results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.size ?: 0
     }
 
     /**
@@ -343,6 +455,7 @@ class JarvisWakeService : Service() {
 
     private fun onWakeDetected(heard: String, command: String) {
         val at = System.currentTimeMillis()
+        diag("wake_detected", "heardChars=" + heard.length + ";commandChars=" + command.length)
         val prefs = getSharedPreferences(JarvisWakeEvents.PREFS, MODE_PRIVATE)
         prefs.edit()
             .putLong(JarvisWakeEvents.PREF_LAST_WAKE_AT, at)
@@ -365,6 +478,7 @@ class JarvisWakeService : Service() {
     }
 
     private fun finishAfterWake(heard: String, command: String) {
+        diag("stop_after_wake", "")
         onWakeDetected(heard, command)
         // The wake recognizer must release the audio input before the WebView
         // opens the Realtime/WebRTC microphone. The web client will arm this
@@ -375,6 +489,7 @@ class JarvisWakeService : Service() {
 
     private fun stopWake(error: String) {
         val wasActive = running || recognizer != null || restart != null
+        if (wasActive) diag("stop_wake", "error=" + error.isNotBlank())
         running = false
         restart?.let { handler.removeCallbacks(it) }
         restart = null
@@ -386,6 +501,7 @@ class JarvisWakeService : Service() {
     }
 
     private fun broadcastStatus(running: Boolean, error: String?) {
+        diag("status_broadcast", "running=" + running + ";error=" + (!error.isNullOrBlank()) + ";mode=" + mode)
         val status = Intent(JarvisWakeEvents.ACTION_STATUS).setPackage(packageName)
         status.putExtra(JarvisWakeEvents.EXTRA_RUNNING, running)
         status.putExtra(JarvisWakeEvents.EXTRA_ERROR, error ?: "")
@@ -489,6 +605,7 @@ public class JarvisWakePlugin extends Plugin {
 
     @Override
     public void load() {
+        JarvisWakeEvents.record(getContext(), "plugin", "plugin_load", "");
         receiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
@@ -531,6 +648,7 @@ public class JarvisWakePlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        JarvisWakeEvents.record(getContext(), "plugin", "plugin_destroy", "");
         if (receiver != null) {
             try {
                 getContext().unregisterReceiver(receiver);
@@ -547,6 +665,27 @@ public class JarvisWakePlugin extends Plugin {
     @PluginMethod
     public void status(PluginCall call) {
         call.resolve(baseStatus());
+    }
+
+    @PluginMethod
+    public void diagnostics(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("text", JarvisWakeEvents.diagnostics(getContext()));
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void clearDiagnostics(PluginCall call) {
+        JarvisWakeEvents.clearDiagnostics(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void recordDiagnostic(PluginCall call) {
+        String event = call.getString("event", "web_event");
+        String detail = call.getString("detail", "");
+        JarvisWakeEvents.record(getContext(), "web", event, detail);
+        call.resolve();
     }
 
     @PluginMethod
@@ -576,6 +715,7 @@ public class JarvisWakePlugin extends Plugin {
 
     @PluginMethod
     public void start(PluginCall call) {
+        JarvisWakeEvents.record(getContext(), "plugin", "start_requested", "");
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
             lastError = "microphone_permission_required";
             notifyWakeStatus();
@@ -598,6 +738,7 @@ public class JarvisWakePlugin extends Plugin {
 
     @PluginMethod
     public void stop(PluginCall call) {
+        JarvisWakeEvents.record(getContext(), "plugin", "stop_requested", "");
         Intent intent = new Intent(getContext(), JarvisWakeService.class).setAction(JarvisWakeEvents.ACTION_STOP);
         getContext().startService(intent);
         running = false;
@@ -608,6 +749,7 @@ public class JarvisWakePlugin extends Plugin {
 
     private void startService(PluginCall call) {
         String keyword = call.getString("keyword", "jarvis");
+        JarvisWakeEvents.record(getContext(), "plugin", "start_service", "mode=" + call.getString("mode", "foreground"));
         if (keyword != null && !keyword.trim().isEmpty()
                 && !"jarvis".equalsIgnoreCase(keyword.trim())
                 && !"hey_jarvis".equalsIgnoreCase(keyword.trim())) {
@@ -636,6 +778,7 @@ public class JarvisWakePlugin extends Plugin {
         } catch (Exception error) {
             running = false;
             lastError = error.getMessage() == null ? error.toString() : error.getMessage();
+            JarvisWakeEvents.record(getContext(), "plugin", "start_failed", "type=" + error.getClass().getSimpleName());
             notifyWakeStatus();
             call.reject("Não consegui iniciar o serviço de escuta: " + lastError);
         }
@@ -659,10 +802,12 @@ public class JarvisWakePlugin extends Plugin {
     }
 
     private void notifyWakeStatus() {
+        JarvisWakeEvents.record(getContext(), "plugin", "status_event", "running=" + running + ";error=" + (lastError != null && !lastError.isEmpty()) + ";mode=" + mode);
         notifyListeners("status", baseStatus(), true);
     }
 
     private void notifyWake(long at, String heard, String command) {
+        JarvisWakeEvents.record(getContext(), "plugin", "wake_event", "heardChars=" + (heard == null ? 0 : heard.length()) + ";commandChars=" + (command == null ? 0 : command.length()));
         JSObject data = new JSObject();
         data.put("at", at);
         if (heard != null && !heard.isEmpty()) data.put("heard", heard);
@@ -676,6 +821,7 @@ public class JarvisWakePlugin extends Plugin {
         if (at <= 0L || System.currentTimeMillis() - at > 30000L) {
             return;
         }
+        JarvisWakeEvents.record(getContext(), "plugin", "pending_wake", "ageMs=" + (System.currentTimeMillis() - at));
         String heard = prefs.getString(JarvisWakeEvents.PREF_LAST_HEARD, "");
         String command = prefs.getString(JarvisWakeEvents.PREF_LAST_COMMAND, "");
         prefs.edit()

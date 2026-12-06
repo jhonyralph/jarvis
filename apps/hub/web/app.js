@@ -28,7 +28,7 @@
       'designBtn','designPanel','designUrl','designDetect','designOpen','designGrab','designClose','designHost','designCompose','designSel','designCount','designClear','designSelList','designNote','designCoverage','designSend','designCancel','designStatus',
       'imgModal','imgModalPic','imgClose','fileModal','fileModalName','fileModalBody','fileModalClose',
       'dlg','dlgTitle','dlgInput','dlgOk','dlgCancel','sessionInfo','siAvatar','siTitle','siSub','siRows','siCopy','siClose','menuBtn','side','sideClose','backdrop','status','optsBtn','recOptsBtn','recOptsLabel','sideNavTabs','sideTabHistory','sideTabCommands','sideHistoryPane','sideCommandsPane'].reduce((o,k)=>(o[k]=$(k),o),{});
-    E.mobileWakeStatus=$('mobileWakeStatus'); E.mobileWakeGrant=$('mobileWakeGrant'); E.mobileWakeHint=$('mobileWakeHint'); E.pcWakeRow=$('pcWakeRow');
+    E.mobileWakeStatus=$('mobileWakeStatus'); E.mobileWakeGrant=$('mobileWakeGrant'); E.mobileWakeDiagnostics=$('mobileWakeDiagnostics'); E.mobileWakeClearDiagnostics=$('mobileWakeClearDiagnostics'); E.mobileWakeHint=$('mobileWakeHint'); E.pcWakeRow=$('pcWakeRow');
     E.termMachines=$('termMachines');
     E.setWakeMode=$('setWakeMode'); E.setWakePhrase=$('setWakePhrase'); E.wakeCustomPhraseRow=$('wakeCustomPhraseRow');
     const MIC_ICON_IDLE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="currentColor" opacity=".12" stroke="none"></circle><rect x="9" y="4.5" width="6" height="10" rx="3"></rect><path d="M19 11a7 7 0 0 1-14 0"></path><path d="M12 18v3"></path><path d="M8.5 21h7"></path><path d="M5.5 5.5 7 7"></path><path d="m19 5.5-1.5 1.5"></path></svg>';
@@ -299,6 +299,9 @@
     Object.assign(I18N.pt,{wakeAndroidChecking:'Android: verificando a escuta…',wakeAndroidOff:'Android: escuta desativada',wakeAndroidHubOnly:'Android: use texto ou push-to-talk; a escuta contínua fica no Hub',wakeAndroidPermission:'Android: permissão de microfone necessária',wakeAndroidActive:'Android: escuta ativa',wakeAndroidStarting:'Android: iniciando a escuta…',wakeAndroidUnavailable:'Android: gatilho indisponível',wakeAndroidError:'Android: a escuta falhou',wakeAndroidForeground:'app aberto',wakeAndroidBackground:'segundo plano',wakeAndroidGrant:'Permitir microfone e ativar'});
     Object.assign(I18N.en,{wakeAndroidChecking:'Android: checking wake listener…',wakeAndroidOff:'Android: wake listener disabled',wakeAndroidHubOnly:'Android: use text or push-to-talk; continuous listening stays on the Hub',wakeAndroidPermission:'Android: microphone permission required',wakeAndroidActive:'Android: wake listener active',wakeAndroidStarting:'Android: starting wake listener…',wakeAndroidUnavailable:'Android: wake trigger unavailable',wakeAndroidError:'Android: wake listener failed',wakeAndroidForeground:'app open',wakeAndroidBackground:'background',wakeAndroidGrant:'Allow microphone and activate'});
     Object.assign(I18N.es,{wakeAndroidChecking:'Android: comprobando la escucha…',wakeAndroidOff:'Android: escucha desactivada',wakeAndroidHubOnly:'Android: usa texto o pulsar para hablar; la escucha continua queda en el Hub',wakeAndroidPermission:'Android: se necesita permiso de micrófono',wakeAndroidActive:'Android: escucha activa',wakeAndroidStarting:'Android: iniciando wake listener…',wakeAndroidUnavailable:'Android: activador no disponible',wakeAndroidError:'Android: falló la escucha',wakeAndroidForeground:'app abierta',wakeAndroidBackground:'segundo plano',wakeAndroidGrant:'Permitir micrófono y activar'});
+    Object.assign(I18N.pt,{wakeAndroidDiagnostics:'Enviar log da escuta',wakeAndroidClearDiagnostics:'Limpar log',wakeAndroidDiagnosticsHint:'O relatório guarda apenas eventos e horários — não grava áudio nem texto. São mantidos os últimos 240 eventos.',wakeAndroidDiagnosticsShared:'O log está pronto para enviar.',wakeAndroidDiagnosticsCleared:'Log limpo. Reproduza o problema e envie o relatório.',wakeAndroidDiagnosticsFailed:'Não consegui acessar o log da escuta.'});
+    Object.assign(I18N.en,{wakeAndroidDiagnostics:'Share listening log',wakeAndroidClearDiagnostics:'Clear log',wakeAndroidDiagnosticsHint:'The report stores event names and times only — no audio or text. The last 240 events are kept.',wakeAndroidDiagnosticsShared:'The log is ready to share.',wakeAndroidDiagnosticsCleared:'Log cleared. Reproduce the problem and share the report.',wakeAndroidDiagnosticsFailed:'Could not access the listening log.'});
+    Object.assign(I18N.es,{wakeAndroidDiagnostics:'Compartir log de escucha',wakeAndroidClearDiagnostics:'Borrar log',wakeAndroidDiagnosticsHint:'El informe guarda solo nombres de eventos y horas — no audio ni texto. Conserva los últimos 240 eventos.',wakeAndroidDiagnosticsShared:'El log está listo para compartir.',wakeAndroidDiagnosticsCleared:'Log borrado. Reproduce el problema y comparte el informe.',wakeAndroidDiagnosticsFailed:'No se pudo acceder al log de escucha.'});
     I18N.en.hWake='Shows the fixed Jarvis trigger and the local listener or APK status.';
     I18N.es.hWake='Muestra el activador fijo Jarvis y el estado del listener local o del APK.';
     Object.assign(I18N.en,{hVoicePanel:'Voice, Jarvis trigger, timbre, identification and continuous listening.',hWake:'The Hub listens for “Jarvis”; Android is text or push-to-talk only.',wakeDetected:'Jarvis detected. You can speak.',wakeDetectedToast:'Jarvis detected. Listening...'});
@@ -3523,17 +3526,27 @@
       //      native detector that is active only while the Android app is visible. Web stub → no-op. ----
       var Wake=P.JarvisWake;
       if(Wake){
+        N.wakeLog=function(event,detail){ try{
+          if(!Wake.recordDiagnostic)return;
+          var p=Wake.recordDiagnostic({event:String(event||'web_event').slice(0,64),detail:String(detail||'').slice(0,180)});
+          if(p&&typeof p.catch==='function')p.catch(function(){});
+        }catch(e){} };
+        N.wakeDiagnostics=async function(){ try{ var r=Wake.diagnostics?await Wake.diagnostics():null; return r&&typeof r.text==='string'?r.text:''; }catch(e){ N._wakeError=(e&&e.message)||String(e||'falha ao ler o log'); return ''; } };
+        N.clearWakeDiagnostics=async function(){ try{ if(Wake.clearDiagnostics)await Wake.clearDiagnostics(); return true; }catch(e){ N._wakeError=(e&&e.message)||String(e||'falha ao limpar o log'); return false; } };
         N._wakeStatus=null; N._wakeError='';
         N.wakeStatus=async function(){ try{ const s=Wake.status?await Wake.status():(Wake.isSupported?await Wake.isSupported():null); N._wakeStatus=s||null; if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return N._wakeStatus; }catch(e){ N._wakeError=(e&&e.message)||String(e||'falha ao consultar o gatilho'); N._wakeStatus={supported:false,running:false,error:N._wakeError}; if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return N._wakeStatus; } };
         N.wakeStart=async function(options){ try{
+          N.wakeLog('web_start_requested','');
           const before=Wake.status?await Wake.status():(Wake.isSupported?await Wake.isSupported():null); N._wakeStatus=before||null;
-          if(before&&before.supported===false){ N._wakeError=before.error||before.reason||'gatilho não suportado neste aparelho'; if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return false; }
-          var o=typeof options==='string'?{keyword:options}:Object.assign({keyword:'jarvis'},options||{}); o.keyword='jarvis'; o.mode='foreground'; N._wakeMode='foreground'; const result=await Wake.start(o); N._wakeStatus=(result&&typeof result==='object')?result:(Wake.status?await Wake.status():Object.assign({},before||{},{running:true,mode:o.mode})); N._wakeError=N._wakeStatus&&N._wakeStatus.error||''; if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return true;
-        }catch(e){ N._wakeError=(e&&e.message)||String(e||'não consegui iniciar o gatilho'); N._wakeStatus=Object.assign({},N._wakeStatus||{},{supported:true,running:false,error:N._wakeError}); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return false; } };
-        N.wakeStop=async function(){ try{ await Wake.stop(); N._wakeStatus=Wake.status?await Wake.status():Object.assign({},N._wakeStatus||{},{running:false}); N._wakeError=''; if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); }catch(e){ N._wakeError=(e&&e.message)||String(e||'não consegui parar o gatilho'); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); } };
-        try{ Wake.addListener&&Wake.addListener('wake',function(data){ try{ onNativeWake(data); }catch(e){} }); }catch(e){}
-        try{ Wake.addListener&&Wake.addListener('status',function(s){ N._wakeStatus=s||null; N._wakeError=s&&s.error||''; try{ renderNativeWakeStatus(N._wakeStatus); }catch(e){} }); }catch(e){}
+          N.wakeLog('web_start_status','supported='+(before&&before.supported!==false)+';running='+(before&&before.running===true));
+          if(before&&before.supported===false){ N._wakeError=before.error||before.reason||'gatilho não suportado neste aparelho'; N.wakeLog('web_start_rejected','supported=false'); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return false; }
+          var o=typeof options==='string'?{keyword:options}:Object.assign({keyword:'jarvis'},options||{}); o.keyword='jarvis'; o.mode='foreground'; N._wakeMode='foreground'; const result=await Wake.start(o); N._wakeStatus=(result&&typeof result==='object')?result:(Wake.status?await Wake.status():Object.assign({},before||{},{running:true,mode:o.mode})); N._wakeError=N._wakeStatus&&N._wakeStatus.error||''; N.wakeLog('web_start_resolved','running='+(N._wakeStatus&&N._wakeStatus.running===true)); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return true;
+        }catch(e){ N._wakeError=(e&&e.message)||String(e||'não consegui iniciar o gatilho'); N.wakeLog('web_start_failed','type='+(e&&e.name||'Error')); N._wakeStatus=Object.assign({},N._wakeStatus||{},{supported:true,running:false,error:N._wakeError}); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); return false; } };
+        N.wakeStop=async function(){ try{ N.wakeLog('web_stop_requested',''); await Wake.stop(); N._wakeStatus=Wake.status?await Wake.status():Object.assign({},N._wakeStatus||{},{running:false}); N._wakeError=''; N.wakeLog('web_stop_resolved','running='+(N._wakeStatus&&N._wakeStatus.running===true)); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); }catch(e){ N._wakeError=(e&&e.message)||String(e||'não consegui parar o gatilho'); N.wakeLog('web_stop_failed','type='+(e&&e.name||'Error')); if(typeof renderNativeWakeStatus==='function')renderNativeWakeStatus(N._wakeStatus); } };
+        try{ Wake.addListener&&Wake.addListener('wake',function(data){ try{ N.wakeLog('bridge_wake_received','commandChars='+(data&&typeof data.command==='string'?data.command.length:0)); onNativeWake(data); }catch(e){ N.wakeLog('bridge_wake_handler_failed','type='+(e&&e.name||'Error')); } }); }catch(e){ N.wakeLog('bridge_wake_listener_failed','type='+(e&&e.name||'Error')); }
+        try{ Wake.addListener&&Wake.addListener('status',function(s){ N._wakeStatus=s||null; N._wakeError=s&&s.error||''; N.wakeLog('bridge_status_received','running='+(s&&s.running===true)+';error='+(!!(s&&s.error))); try{ renderNativeWakeStatus(N._wakeStatus); }catch(e){} }); }catch(e){ N.wakeLog('bridge_status_listener_failed','type='+(e&&e.name||'Error')); }
         if(P.App) P.App.addListener('appStateChange',function(s){
+          N.wakeLog('web_app_state','active='+(s&&s.isActive===true));
           if(s&&s.isActive){ if(cfg.mobileWakeMode==='foreground'&&N.wakeStart) N.wakeStart({keyword:'jarvis',mode:'foreground'}); }
           else if(N.wakeStop) N.wakeStop();
         });
@@ -3655,11 +3668,13 @@
     // Native wake-word fired while the Android app is visible. This WebView path captures the request
     // only after microphone access is allowed by the OS/browser, then sends it through the Hub.
     function onNativeWake(data){ try{
-      if(document.visibilityState==='hidden'){ try{ window.__jarvisNative&&window.__jarvisNative.wakeStop&&window.__jarvisNative.wakeStop(); }catch(_e){} return; }
+      const N=window.__jarvisNative;
+      if(N&&N.wakeLog)N.wakeLog('web_wake_received','commandChars='+(data&&typeof data.command==='string'?data.command.length:0)+';recording='+(typeof recording!=='undefined'&&recording===true)+';visibility='+document.visibilityState);
+      if(document.visibilityState==='hidden'){ if(N&&N.wakeLog)N.wakeLog('web_wake_hidden',''); try{ N&&N.wakeStop&&N.wakeStop(); }catch(_e){} return; }
       tx({t:'wake_event',phase:'detected',sessionId:currentSession});
       status('listening',t('wakeDetected'));
       toast(t('wakeDetectedToast'));
-      if(typeof recording!=='undefined'&&recording) return;
+      if(typeof recording!=='undefined'&&recording){ if(N&&N.wakeLog)N.wakeLog('web_wake_ignored','reason=already_recording'); return; }
       // The Android recognizer may hear "Jarvis, faça X" in the same utterance.
       // It owns that audio before the WebView can open its microphone, so use the
       // command suffix directly instead of starting a second recorder that would
@@ -3667,6 +3682,7 @@
       // path below, whose final transcription is pinned to Portuguese on Android.
       const command=typeof data?.command==='string'?data.command.trim():'';
       if(command&&currentSession){
+        if(N&&N.wakeLog)N.wakeLog('web_command_forward_scheduled','chars='+command.length);
         const sid=currentSession;
         setTimeout(()=>{ if(document.visibilityState==='hidden'||recording)return; tx({t:'wake_event',phase:'command',sessionId:sid}); sendMsgTo(sid,command); },120);
         return;
@@ -3675,8 +3691,9 @@
       // WebView and use the normal Hub voice route, with no direct Realtime/API-key
       // path on the phone.
       const native=!!(window.__jarvisNative&&window.__jarvisNative.platform);
+      if(N&&N.wakeLog)N.wakeLog('web_capture_scheduled','native='+native);
       setTimeout(()=>{ if(native) startRec(true); else if(realtimeClient) void toggleRealtimeVoice(); else startRec(true); },240);
-    }catch(e){} }
+    }catch(e){ try{ window.__jarvisNative&&window.__jarvisNative.wakeLog&&window.__jarvisNative.wakeLog('web_wake_handler_failed','type='+(e&&e.name||'Error')); }catch(_){} } }
     // Drop OS-shared text into the composer (called by the native bridge's share-in handler).
     function applyShareIn(text){ try{ if(!text)return; var v=E.input.value; E.input.value=(v?v+'\n':'')+String(text); E.input.dispatchEvent(new Event('input')); E.input.focus(); toast(t('tShareIn')); }catch(e){} }
     // Biometric lock overlay (native only). Shown when cfg.bioLock; cleared once the OS confirms identity.
@@ -6742,10 +6759,12 @@
     function nativeWakeDevice(){ return !!(window.__jarvisNative&&window.__jarvisNative.wakeStart); }
     function nativeWakeModeLabel(mode){ return mode==='background'?t('wakeAndroidBackground'):t('wakeAndroidForeground'); }
     function renderNativeWakeStatus(s){
-      const N=window.__jarvisNative, el=E.mobileWakeStatus, button=E.mobileWakeGrant;
+      const N=window.__jarvisNative, el=E.mobileWakeStatus, button=E.mobileWakeGrant, diagnostics=E.mobileWakeDiagnostics, clearDiagnostics=E.mobileWakeClearDiagnostics;
       if(!el)return;
       const isNative=!!(N&&N.platform);
       el.hidden=!isNative; el.classList.toggle('hidden',!isNative);
+      if(diagnostics){ diagnostics.hidden=!isNative; diagnostics.classList.toggle('hidden',!isNative); }
+      if(clearDiagnostics){ clearDiagnostics.hidden=!isNative; clearDiagnostics.classList.toggle('hidden',!isNative); }
       if(!isNative)return;
       const mode=cfg.mobileWakeMode==='disabled'?'disabled':'foreground', state=s||{};
       if(E.mobileWakeMode){ E.mobileWakeMode.value=mode; E.mobileWakeMode.disabled=!N.wakeStart; }
@@ -6768,15 +6787,18 @@
       const N=window.__jarvisNative;
       if(!N||!N.platform)return true;
       const next=mode==='disabled'?'disabled':'foreground';
+      if(N.wakeLog)N.wakeLog('web_apply_mode','requested='+next+';notify='+!!notify);
       cfg.mobileWakeMode=next;
       if(E.mobileWakeMode)E.mobileWakeMode.value=next;
       if(next==='disabled'){
         if(N.wakeStop) await N.wakeStop();
+        if(N.wakeLog)N.wakeLog('web_mode_disabled','');
         renderNativeWakeStatus(N._wakeStatus||null);
         return true;
       }
       if(document.visibilityState==='hidden'){
         if(N.wakeStop) await N.wakeStop();
+        if(N.wakeLog)N.wakeLog('web_mode_deferred','reason=hidden');
         renderNativeWakeStatus(N._wakeStatus||null);
         return false;
       }
@@ -6786,7 +6808,29 @@
       if(!ok&&notify)toast(N._wakeError||t('wakeAndroidError'));
       return ok;
     }
+    async function shareNativeWakeDiagnostics(){
+      const N=window.__jarvisNative;
+      if(!N||!N.wakeDiagnostics)return;
+      const text=await N.wakeDiagnostics();
+      if(!text){ toast(t('wakeAndroidDiagnosticsFailed')); return; }
+      if(N.share){ try{ if(await N.share(text,'Jarvis — log da escuta')){ toast(t('wakeAndroidDiagnosticsShared')); return; } }catch(e){} }
+      try{
+        if(!navigator.clipboard)throw new Error('clipboard unavailable');
+        await navigator.clipboard.writeText(text);
+        toast(t('wakeAndroidDiagnosticsShared'));
+      }catch(e){
+        try{ window.prompt(t('wakeAndroidDiagnostics'),text); }catch(_){}
+      }
+    }
+    async function clearNativeWakeDiagnostics(){
+      const N=window.__jarvisNative;
+      if(!N||!N.clearWakeDiagnostics)return;
+      const ok=await N.clearWakeDiagnostics();
+      toast(ok?t('wakeAndroidDiagnosticsCleared'):t('wakeAndroidDiagnosticsFailed'));
+    }
     if(E.mobileWakeGrant)E.mobileWakeGrant.onclick=async()=>{ await applyNativeWakeMode('foreground',true); saveCfg(); };
+    if(E.mobileWakeDiagnostics)E.mobileWakeDiagnostics.onclick=shareNativeWakeDiagnostics;
+    if(E.mobileWakeClearDiagnostics)E.mobileWakeClearDiagnostics.onclick=clearNativeWakeDiagnostics;
     if(E.mobileWakeMode)E.mobileWakeMode.onchange=()=>{ cfg.mobileWakeMode=['disabled','foreground'].includes(E.mobileWakeMode.value)?E.mobileWakeMode.value:'foreground'; renderNativeWakeStatus(window.__jarvisNative&&window.__jarvisNative._wakeStatus||null); };
     function renderWakeStatus(){
       if(window.__jarvisNative&&window.__jarvisNative.platform){ if(E.wakeStatus){ E.wakeStatus.hidden=true; E.wakeStatus.classList.add('hidden'); } renderNativeWakeStatus(window.__jarvisNative._wakeStatus||null); return; }
@@ -6806,13 +6850,14 @@
     async function pauseWakeForRecording(){
       const N=window.__jarvisNative;
       if(cfg.mobileWakeMode==='disabled'||!N||!N.wakeStop)return false;
-      try{ await N.wakeStop(); await new Promise(r=>setTimeout(r,180)); return true; }catch(e){ return false; }
+      try{ if(N.wakeLog)N.wakeLog('web_pause_for_recording',''); await N.wakeStop(); await new Promise(r=>setTimeout(r,180)); return true; }catch(e){ if(N.wakeLog)N.wakeLog('web_pause_failed','type='+(e&&e.name||'Error')); return false; }
     }
     function resumeWakeAfterRecording(paused){
       const N=window.__jarvisNative;
       if(!paused||cfg.mobileWakeMode==='disabled'||!N||!N.wakeStart)return;
       if(document.visibilityState==='hidden')return;
-      setTimeout(()=>{ if(document.visibilityState==='hidden')return; try{ N.wakeStart({keyword:'jarvis',mode:cfg.mobileWakeMode||'foreground'}); }catch(e){} },450);
+      if(N.wakeLog)N.wakeLog('web_resume_scheduled','delayMs=450');
+      setTimeout(()=>{ if(document.visibilityState==='hidden'){ if(N.wakeLog)N.wakeLog('web_resume_skipped','reason=hidden'); return; } try{ N.wakeStart({keyword:'jarvis',mode:cfg.mobileWakeMode||'foreground'}); }catch(e){ if(N.wakeLog)N.wakeLog('web_resume_failed','type='+(e&&e.name||'Error')); } },450);
     }
     function micErrorText(e){
       const name=String((e&&e.name)||''), msg=String((e&&e.message)||e||'');
@@ -6824,6 +6869,8 @@
       return msg||'não consegui abrir o microfone';
     }
     async function startRec(auto){ if(recording) return;
+      const nativeLog=window.__jarvisNative&&window.__jarvisNative.wakeLog;
+      if(nativeLog)nativeLog('web_recorder_requested','auto='+!!auto);
       const captureMode=conversationUI.mode(), captureSession=currentSession, captureRunner=sessionRunner();
       const nativeAndroid=!!(window.__jarvisNative&&window.__jarvisNative.platform==='android');
       if(captureMode==='conversation') stopTTS();
@@ -6841,6 +6888,7 @@
             toast('O microfone salvo não está mais disponível. Usei o microfone padrão deste aparelho.');
           } else throw e;
         }
+        if(nativeLog)nativeLog('web_recorder_mic_opened','');
         rec=voiceRecorder(st); chunks=[]; recording=true; const recStartAt=performance.now();
         // VAD: detecta fala e fim de fala (silêncio após falar) para não gravar o tempo todo
         ac=new AudioContext(); const src=ac.createMediaStreamSource(st); const an=ac.createAnalyser(); an.fftSize=512; src.connect(an);
@@ -6861,8 +6909,8 @@
                     else if(!spoke&&elapsed>=6000){ rec.stop(); } }                        // ninguém falou em 6s -> desiste
         },100);
         rec.ondataavailable=(e)=>{ if(e.data&&e.data.size)chunks.push(e.data); };
-        rec.onerror=(e)=>{ const detail=String(e?.error?.message||e?.error?.name||'erro na captura'); discardRec=true; toast('🎤 A captura parou: '+detail); try{ if(rec?.state==='recording')rec.stop(); }catch(_e){} };
-        rec.onstop=async()=>{ const stopAt=performance.now(), byHub=!!(vs&&vs.reason), endpointMs=byHub?vs.endpointMs:(spoke?silence:undefined), endpointReason=byHub?vs.reason:(auto?'volume':'toque'); if(vs){ vs.close(); if(liveStream===vs) liveStream=null; } if(byHub) spoke=vs.reason!=='sem_fala'; clearInterval(poll); clearTimeout(contTimer); ac.close(); st.getTracks().forEach(t=>t.stop()); resumeWakeAfterRecording(wakePaused); recording=false; setMicVisual(false); syncComposerActions(); if(E.micCancel)E.micCancel.classList.add('hidden'); status('');
+        rec.onerror=(e)=>{ const detail=String(e?.error?.message||e?.error?.name||'erro na captura'); if(nativeLog)nativeLog('web_recorder_error','type='+(e?.error?.name||'Error')); discardRec=true; toast('🎤 A captura parou: '+detail); try{ if(rec?.state==='recording')rec.stop(); }catch(_e){} };
+        rec.onstop=async()=>{ const stopAt=performance.now(), byHub=!!(vs&&vs.reason), endpointMs=byHub?vs.endpointMs:(spoke?silence:undefined), endpointReason=byHub?vs.reason:(auto?'volume':'toque'); if(nativeLog)nativeLog('web_recorder_stopped','reason='+endpointReason+';durationMs='+Math.round(stopAt-recStartAt)); if(vs){ vs.close(); if(liveStream===vs) liveStream=null; } if(byHub) spoke=vs.reason!=='sem_fala'; clearInterval(poll); clearTimeout(contTimer); ac.close(); st.getTracks().forEach(t=>t.stop()); resumeWakeAfterRecording(wakePaused); recording=false; setMicVisual(false); syncComposerActions(); if(E.micCancel)E.micCancel.classList.add('hidden'); status('');
           if(discardRec){ discardRec=false; speechWinClosed(); return; }   // descartado pelo usuário -> nao envia
           if(auto && !spoke){ toast('🎤 Parei de ouvir (silêncio).'); speechWinClosed(); return; } // Modo automático não envia um turno vazio; no toque manual o STT continua sendo a fonte de verdade.
           const mime=rec.mimeType||chunks[0]?.type||'audio/webm',ext=/mp4/i.test(mime)?'mp4':/ogg/i.test(mime)?'ogg':'webm';
@@ -6878,9 +6926,9 @@
           speechWin=null; lastWasVoice=captureMode!=='dictation'; stick=true;
           const message={t:'voice',vtid,handsFree:!!auto,endpointReason,audio:b64,ext,speak:captureMode==='dictation'?false:speak,model:curModel,effort:curEffort,fastMode:curFastMode,permissionMode:curMode||undefined,...(nativeAndroid?{lang:'pt'}:{}),auto:routeAutoFor(captureSession),sessionId:captureSession,runnerId:captureRunner,conversation:captureMode==='conversation',dictation:captureMode==='dictation'};
           await sendVoice(message); if(captureMode==='session'){bumpSession(captureSession);markJustSent(captureSession);showPending();} refreshComposer(); };
-        discardRec=false; rec.start(); setMicVisual(true); syncComposerActions(); if(E.micCancel && !auto)E.micCancel.classList.remove('hidden'); status('listening', auto?t('spListeningAns'):t('spListening')); if(auto)tx({t:'wake_event',phase:'capturing',sessionId:currentSession});
+        discardRec=false; rec.start(); if(nativeLog)nativeLog('web_recorder_started','auto='+!!auto); setMicVisual(true); syncComposerActions(); if(E.micCancel && !auto)E.micCancel.classList.remove('hidden'); status('listening', auto?t('spListeningAns'):t('spListening')); if(auto)tx({t:'wake_event',phase:'capturing',sessionId:currentSession});
         if(auto) contTimer=setTimeout(()=>{ if(rec.state==='recording') rec.stop(); }, Math.max(6,cfg.continueSec)*1000); // teto de segurança
-      }catch(e){ try{ if(rec&&rec.state==='recording')rec.stop(); }catch(_e){} try{ st?.getTracks().forEach(t=>t.stop()); }catch(_e){} try{ await ac?.close(); }catch(_e){} rec=null; speechWinClosed(); resumeWakeAfterRecording(wakePaused); recording=false; setMicVisual(false); const msg=t('wakeMicError')+': '+micErrorText(e); addErr(msg); toast(msg); tx({t:'wake_event',phase:'mic_error',sessionId:currentSession,error:String((e&&e.message)||e)}); status(''); } }
+      }catch(e){ if(nativeLog)nativeLog('web_recorder_failed','type='+(e&&e.name||'Error')); try{ if(rec&&rec.state==='recording')rec.stop(); }catch(_e){} try{ st?.getTracks().forEach(t=>t.stop()); }catch(_e){} try{ await ac?.close(); }catch(_e){} rec=null; speechWinClosed(); resumeWakeAfterRecording(wakePaused); recording=false; setMicVisual(false); const msg=t('wakeMicError')+': '+micErrorText(e); addErr(msg); toast(msg); tx({t:'wake_event',phase:'mic_error',sessionId:currentSession,error:String((e&&e.message)||e)}); status(''); } }
     let realtimeWakePaused=false;
     async function pauseWakeForRealtime(){
       if(realtimeWakePaused)return;
@@ -6888,6 +6936,7 @@
       if(N&&cfg.mobileWakeMode!=='disabled'&&N.wakeStop){
         // The native stop command is dispatched asynchronously. Give Android time to
         // release SpeechRecognizer's audio input before WebRTC calls getUserMedia.
+        if(N.wakeLog)N.wakeLog('web_pause_for_realtime','');
         await N.wakeStop();
         await new Promise(r=>setTimeout(r,180));
         realtimeWakePaused=true;
@@ -6899,7 +6948,7 @@
       if(!realtimeWakePaused)return;
       realtimeWakePaused=false;
       const N=window.__jarvisNative;
-      if(N&&cfg.mobileWakeMode!=='disabled'&&N.wakeStart){ await N.wakeStart({keyword:'jarvis',mode:cfg.mobileWakeMode||'foreground'}); return; }
+      if(N&&cfg.mobileWakeMode!=='disabled'&&N.wakeStart){ if(N.wakeLog)N.wakeLog('web_resume_after_realtime',''); await N.wakeStart({keyword:'jarvis',mode:cfg.mobileWakeMode||'foreground'}); return; }
       if(cfg.wake)tx({t:'wake',enabled:true});
     }
     async function toggleRealtimeVoice(){
