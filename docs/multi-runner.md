@@ -14,7 +14,7 @@ itself) runs a **Runner** that executes agents locally and streams back.
  Clients (phone/desktop) ──WS──▶ HUB (this machine, permanent)
                                   • serves the PWA + UI
                                   • router + runner registry (~/.jarvis/runners.json)
-                                  • voice / TTS / push  (HUB-ONLY)
+                                  • voice ownership / TTS / push (Hub authority)
                                   • embedded LOCAL runner = "machine 0"
                                         │
                                   runners dial the hub (outbound WS)
@@ -25,20 +25,32 @@ itself) runs a **Runner** that executes agents locally and streams back.
                     • headless               • headless              • headless
 ```
 
-## Voice ingress (VOZ-02)
+## Voice ingress (VOZ-03)
 
-There is exactly one always-on/background voice ingress: the Hub. Install `services/voice` and the
-`JarvisWake` launcher only on the Hub machine. The listener registers with the Hub using the
-per-boot wake token, verifies **Jarvis** locally, and only then attempts Realtime when the Hub has a
-valid configuration. Without a key or network, it uses the Hub's local voice path and reports the
-classified reason.
+There is exactly one active listener lease for the whole installation. The Hub is the authority that
+selects it; the selected listener can be the Hub itself or an authorized computer-side
+`services/voice` process. A listener is not a Runner: the microphone device owns the lease while the
+Hub independently selects the Runner that executes the resulting task.
 
-The Android client may add a foreground-only wake edge while its app is visible: it detects **Jarvis**
-locally, captures the following request in the WebView, and forwards the audio to the Hub. It stops on
-minimize/lock and never opens a direct Realtime session or keeps a background microphone. Desktop
-clients remain manual surfaces (text or push-to-talk), and Runners remain headless without audio
-capture. The Hub dispatches a confirmed voice flow only to the currently selected, online Runner; it
-never silently redirects a request to the embedded local Runner.
+The listener registers with a dedicated, least-privilege voice token (remote computer) or the
+per-boot local wake token (listener on the Hub host). The token is bound to one stable `deviceId`,
+can be revoked from the loopback admin CLI, and cannot authenticate a browser or receive application
+state. Registration is still not authorization: the owner must authorize the device in the voice
+settings or with `/voice allow <deviceId>`. Every lease offer, renewal, stop acknowledgement and
+voice ingress carries the current `leaseId` and monotonic `epoch`; stale frames are fenced.
+
+`/voice use <deviceId>` transfers the lease with a drain/ack handshake. `/voice off` keeps the chosen
+device as the preference but removes the active lease. With failover enabled, only the explicit
+authorized priority list is eligible. If the active listener disappears or its lease expires, the
+Hub tries the next authorized candidate; it never invents a device or silently turns a Runner into a
+listener. `/voice status` exposes the selected listener, active lease and device health.
+
+The Android client uses the same ownership contract in foreground-only mode rather than creating a
+second independent listener. Minimizing or locking the app stops its native listener; background wake
+is intentionally out of scope. Desktop clients remain manual surfaces (text or push-to-talk) when
+they are not selected as the listener. The Hub dispatches a confirmed
+voice flow only to the currently selected, online Runner; it never silently redirects a request to
+the embedded local Runner.
 
 ## Locked decisions
 

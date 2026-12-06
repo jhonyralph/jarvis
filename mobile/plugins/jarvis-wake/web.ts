@@ -2,10 +2,9 @@ import { WebPlugin } from "@capacitor/core";
 import type { JarvisWakePlugin } from "./definitions";
 
 /**
- * Browser / no-native fallback. A plain web context can't run a background mic listener, so this is a
- * deliberate no-op that reports `supported: false`. The Jarvis client bridge checks isSupported()/the
- * plugin presence and simply doesn't offer background wake-word when this stub is what's loaded — so
- * the app degrades cleanly to foreground (tap-the-mic) voice. The real work is the native impl.
+ * Browser / no-native fallback. A plain web context can't run the native wake listener, so this is a
+ * deliberate no-op that reports `supported: false`. The app degrades cleanly to foreground
+ * push-to-talk voice. The real work is the native implementation.
  */
 export class JarvisWakeWeb extends WebPlugin implements JarvisWakePlugin {
   async isSupported(): Promise<{ supported: boolean }> {
@@ -26,7 +25,7 @@ export class JarvisWakeWeb extends WebPlugin implements JarvisWakePlugin {
   async setHubOrigin(_options: { url: string }): Promise<void> {
     /* no-op on web */
   }
-  async start(_options?: { keyword?: string; mode?: "disabled" | "foreground" | "background" }): Promise<void> {
+  async start(_options?: { keyword?: string; mode?: "disabled" | "foreground" }): Promise<void> {
     /* no-op on web */
   }
   async stop(): Promise<void> {

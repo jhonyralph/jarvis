@@ -99,6 +99,20 @@ test("runner token TOFU: adopts the real id once, then is pinned; no id takeover
   assert.equal(auth.claimRunnerId("not-a-token", "real-Q"), false, "an unknown token is refused");
 });
 
+test("dedicated voice token binds once, is not a browser token, and revokes", () => {
+  const issued = auth.mintVoiceToken("Listener da sala");
+  assert.ok(issued.token.length > 20);
+  assert.equal(auth.authenticateVoiceToken(issued.token)?.deviceId, undefined, "first use may bind the listener identity");
+  assert.equal(auth.bindVoiceToken(issued.tokenId, "desktop:sala")?.deviceId, "desktop:sala");
+  assert.equal(auth.bindVoiceToken(issued.tokenId, "desktop:outro"), null, "a token cannot migrate to another device");
+  assert.equal(auth.authenticateVoiceToken(issued.token)?.deviceId, "desktop:sala");
+  const listed = auth.listVoiceTokens().find((token) => token.id === issued.tokenId);
+  assert.equal(listed?.label, "Listener da sala");
+  assert.equal((listed as Record<string, unknown>).tokenHash, undefined, "the plaintext/hash never leaves the auth store API");
+  assert.equal(auth.revokeVoiceToken(issued.tokenId), true);
+  assert.equal(auth.authenticateVoiceToken(issued.token), null);
+});
+
 test.after(() => rmSync(HOME, { recursive: true, force: true }));
 
 /**

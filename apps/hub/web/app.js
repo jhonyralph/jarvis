@@ -18,7 +18,7 @@
     const $ = (id) => document.getElementById(id);
     const E = ['log','dot','title','roBanner','offlineBar','aiBtn','agentBtn','agentName','cwdBtn','cwdName','modelBtn','modelName','effortBtn','effortName','usageBtn','usageName','pop','speak','recents','moreBtn','files',
       'newSess','searchBtn','digestBtn','workBtn','cockpitBtn','workBadge','personalBtn','newsBtn','railToggleBtn','railPresenceDot','railPresenceLabel','treeBtn','treePanel','treeClose','treeMax','treeBack','treeForward','treeUp','treeHome','treeHomeNav','treeAddressForm','treeAddress','treeAddressGo','treeStatus','treeRootPath','treeRootSelect','treeAddRoot','treeRemoveRoot','treeRefresh','treeQuickLinks','treeBody','workspaceMenu','workPanel','workClose','workBack','workMax','workLive','workTree','workMachine','workSession','workAgent','workCrumb','workNodeTitle','workNodeState','workQueue','workDetailBody','workMore','workNew','workAnnounce','cockpitPanel','cockpitClose','cockpitPrefsBtn','cockpitPrefs','cockpitEyebrow','cockpitTitle','cockpitMeta','cockpitPresence','cockpitPresenceGlyph','cockpitVoiceState','cockpitPresenceTitle','cockpitPresenceCopy','cockpitStatusCode','cockpitListen','cockpitNext','cockpitSessionCount','cockpitActivityCount','cockpitIdeState','cockpitSessions','cockpitActivity','cockpitBriefingMeta','cockpitBriefingGrid','termBtn','termMenuBtn','termPanel','termTabs','termBody','termEmpty','termMeta','termNew','termMax','termClose','fleetBody','tskConns','tskBindings','tskMcp','tskAddConn','solutionBtn','solutionName','solutionBar','solBarMode','solBarMeta','solBarOff','solutionChars','canvasModal','canvasTitle','canvasBody','canvasClose','sumHdr','tabRec','tabFiles','recPane','filesPane','recCnt','filesCnt','filesMore','qrImg','qrUrl','searchModal','searchInput','searchResults','searchGo','searchClose','sfAgent','sfDays','sfProject','sfMachine','searchStatus','memoryModal','memoryTarget','memoryNote','memoryMeta','memoryCancel','memoryApply','personalModal','personalModalTitle','personalClose','personalPurpose','personalQuery','personalRun','personalLocate','personalQueryStatus','personalReference','personalReferenceHint','personalRegionRow','personalRegion','personalRegionResolve','personalRegionResults','personalViewList','personalViewMap','personalResults','personalMap','personalDiagnostics','personalDiagnosticsCount','personalDiagnosticsBody','personalCalendarEditModal','personalCalendarEditHeading','personalCalendarEditClose','personalCalendarEditTitle','personalCalendarEditStart','personalCalendarEditEnd','personalCalendarEditLocation','personalCalendarEditDescription','personalCalendarEditCancel','personalCalendarEditPreview','personalActionModal','personalActionTitle','personalActionRisk','personalActionState','personalActionPreview','personalActionExpiry','personalActionClose','personalActionCancel','personalActionApprove','personalActionExecute','settingsBtn','settings','settingsContext','settingsFooter','settingsFooterTitle','settingsFooterHint','settingsSave','settingsHelpBtn','helpSheet','helpSheetTitle','helpSheetBody','helpSheetClose','setSearch','setSearchToggle','setSection','setLang','setLinkOpenMode','setUiScale','setUiMotion','setAgent','setModel','setEffort','geminiModelTools','geminiModelInput','validateModel','modelValidation','setFastMode','setVoice','voiceCatalog','setContinue','setContinueSec','setSilenceSec','setSmartEnd','setVoiceAgent','setVoiceModel','setVoiceEffort','setVoiceFastMode','setVoiceEscalate','setVoiceGateLevel','setListenMode','listenOpts','setAudioMode','setAudioDays','setAudioHubMb','setAudioDeviceMb',
-      'setWake','setWakeModel','wakePhraseHint','wakeStatus','mobileWakeMode','wakeTriggerValue','setNoise','setPush','setBioLock','setGate','setSlash','personalEnabled','personalPaused','personalContextPolicyAlert','personalLocationMode','personalPrecision','personalSettingsLocate','personalLocationStatus','personalNativeStatus','personalProactiveEnabled','personalProactiveStatus','personalProactivePolicyStatus','personalDisabledKinds','personalQuietStart','personalQuietEnd','personalMaxPerDay','personalCooldown','personalMinScore','personalSave','personalOpenQuery','personalSourceList','personalConsentList','personalSourceForm','personalSourceType','personalSourceLabel','personalSourceEndpoint','personalSourceSecret','personalSourceResources','personalSourceActions','personalSourceHint','personalSourceDiscovery','personalSourceAdvanced','personalSourceCertification','personalSourceFormat','personalSourceAccessRow','personalSourceAccess','personalSourceTimeZone','personalSourceAttribution','personalSourcePurposes','personalSourceArgs','personalSourceCwd','personalSourceAttributes','personalSourceServiceFields','personalSourceOutputSchemaRow','personalSourceOutputSchema','personalSourceEnvGroup','personalSourceEnvName','personalSourceEnvValue','personalSourceEnvAdd','personalSourceEnvList','personalSourceRemoteHttps','personalSourceEnabled','personalSourceSave','personalSourceReset','personalDataSummary','personalDataCategories','personalFavoriteList','personalFavoriteLabel','personalFavoriteAddress','personalFavoriteAliases','personalFavoritePurposes','personalFavoriteLat','personalFavoriteLng','personalFavoriteGeofence','personalFavoriteGeofenceRadius','personalFavoriteEnter','personalFavoriteExit','personalGeofenceStatus','personalFavoriteFindAddress','personalFavoriteAddressResults','personalFavoriteLocationStatus','personalFavoriteLocate','personalFavoriteReset','personalFavoriteSave','personalVehicleList','personalVehicleForm','personalVehicleId','personalVehicleLabel','personalVehicleConnectors','personalVehicleMaxPower','personalVehicleRange','personalVehicleMinPower','personalVehicleOperators','personalVehicleDefault','personalVehicleReset','personalVehicleSave','personalPreferenceList','personalPreferenceKey','personalPreferenceValue','personalPreferencePolarity','personalPreferencePurpose','personalPreferenceExpires','personalPreferenceEditorNote','personalPreferenceReset','personalPreferenceSave','personalObservationsDays','personalDecisionsDays','personalInferencesDays','personalKeepRawLocation','personalRetentionSave','personalExport','personalPrune','personalErase','personalEraseCategory','personalEraseCategoryButton','policySettings','policyNote','setPolicyMode','setPolicyMemoryTarget','setPolicyRisk','setPolicyUnknown','setPolicyCost','setPolicyTokens','setPolicyRepoWrites','setPolicyDiff','setPolicyAutoplay','setPolicyBackground','setPolicyPersonalContext','setPolicyProject','setPolicySession','setPolicyOverrides','pushCfg','pushDone','pushError','pushMachine','pushMode','pushEvery','pushEveryRow','pushStatus','pushRefresh','pushTest','routinesSection','routinesList','rtName','rtPrompt','rtRunner','rtAgent','rtModel','rtEffort','rtCwd','rtBrowse','rtCron','rtCronHelp','rtCronExamples','rtSpeak','rtCancel','rtAdd','spkList','setEnroll','executionSettings','setExecEnabled','setExecRetention','setExecMaxEvents','setExecConcurrency','setExecDepth','setExecDefaultWrite','setExecWorktree','execCfgNote','frameworkSettings','setFwPref','setFwAutoFlow','setFwApplyInstr','fwSeed','fwImport','fwNewFile','fwVersion','fwPublish','fwStatus','fwHealth','fwInventory','fwRefresh','fwLog','fwLogClear','fwEditModal','fwEditTitle','fwEditDirty','fwEditPathRow','fwEditPath','fwEditFinding','fwEditWrap','fwEditGutter','fwEditBody','fwEditDelete','fwEditCancel','fwEditSave','fwEditFmt','fwEditWrapBtn','fwEditMax','fwEditClose','fwEditView','fwDiffModal','fwDiffTitle','fwDiffClose','fwDiffBody','fwZip','fwZipBtn','fwGh','fwGhBtn','fwDir','fwDirBtn','fwTplBtn','fwReset','fwUpdates','fwCatBtn','fwCatalog','fwWfBtn','fwWorkflows','fwSources','fwPreview','fwPreviewTitle','fwPreviewBody','fwPreviewForceRow','fwPreviewForce','fwPreviewMode','fwPreviewApply','fwPreviewCancel','fallbackSettings','fallbackEnabled','fallbackAgent','fallbackModel','fallbackEffort','fallbackSave','fallbackBlocks','logSettings','logEnabled','logLevel','logRetention','logMaxMb','logSave','setCancel','setClose','setX','composer','input','cmdPop','mic','micCancel','attach','file','attachRow','wfRun','wfStepBtn','wfStepName','bgJobs','queueRow','scrollBtn','usage','limit','sendBtn','stopBtn',
+      'setWake','setWakeModel','wakePhraseHint','wakeStatus','mobileWakeMode','voiceListenerSelect','voiceListenerAuthorize','voiceListenerApply','voiceFailover','voiceOwnershipStatus','voiceOwnershipDevices','wakeTriggerValue','setNoise','setPush','setBioLock','setGate','setSlash','personalEnabled','personalPaused','personalContextPolicyAlert','personalLocationMode','personalPrecision','personalSettingsLocate','personalLocationStatus','personalNativeStatus','personalProactiveEnabled','personalProactiveStatus','personalProactivePolicyStatus','personalDisabledKinds','personalQuietStart','personalQuietEnd','personalMaxPerDay','personalCooldown','personalMinScore','personalSave','personalOpenQuery','personalSourceList','personalConsentList','personalSourceForm','personalSourceType','personalSourceLabel','personalSourceEndpoint','personalSourceSecret','personalSourceResources','personalSourceActions','personalSourceHint','personalSourceDiscovery','personalSourceAdvanced','personalSourceCertification','personalSourceFormat','personalSourceAccessRow','personalSourceAccess','personalSourceTimeZone','personalSourceAttribution','personalSourcePurposes','personalSourceArgs','personalSourceCwd','personalSourceAttributes','personalSourceServiceFields','personalSourceOutputSchemaRow','personalSourceOutputSchema','personalSourceEnvGroup','personalSourceEnvName','personalSourceEnvValue','personalSourceEnvAdd','personalSourceEnvList','personalSourceRemoteHttps','personalSourceEnabled','personalSourceSave','personalSourceReset','personalDataSummary','personalDataCategories','personalFavoriteList','personalFavoriteLabel','personalFavoriteAddress','personalFavoriteAliases','personalFavoritePurposes','personalFavoriteLat','personalFavoriteLng','personalFavoriteGeofence','personalFavoriteGeofenceRadius','personalFavoriteEnter','personalFavoriteExit','personalGeofenceStatus','personalFavoriteFindAddress','personalFavoriteAddressResults','personalFavoriteLocationStatus','personalFavoriteLocate','personalFavoriteReset','personalFavoriteSave','personalVehicleList','personalVehicleForm','personalVehicleId','personalVehicleLabel','personalVehicleConnectors','personalVehicleMaxPower','personalVehicleRange','personalVehicleMinPower','personalVehicleOperators','personalVehicleDefault','personalVehicleReset','personalVehicleSave','personalPreferenceList','personalPreferenceKey','personalPreferenceValue','personalPreferencePolarity','personalPreferencePurpose','personalPreferenceExpires','personalPreferenceEditorNote','personalPreferenceReset','personalPreferenceSave','personalObservationsDays','personalDecisionsDays','personalInferencesDays','personalKeepRawLocation','personalRetentionSave','personalExport','personalPrune','personalErase','personalEraseCategory','personalEraseCategoryButton','policySettings','policyNote','setPolicyMode','setPolicyMemoryTarget','setPolicyRisk','setPolicyUnknown','setPolicyCost','setPolicyTokens','setPolicyRepoWrites','setPolicyDiff','setPolicyAutoplay','setPolicyBackground','setPolicyPersonalContext','setPolicyProject','setPolicySession','setPolicyOverrides','pushCfg','pushDone','pushError','pushMachine','pushMode','pushEvery','pushEveryRow','pushStatus','pushRefresh','pushTest','routinesSection','routinesList','rtName','rtPrompt','rtRunner','rtAgent','rtModel','rtEffort','rtCwd','rtBrowse','rtCron','rtCronHelp','rtCronExamples','rtSpeak','rtCancel','rtAdd','spkList','setEnroll','executionSettings','setExecEnabled','setExecRetention','setExecMaxEvents','setExecConcurrency','setExecDepth','setExecDefaultWrite','setExecWorktree','execCfgNote','frameworkSettings','setFwPref','setFwAutoFlow','setFwApplyInstr','fwSeed','fwImport','fwNewFile','fwVersion','fwPublish','fwStatus','fwHealth','fwInventory','fwRefresh','fwLog','fwLogClear','fwEditModal','fwEditTitle','fwEditDirty','fwEditPathRow','fwEditPath','fwEditFinding','fwEditWrap','fwEditGutter','fwEditBody','fwEditDelete','fwEditCancel','fwEditSave','fwEditFmt','fwEditWrapBtn','fwEditMax','fwEditClose','fwEditView','fwDiffModal','fwDiffTitle','fwDiffClose','fwDiffBody','fwZip','fwZipBtn','fwGh','fwGhBtn','fwDir','fwDirBtn','fwTplBtn','fwReset','fwUpdates','fwCatBtn','fwCatalog','fwWfBtn','fwWorkflows','fwSources','fwPreview','fwPreviewTitle','fwPreviewBody','fwPreviewForceRow','fwPreviewForce','fwPreviewMode','fwPreviewApply','fwPreviewCancel','fallbackSettings','fallbackEnabled','fallbackAgent','fallbackModel','fallbackEffort','fallbackSave','fallbackBlocks','logSettings','logEnabled','logLevel','logRetention','logMaxMb','logSave','setCancel','setClose','setX','composer','input','cmdPop','mic','micCancel','attach','file','attachRow','wfRun','wfStepBtn','wfStepName','bgJobs','queueRow','scrollBtn','usage','limit','sendBtn','stopBtn',
       'secRole','secTtl','secGen','secOut','secInvites','secDevices','secRevokeAll','secInviteLabel',
       'secRunLabel','secRunGen','secRunOut','secRunners',
       'secPassStatus','secPass','secPassRemember','secPassSet','secPassClear','machineBar',
@@ -738,9 +738,9 @@
     Object.assign(I18N.es,{openingNavigation:'Abriendo navegación…',popupBlocked:'El navegador bloqueó la nueva ventana. Permite popups para Jarvis e inténtalo de nuevo.',navigationOpenFailed:'No se pudo abrir el destino de navegación.',navigationAckInvalid:'El Hub no confirmó correctamente el handoff de navegación.',navigationOpened:'Apertura de navegación confirmada.',actionStateFailed:'La acción falló.',actionAwaitingClientAck:'Esperando la confirmación del navegador.',actionClientAckDeadline:'Plazo de confirmación:',actionClientAckChecking:'El plazo de confirmación terminó. Verificando el estado con el Hub.',actionClientAckUnavailable:'El Hub no devolvió un estado final después del plazo.',navigationAckExpired:'La confirmación de apertura de la ruta no llegó dentro del plazo.'});
     // Android is a foreground wake client, not a second backend voice gateway:
     // the open app detects Jarvis, captures the request locally, and sends it to Hub.
-    Object.assign(I18N.pt,{hWake:'O Hub continua sendo a porta de voz e o roteador. No Android, o app aberto pode ouvir “Hey Jarvis” localmente e enviar o pedido ao Hub.',hWakeLocked:'Com o app aberto, o Android detecta “Hey Jarvis” localmente e envia a fala ao Hub. Ao minimizar ou bloquear, a escuta para; não há microfone em segundo plano.',helpWakeLockedTitle:'Gatilho Jarvis no telefone',wakeAndroidHubOnly:'Android: detecta Hey Jarvis localmente com o app aberto; o pedido vai para o Hub',wakeAndroidBackground:'segundo plano não usado'});
-    Object.assign(I18N.en,{hWake:'The Hub remains the voice gateway and router. With the Android app open, it can detect “Hey Jarvis” locally and send the request to the Hub.',hWakeLocked:'With the app open, Android detects “Hey Jarvis” locally and sends the request audio to the Hub. When minimized or locked, listening stops; there is no background microphone.',helpWakeLockedTitle:'Jarvis trigger on the phone',wakeAndroidHubOnly:'Android: detects Hey Jarvis locally while the app is open; requests go to the Hub',wakeAndroidBackground:'background not used'});
-    Object.assign(I18N.es,{hWake:'El Hub sigue siendo la puerta de voz y el router. Con la app de Android abierta, puede escuchar “Jarvis” y enviar el pedido al Hub.',hWakeLocked:'Con la app abierta, Android detecta “Jarvis” y envía el audio del pedido al Hub. Al minimizar o bloquear, la escucha se detiene; no hay micrófono en segundo plano.',helpWakeLockedTitle:'Activador Jarvis en el teléfono',wakeAndroidHubOnly:'Android: escucha solo con la app abierta; los pedidos van al Hub',wakeAndroidBackground:'segundo plano no usado'});
+    Object.assign(I18N.pt,{hWake:'O Hub continua sendo a porta de voz e o roteador. O listener selecionado recebe um único lease; o Android foreground usa o mesmo controle.',hWakeLocked:'Com o app aberto e autorizado, o Android detecta “Hey Jarvis” localmente e envia a fala ao Hub. Ao minimizar, bloquear ou perder o lease, a escuta para.',helpWakeLockedTitle:'Gatilho Jarvis no telefone',wakeAndroidHubOnly:'Android: detecta Hey Jarvis localmente com o app aberto e com lease; o pedido vai para o Hub',wakeAndroidBackground:'segundo plano não usado'});
+    Object.assign(I18N.en,{hWake:'The Hub remains the voice gateway and router. The selected listener receives one lease; Android foreground uses the same ownership control.',hWakeLocked:'With the app open and authorized, Android detects “Hey Jarvis” locally and sends the request audio to the Hub. Minimizing, locking or losing the lease stops listening.',helpWakeLockedTitle:'Jarvis trigger on the phone',wakeAndroidHubOnly:'Android: detects Hey Jarvis locally while the app is open and leased; requests go to the Hub',wakeAndroidBackground:'background not used'});
+    Object.assign(I18N.es,{hWake:'El Hub sigue siendo la puerta de voz y el router. El listener seleccionado recibe un único lease; Android en primer plano usa el mismo control.',hWakeLocked:'Con la app abierta y autorizada, Android detecta “Hey Jarvis” localmente y envía el audio al Hub. Al minimizar, bloquear o perder el lease, la escucha se detiene.',helpWakeLockedTitle:'Activador Jarvis en el teléfono',wakeAndroidHubOnly:'Android: detecta Hey Jarvis con la app abierta y con lease; los pedidos van al Hub',wakeAndroidBackground:'segundo plano no usado'});
     let lang = cfg.lang || (navigator.language||'pt').slice(0,2); if(!I18N[lang]) lang='pt';
     const t = k => (I18N[lang]&&I18N[lang][k]) || I18N.pt[k] || k;
     Object.assign(I18N.pt,{hAi:'Agrupa agente, modelo e esforço da IA para a próxima mensagem.'});
@@ -3547,8 +3547,8 @@
         try{ Wake.addListener&&Wake.addListener('status',function(s){ N._wakeStatus=s||null; N._wakeError=s&&s.error||''; N.wakeLog('bridge_status_received','running='+(s&&s.running===true)+';error='+(!!(s&&s.error))); try{ renderNativeWakeStatus(N._wakeStatus); }catch(e){} }); }catch(e){ N.wakeLog('bridge_status_listener_failed','type='+(e&&e.name||'Error')); }
         if(P.App) P.App.addListener('appStateChange',function(s){
           N.wakeLog('web_app_state','active='+(s&&s.isActive===true));
-          if(s&&s.isActive){ if(cfg.mobileWakeMode==='foreground'&&N.wakeStart) N.wakeStart({keyword:'hey_jarvis',mode:'foreground'}); }
-          else if(N.wakeStop) N.wakeStop();
+          if(s&&s.isActive){ if(authed){ void registerNativeVoiceDevice(); if(nativeVoiceLease&&cfg.mobileWakeMode!=='disabled') void handleNativeVoiceLeaseOffer(nativeVoiceLease); } }
+          else { void sendNativeVoiceVisibility(false); }
         });
       }
       // ---- re-lock on resume + lock on launch ----
@@ -6214,7 +6214,7 @@
       if(currentMachine!=='local'&&currentMachine!=='all'){ restoringMachine=true; }
       else if(currentSession) openSession(currentSession,currentSessionRunner);
       if(cfg.push) enablePush(); requestCommands(); if(hashWork())openWorkPanel({fromHash:true}); }
-    function enter(){ if(enteredConn)return; enteredConn=true; authed=true; hideGate(); tx({t:'speech_caps',queue:1}); if((location.hash||'').indexOf('invite=')>=0){ try{ history.replaceState(null,'','/'); }catch(e){} } postAuth(); resendPendingVoice(); initializePersonalNativeBridge();setTimeout(()=>{if(!consumePendingPersonalDeepLink())applyDeepLink();},0); if(window.__jarvisNative){ if(window.__jarvisNative.reregister&&cfg.push) window.__jarvisNative.reregister(); if(cfg.mobileWakeMode!=='disabled'&&window.__jarvisNative.wakeStart) void applyNativeWakeMode(cfg.mobileWakeMode,false); else if(window.__jarvisNative.wakeStop) void applyNativeWakeMode('disabled',false); } }
+    function enter(){ if(enteredConn)return; enteredConn=true; authed=true; hideGate(); tx({t:'speech_caps',queue:1}); if((location.hash||'').indexOf('invite=')>=0){ try{ history.replaceState(null,'','/'); }catch(e){} } postAuth(); resendPendingVoice(); initializePersonalNativeBridge();setTimeout(()=>{if(!consumePendingPersonalDeepLink())applyDeepLink();},0); if(window.__jarvisNative){ if(window.__jarvisNative.reregister&&cfg.push) window.__jarvisNative.reregister(); if(window.__jarvisNative.platform==='android') void registerNativeVoiceDevice(); else if(cfg.mobileWakeMode!=='disabled'&&window.__jarvisNative.wakeStart) void applyNativeWakeMode(cfg.mobileWakeMode,false); else if(window.__jarvisNative.wakeStop) void applyNativeWakeMode('disabled',false); } }
 
     function connect(){ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
       ws.binaryType='arraybuffer'; // frames do browser remoto (BRW-IDE-00) chegam binários
@@ -6321,6 +6321,8 @@
         else if(m.t==='framework_status'){ fwArrived(); if(m.error){ E.fwStatus.textContent=''; fwLog('✖ publicar: '+esc(m.error),'#f87171'); toast('Publicar: '+m.error); return; }
           if(Array.isArray(m.results)){ m.results.forEach(r=>{ fwMachineStatus[r.runnerId]={label:r.label||r.runnerId,state:r.state}; }); if(typeof m.version==='number')E.fwVersion.textContent='Versão atual: '+m.version; renderFwStatus(); tx({t:'framework_inventory'}); fwLog('✓ publicado v'+m.version+' — '+m.results.map(r=>esc(r.label||r.runnerId)+': '+esc(fwStateLabel(r.state))).join(' · '),'#4ade80'); }
           else if(m.runnerId){ fwMachineStatus[m.runnerId]={label:m.machine||m.runnerId,state:m.state}; renderFwStatus(); fwLog(esc(m.machine||m.runnerId)+': '+esc(fwStateLabel(m.state))); } }
+        else if(m.t==='voice_lease_offer'){ void handleNativeVoiceLeaseOffer(m.lease); }
+        else if(m.t==='voice_lease_revoke'){ void handleNativeVoiceLeaseRevoke(m); }
         else if(m.t==='voice_cfg'){ renderVoiceCfg(m.cfg||{}); }
         else if(m.t==='voice_ack'){ if(audioKeepPolicy().mode==='days')voiceStore.get(m.vtid).then(it=>{if(it)voiceStore.put({...it,status:'done'});});else voiceStore.del(m.vtid); }
         else if(m.t==='voice_progress'){ status('busy',m.message||'Processando fala…'); }
@@ -6758,6 +6760,69 @@
     // ---------- wake do PC (listener Python) ----------
     // hubWake = o que o Hub diz (persistido lá); null até o primeiro wake_state.
     let hubWake=null, hubWakeListener=null;
+    let nativeVoiceLease=null, nativeVoiceLeaseTimer=null, nativeVoiceLeaseActive=false;
+    function nativeVoiceStableId(){
+      const key='jarvis_voice_device_id'; let id='';
+      try{ id=localStorage.getItem(key)||''; }catch(e){}
+      if(!/^android:[A-Za-z0-9_.:-]{1,150}$/.test(id)){
+        id='android:'+Math.random().toString(36).slice(2)+Date.now().toString(36);
+        try{ localStorage.setItem(key,id); }catch(e){}
+      }
+      return id;
+    }
+    function stopNativeLeaseRenewal(){ if(nativeVoiceLeaseTimer){ clearInterval(nativeVoiceLeaseTimer); nativeVoiceLeaseTimer=null; } }
+    function startNativeLeaseRenewal(){
+      stopNativeLeaseRenewal();
+      if(!nativeVoiceLease)return;
+      nativeVoiceLeaseTimer=setInterval(()=>{
+        if(!nativeVoiceLease||!authed||document.visibilityState==='hidden')return;
+        tx({t:'voice_lease_renew',leaseId:nativeVoiceLease.leaseId,epoch:nativeVoiceLease.epoch});
+      },3500);
+    }
+    async function registerNativeVoiceDevice(){
+      const N=window.__jarvisNative;
+      if(!N||N.platform!=='android'||!authed)return false;
+      tx({t:'wake_hello',kind:'android',deviceId:nativeVoiceStableId(),label:'Android · app aberto',capabilities:{wake:!!N.wakeStart,capture:!!N.wakeStart,foregroundOnly:true,realtimeClient:false}});
+      return true;
+    }
+    async function sendNativeVoiceVisibility(visible){
+      if(!nativeVoiceLease)return;
+      tx({t:'voice_visibility',leaseId:nativeVoiceLease.leaseId,epoch:nativeVoiceLease.epoch,visible:!!visible});
+      if(!visible){
+        const N=window.__jarvisNative;
+        nativeVoiceLeaseActive=false; stopNativeLeaseRenewal();
+        if(N&&N.wakeStop) await N.wakeStop();
+      }
+    }
+    async function handleNativeVoiceLeaseOffer(lease){
+      const N=window.__jarvisNative;
+      if(!N||N.platform!=='android'||!lease||typeof lease.leaseId!=='string')return;
+      if(nativeVoiceLeaseActive&&nativeVoiceLease&&nativeVoiceLease.leaseId===lease.leaseId&&nativeVoiceLease.epoch===lease.epoch){ nativeVoiceLease=lease; startNativeLeaseRenewal(); return; }
+      nativeVoiceLease=lease;
+      if(cfg.mobileWakeMode==='disabled'||document.visibilityState==='hidden'||!N.wakeStart){
+        nativeVoiceLeaseActive=false; stopNativeLeaseRenewal();
+        tx({t:'voice_visibility',leaseId:lease.leaseId,epoch:lease.epoch,visible:false});
+        return;
+      }
+      const ok=await N.wakeStart({keyword:'jarvis',mode:'foreground'});
+      if(!ok){ nativeVoiceLeaseActive=false; stopNativeLeaseRenewal(); tx({t:'voice_visibility',leaseId:lease.leaseId,epoch:lease.epoch,visible:false}); return; }
+      nativeVoiceLeaseActive=true; startNativeLeaseRenewal();
+      tx({t:'voice_lease_ack',leaseId:lease.leaseId,epoch:lease.epoch,state:'active'});
+      renderNativeWakeStatus(N._wakeStatus||null);
+    }
+    async function handleNativeVoiceLeaseRevoke(m){
+      const N=window.__jarvisNative, lease=nativeVoiceLease;
+      if(!lease||lease.leaseId!==m.leaseId||lease.epoch!==Number(m.epoch))return;
+      nativeVoiceLeaseActive=false; stopNativeLeaseRenewal();
+      if(N&&N.wakeStop) await N.wakeStop();
+      tx({t:'voice_lease_ack',leaseId:lease.leaseId,epoch:lease.epoch,state:'draining'});
+      nativeVoiceLease=null; renderNativeWakeStatus(N&&N._wakeStatus||null);
+    }
+    document.addEventListener('visibilitychange',()=>{
+      if(!window.__jarvisNative||window.__jarvisNative.platform!=='android'||!authed)return;
+      if(document.visibilityState==='hidden') void sendNativeVoiceVisibility(false);
+      else { void registerNativeVoiceDevice(); if(nativeVoiceLease&&cfg.mobileWakeMode!=='disabled') void handleNativeVoiceLeaseOffer(nativeVoiceLease); }
+    });
     function nativeWakeDevice(){ return !!(window.__jarvisNative&&window.__jarvisNative.wakeStart); }
     function nativeWakeModeLabel(mode){ return mode==='background'?t('wakeAndroidBackground'):t('wakeAndroidForeground'); }
     function renderNativeWakeStatus(s){
@@ -6775,7 +6840,8 @@
       else if(mode==='disabled') text=t('wakeAndroidOff');
       else if(state.supported===false){ text=t('wakeAndroidUnavailable')+(state.error?': '+state.error:''); color='var(--warn, #c80)'; }
       else if(state.permission && state.permission!=='granted'&&state.permissionGranted!==true){ text=t('wakeAndroidPermission'); color='var(--warn, #c80)'; }
-      else if(state.running) text=t('wakeAndroidActive')+' · '+nativeWakeModeLabel(mode);
+      else if(state.running) text=t('wakeAndroidActive')+' · '+nativeWakeModeLabel(mode)+(nativeVoiceLeaseActive?'':' · aguardando lease');
+      else if(mode!=='disabled'&&!nativeVoiceLeaseActive) text='Aguardando autorização/lease do listener no Hub.';
       else if(state.error) { text=t('wakeAndroidError')+': '+state.error; color='var(--warn, #c80)'; }
       else text=t('wakeAndroidStarting')+' · '+nativeWakeModeLabel(mode);
       el.textContent=text;
@@ -6793,19 +6859,23 @@
       cfg.mobileWakeMode=next;
       if(E.mobileWakeMode)E.mobileWakeMode.value=next;
       if(next==='disabled'){
-        if(N.wakeStop) await N.wakeStop();
+        await sendNativeVoiceVisibility(false);
+        if(N.wakeStop&&!nativeVoiceLease) await N.wakeStop();
         if(N.wakeLog)N.wakeLog('web_mode_disabled','');
         renderNativeWakeStatus(N._wakeStatus||null);
         return true;
       }
       if(document.visibilityState==='hidden'){
-        if(N.wakeStop) await N.wakeStop();
+        await sendNativeVoiceVisibility(false);
+        if(N.wakeStop&&!nativeVoiceLease) await N.wakeStop();
         if(N.wakeLog)N.wakeLog('web_mode_deferred','reason=hidden');
         renderNativeWakeStatus(N._wakeStatus||null);
         return false;
       }
+      await registerNativeVoiceDevice();
+      if(!nativeVoiceLeaseActive){ renderNativeWakeStatus(N._wakeStatus||null); if(notify)toast('O Android está aguardando o Hub autorizar e selecionar este dispositivo.'); return false; }
       if(!N.wakeStart){ renderNativeWakeStatus(N._wakeStatus||null); if(notify)toast(t('wakeAndroidUnavailable')); return false; }
-      const ok=await N.wakeStart({keyword:'hey_jarvis',mode:'foreground'});
+      const ok=await N.wakeStart({keyword:'jarvis',mode:'foreground'});
       renderNativeWakeStatus(N._wakeStatus||null);
       if(!ok&&notify)toast(N._wakeError||t('wakeAndroidError'));
       return ok;
@@ -6851,12 +6921,12 @@
     let rec=null,chunks=[],recording=false,contTimer=null,lastWasVoice=false,discardRec=false;
     async function pauseWakeForRecording(){
       const N=window.__jarvisNative;
-      if(cfg.mobileWakeMode==='disabled'||!N||!N.wakeStop)return false;
+      if(cfg.mobileWakeMode==='disabled'||!nativeVoiceLeaseActive||!N||!N.wakeStop)return false;
       try{ if(N.wakeLog)N.wakeLog('web_pause_for_recording',''); await N.wakeStop(); await new Promise(r=>setTimeout(r,180)); return true; }catch(e){ if(N.wakeLog)N.wakeLog('web_pause_failed','type='+(e&&e.name||'Error')); return false; }
     }
     function resumeWakeAfterRecording(paused){
       const N=window.__jarvisNative;
-      if(!paused||cfg.mobileWakeMode==='disabled'||!N||!N.wakeStart)return;
+      if(!paused||cfg.mobileWakeMode==='disabled'||!nativeVoiceLeaseActive||!N||!N.wakeStart)return;
       if(document.visibilityState==='hidden')return;
       if(N.wakeLog)N.wakeLog('web_resume_scheduled','delayMs=450');
       setTimeout(()=>{ if(document.visibilityState==='hidden'){ if(N.wakeLog)N.wakeLog('web_resume_skipped','reason=hidden'); return; } try{
@@ -6939,7 +7009,7 @@
     async function pauseWakeForRealtime(){
       if(realtimeWakePaused)return;
       const N=window.__jarvisNative;
-      if(N&&cfg.mobileWakeMode!=='disabled'&&N.wakeStop){
+      if(N&&cfg.mobileWakeMode!=='disabled'&&nativeVoiceLeaseActive&&N.wakeStop){
         // The native stop command is dispatched asynchronously. Give Android time to
         // release the wake detector's AudioRecord input before WebRTC calls getUserMedia.
         if(N.wakeLog)N.wakeLog('web_pause_for_realtime','');
@@ -6954,7 +7024,7 @@
       if(!realtimeWakePaused)return;
       realtimeWakePaused=false;
       const N=window.__jarvisNative;
-      if(N&&cfg.mobileWakeMode!=='disabled'&&N.wakeStart){ if(N.wakeLog)N.wakeLog('web_resume_after_realtime',''); await N.wakeStart({keyword:'jarvis',mode:cfg.mobileWakeMode||'foreground'}); return; }
+      if(N&&cfg.mobileWakeMode!=='disabled'&&nativeVoiceLeaseActive&&N.wakeStart){ if(N.wakeLog)N.wakeLog('web_resume_after_realtime',''); await N.wakeStart({keyword:'jarvis',mode:cfg.mobileWakeMode||'foreground'}); return; }
       if(cfg.wake)tx({t:'wake',enabled:true});
     }
     async function toggleRealtimeVoice(){

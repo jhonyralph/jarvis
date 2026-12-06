@@ -265,7 +265,7 @@ class JarvisWakeService : Service() {
             diag("service_mode", "mode=" + mode)
             startForeground(NOTIFICATION_ID, notification("Escutando " + DEFAULT_KEYWORD + " · " + mode))
             startWake(intent)
-            if (mode == "background") START_STICKY else START_NOT_STICKY
+            START_NOT_STICKY
         } catch (ex: Exception) {
             lastError = ex.message ?: ex.toString()
             diag("service_start_failed", "type=" + ex.javaClass.simpleName)
@@ -368,9 +368,9 @@ class JarvisWakeService : Service() {
 
     private fun normalizeMode(value: String?): String {
         return when (value?.lowercase(Locale.ROOT)) {
-            "background" -> "background"
             "disabled" -> "disabled"
-            else -> DEFAULT_MODE
+            "foreground", null, "" -> DEFAULT_MODE
+            else -> throw IllegalArgumentException("O listener do Android só funciona com o app aberto")
         }
     }
 
@@ -613,8 +613,8 @@ public class JarvisWakePlugin extends Plugin {
             return;
         }
         String requestedMode = call.getString("mode", "foreground");
-        if (!"foreground".equals(requestedMode) && !"background".equals(requestedMode)) {
-            call.reject("Modo Android inválido. Use app aberto ou segundo plano.");
+        if (!"foreground".equals(requestedMode)) {
+            call.reject("O listener do Android só funciona com o app aberto.");
             return;
         }
         Intent intent = new Intent(getContext(), JarvisWakeService.class).setAction(JarvisWakeService.ACTION_START);
@@ -787,6 +787,14 @@ public class MainActivity extends BridgeActivity {
             installRemoteBridge(origin);
             if (afterInstall != null) afterInstall.run();
         });
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!isChangingConfigurations()) {
+            stopService(new Intent(this, JarvisWakeService.class));
+        }
     }
 
     private void installRemoteBridge(String origin) {

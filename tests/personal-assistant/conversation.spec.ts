@@ -116,6 +116,77 @@ test("PC listener device picker selects the headset and sends one canonical choi
   await expect(output).toHaveValue('23');
 });
 
+test("listener ownership keeps one authorized listener separate from the execution Runner", async ({ page }) => {
+  await openVoiceSettings(page);
+  await page.evaluate(() => (window as any).__jarvisTest.emit({
+    t: 'wake_state',
+    enabled: true,
+    ownership: {
+      schemaVersion: 1,
+      epoch: 4,
+      desiredDeviceId: 'desktop:a',
+      activeLease: { leaseId: 'lease-a', deviceId: 'desktop:a', epoch: 4, state: 'active', issuedAt: 1, expiresAt: 999999, lastRenewedAt: 2 },
+      authorizedDeviceIds: ['desktop:a'],
+      failoverEnabled: true,
+      failoverOrder: ['desktop:a', 'desktop:b'],
+      updatedAt: 2,
+    },
+    ownershipDevices: [
+      { deviceId: 'desktop:a', label: 'Computador principal', kind: 'desktop', authorized: true, lifecycle: 'active', capabilities: { wake: true, capture: true, foregroundOnly: false, realtimeClient: true }, updatedAt: 2 },
+      { deviceId: 'desktop:b', label: 'Notebook reserva', kind: 'desktop', authorized: false, lifecycle: 'available', capabilities: { wake: true, capture: true, foregroundOnly: false, realtimeClient: true }, updatedAt: 2 },
+    ],
+    listener: { connected: 1, devices: [], delivery: { pending: 0, failed: 0 } },
+  }));
+  const listener = page.locator('details.voice-listener');
+  await listener.locator('summary').click();
+  await expect(listener.getByText('Este listener é independente do Runner que executa as tarefas.', { exact: false })).toBeVisible();
+  const select = listener.getByLabel('Listener de escuta', { exact: true });
+  await expect(select).toHaveValue('desktop:a');
+  await select.selectOption('desktop:b');
+  await listener.getByRole('button', { name: 'Autorizar dispositivo', exact: true }).click();
+  await expect.poll(async () => page.evaluate(() => (window as any).__jarvisTest.sent.find((f: any) => f.t === 'voice_ownership_command')?.command)).toBe('/voice allow desktop:b');
+  await page.evaluate(() => (window as any).__jarvisTest.emit({
+    t: 'voice_control_result', ok: true, text: 'Dispositivo autorizado.',
+    state: { schemaVersion: 1, epoch: 4, desiredDeviceId: 'desktop:a', activeLease: { leaseId: 'lease-a', deviceId: 'desktop:a', epoch: 4, state: 'active', issuedAt: 1, expiresAt: 999999, lastRenewedAt: 2 }, authorizedDeviceIds: ['desktop:a', 'desktop:b'], failoverEnabled: true, failoverOrder: ['desktop:a', 'desktop:b'], updatedAt: 3 },
+    devices: [
+      { deviceId: 'desktop:a', label: 'Computador principal', kind: 'desktop', authorized: true, lifecycle: 'active', capabilities: { wake: true, capture: true, foregroundOnly: false, realtimeClient: true }, updatedAt: 2 },
+      { deviceId: 'desktop:b', label: 'Notebook reserva', kind: 'desktop', authorized: true, lifecycle: 'available', capabilities: { wake: true, capture: true, foregroundOnly: false, realtimeClient: true }, updatedAt: 3 },
+    ],
+  }));
+  await select.selectOption('desktop:b');
+  await listener.getByRole('button', { name: 'Usar este listener', exact: true }).click();
+  await expect.poll(async () => page.evaluate(() => (window as any).__jarvisTest.sent.filter((f: any) => f.t === 'voice_ownership_command').at(-1)?.command)).toBe('/voice use desktop:b');
+});
+
+test("listener ownership exposes the explicit failover order", async ({ page }) => {
+  await openVoiceSettings(page);
+  await page.evaluate(() => (window as any).__jarvisTest.emit({
+    t: 'wake_state',
+    enabled: true,
+    ownership: {
+      schemaVersion: 1,
+      epoch: 8,
+      desiredDeviceId: 'desktop:a',
+      activeLease: { leaseId: 'lease-a', deviceId: 'desktop:a', epoch: 8, state: 'active', issuedAt: 1, expiresAt: 999999, lastRenewedAt: 2 },
+      authorizedDeviceIds: ['desktop:a', 'desktop:b'],
+      failoverEnabled: true,
+      failoverOrder: ['desktop:a', 'desktop:b'],
+      updatedAt: 3,
+    },
+    ownershipDevices: [
+      { deviceId: 'desktop:a', label: 'Computador principal', kind: 'desktop', authorized: true, lifecycle: 'active', capabilities: { wake: true, capture: true, foregroundOnly: false, realtimeClient: true }, updatedAt: 2 },
+      { deviceId: 'desktop:b', label: 'Notebook reserva', kind: 'desktop', authorized: true, lifecycle: 'available', capabilities: { wake: true, capture: true, foregroundOnly: false, realtimeClient: true }, updatedAt: 3 },
+    ],
+    listener: { connected: 1, devices: [], delivery: { pending: 0, failed: 0 } },
+  }));
+  const listener = page.locator('details.voice-listener');
+  await listener.locator('summary').click();
+  await expect(listener.getByText('Ordem de failover', { exact: true })).toBeVisible();
+  await expect(listener.getByText('1. Computador principal', { exact: true })).toBeVisible();
+  await listener.locator('button[aria-label="Descer Computador principal"]').click();
+  await expect.poll(async () => page.evaluate(() => (window as any).__jarvisTest.sent.filter((f: any) => f.t === 'voice_ownership_command').at(-1)?.command)).toBe('/voice priority desktop:a 2');
+});
+
 test("wake settings expose only the Portuguese Jarvis trigger without changing the continuous toggle", async ({ page }) => {
   if (await page.locator("#menuBtn").isVisible()) await page.locator("#menuBtn").click();
   await page.locator("#settingsBtn").click();
@@ -192,6 +263,11 @@ test("Android wake settings request native permission and report the Android lis
   await expect(page.locator("#pcWakeRow")).toBeHidden();
   await expect(page.locator("#wakeStatus")).toBeHidden();
   await page.locator("#mobileWakeMode").selectOption("foreground");
+  await expect.poll(async () => page.evaluate(() => (window as any).__jarvisTest.sent.some((f: any) => f.t === "wake_hello"))).toBe(true);
+  await page.evaluate(() => (window as any).__jarvisTest.emit({
+    t: "voice_lease_offer",
+    lease: { leaseId: "android-lease", deviceId: "android:test", epoch: 1, state: "active", issuedAt: 1, expiresAt: 999999, lastRenewedAt: 1 },
+  }));
   await expect(page.locator("#mobileWakeStatus")).toContainText("permissão de microfone");
   await expect(page.locator("#mobileWakeGrant")).toBeVisible();
   await page.locator("#mobileWakeGrant").click();
@@ -203,6 +279,10 @@ test("Android wake settings request native permission and report the Android lis
   await expect(page.locator("#mobileWakeStatus")).toContainText("escuta desativada");
   await page.locator("#mobileWakeMode").selectOption("foreground");
   await page.locator("#settingsSave").click();
+  await page.evaluate(() => (window as any).__jarvisTest.emit({
+    t: "voice_lease_offer",
+    lease: { leaseId: "android-lease-2", deviceId: "android:test", epoch: 2, state: "active", issuedAt: 2, expiresAt: 999999, lastRenewedAt: 2 },
+  }));
   await expect.poll(async () => page.evaluate(() => (window as any).__nativeWakeCalls.at(-1)?.mode)).toBe("foreground");
   await expect(page.locator("#mobileWakeStatus")).toContainText("escuta ativa");
 });
@@ -216,8 +296,22 @@ test("invalid playback reports error, never successful completion", async ({ pag
 
 test("main chat microphone requests Realtime in the default session mode", async ({ page }) => {
   await expect(page.locator('#mic')).toHaveAttribute('aria-label','Falar agora');
+  await page.evaluate(() => {
+    class FixturePeerConnection {
+      ontrack: ((event: unknown) => void) | null = null;
+      onicecandidate: ((event: unknown) => void) | null = null;
+      addTrack() {}
+      createDataChannel() { return { readyState: 'open', close() {}, send() {} }; }
+      async createOffer() { return { type: 'offer', sdp: 'fixture-offer-sdp' }; }
+      async setLocalDescription() {}
+      async setRemoteDescription() {}
+      close() {}
+    }
+    (window as any).RTCPeerConnection = FixturePeerConnection;
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: async () => ({ getTracks: () => [] }) });
+  });
   await page.locator('#mic').click();
-  await expect.poll(async()=>page.evaluate(()=>(window as any).__jarvisTest.sent.some((f:any)=>f.t==='realtime_token'))).toBe(true);
+  await expect.poll(async()=>page.evaluate(()=>(window as any).__jarvisTest.sent.some((f:any)=>f.t==='realtime_offer'))).toBe(true);
   expect(await page.evaluate(()=>(window as any).__jarvisTest.sent.some((f:any)=>f.t==='voice'))).toBe(false);
   await expect(page.locator('#mic')).toHaveAttribute('aria-label','Falar agora');
 });

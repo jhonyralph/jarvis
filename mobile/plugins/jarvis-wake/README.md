@@ -54,13 +54,12 @@ continuous `AudioRecord` stream while the app is visible. It loads the `hey_jarv
 does not send pre-trigger audio to the Hub or OpenAI. The web client starts it with
 `mode: "foreground"` after authentication and stops it on the Capacitor `appStateChange` event when
 the app is no longer active. Android may show the service notification while the listener is active;
-this is expected and makes microphone use visible.
+this is expected and makes microphone use visible. The native contract accepts only this foreground
+mode; background/screen-locked listening is rejected rather than being kept as a compatibility path.
 
 On detection, the service releases `AudioRecord` and emits the retained `wake` event to the JS bridge.
 The web client captures the request with the WebView recorder/VAD, sends it as the normal Hub `voice`
-message, and resumes the detector after the turn. The native contract still contains a background mode
-for compatibility with the service implementation, but the current UI and client never select or start
-that mode.
+message, and resumes the detector after the turn.
 
 **iOS:**
 - Background audio is heavily restricted. Use the **Audio** background mode (`UIBackgroundModes`) with

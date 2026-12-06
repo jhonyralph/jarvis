@@ -185,6 +185,19 @@
     const catalog=document.getElementById('voiceCatalog');if(catalog){const detail=el('details');detail.className='voice-advanced';el('summary','Escolher timbre da voz',detail);catalog.before(detail);detail.append(catalog);}
     const listener=el('details','',box);listener.className='voice-listener';el('summary','Dispositivos da escuta no PC',listener);
     const listenerNote=el('p','O listener precisa estar conectado para liberar a escolha.',listener);listenerNote.className='voice-device-meta';listenerNote.setAttribute('role','status');
+    const ownershipStyle=el('style');ownershipStyle.textContent='.voice-ownership{border:1px solid #29445e;border-radius:10px;padding:10px;margin:8px 0 12px;background:#0b1622}.voice-ownership h4{margin:0 0 5px;font-size:12px}.voice-ownership p{margin:5px 0;color:var(--mut,#9aa7b8);font-size:11px;line-height:1.4}.voice-ownership select{width:100%;min-height:34px;padding:6px 8px;border:1px solid #29445e;border-radius:8px;color:inherit;background:#102033;font:inherit}.voice-ownership-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.voice-ownership-actions button{min-height:32px;padding:6px 9px;border:1px solid #29445e;border-radius:8px;color:#b9d5ee;background:#102033;font-size:10.5px}.voice-ownership-actions button:disabled{opacity:.48;cursor:not-allowed}.voice-ownership-status{display:block;min-height:1.4em;margin-top:8px!important;color:#b9d5ee!important}.voice-ownership-status[data-state=active]{color:#73e0d4!important}.voice-ownership-status[data-state=draining]{color:#f6c873!important}.voice-ownership-status[data-state=failed]{color:#fca5a5!important}';document.head.append(ownershipStyle);
+    const ownership=el('section','',listener);ownership.className='voice-ownership';
+    el('h4','Dispositivo que fica escutando continuamente',ownership);
+    el('p','Este listener é independente do Runner que executa as tarefas. Só um dispositivo autorizado recebe lease e pode enviar áudio ao Hub.',ownership);
+    const ownershipSelect=el('select','',ownership);ownershipSelect.setAttribute('aria-label','Listener de escuta');
+    const ownershipActions=el('div','',ownership);ownershipActions.className='voice-ownership-actions';
+    const ownershipUse=el('button','Usar este listener',ownershipActions);ownershipUse.type='button';
+    const ownershipAllow=el('button','Autorizar dispositivo',ownershipActions);ownershipAllow.type='button';
+    const ownershipRevoke=el('button','Revogar autorização',ownershipActions);ownershipRevoke.type='button';
+    const ownershipToggle=el('button','Ativar escuta',ownershipActions);ownershipToggle.type='button';
+    const ownershipFailover=el('button','Ligar failover',ownershipActions);ownershipFailover.type='button';
+    const ownershipStatus=el('p','Nenhum listener selecionado.',ownership);ownershipStatus.className='voice-ownership-status';ownershipStatus.setAttribute('role','status');
+    const ownershipOrder=el('div','',ownership);ownershipOrder.className='voice-failover-order';ownershipOrder.setAttribute('aria-live','polite');
     const listenerGrid=el('div','',listener);listenerGrid.className='voice-device-grid';
     const nativeInCard=el('div','',listenerGrid);nativeInCard.className='voice-device-card';
     const nativeInLabel=el('label','',nativeInCard);el('span','Microfone do listener (entrada)',nativeInLabel);const nativeIn=el('select','',nativeInLabel);nativeIn.setAttribute('aria-label','Microfone do listener');
@@ -195,9 +208,65 @@
     const fallbackMic=el('button','Usar microfone padrão / reserva',listenerActions);fallbackMic.type='button';fallbackMic.className='ghost';
     const retry=el('button','Reenviar falas que falharam neste listener',listenerActions);retry.type='button';retry.hidden=true;retry.onclick=()=>{api.tx({t:'wake_retry_delivery'});status.textContent='Nova tentativa solicitada para as falas preservadas no listener.';};
     let chosen={},confirmed={},draftDevices=null,pendingDevices=null,pendingRequestId='',localChoice=false,lastListenerState=null;
+    let ownershipState={},ownershipDevices=[],ownershipEnabled=false,ownershipCommandPending=false,ownershipSelectedId='';
     const normalizeDevices=(value)=>({input:String(value?.input||''),output:String(value?.output||'')});
     const sameDevices=(a,b)=>!!a&&!!b&&String(a.input||'')===String(b.input||'')&&String(a.output||'')===String(b.output||'');
     const visibleDevices=()=>pendingDevices||draftDevices||chosen;
+    const ownershipDevice=(id)=>ownershipDevices.find(device=>device&&device.deviceId===id);
+    const ownershipLabel=(device)=>device?`${device.label||device.deviceId} · ${device.deviceId}`:'';
+    const renderOwnershipOrder=()=>{
+      ownershipOrder.replaceChildren();
+      const authorized=ownershipDevices.filter(device=>device?.authorized===true&&device.capabilities?.wake===true&&device.capabilities?.capture===true);
+      const authorizedIds=new Set(authorized.map(device=>String(device.deviceId||'')));
+      const configured=[...(Array.isArray(ownershipState?.failoverOrder)?ownershipState.failoverOrder:[])].filter(id=>authorizedIds.has(String(id)));
+      const heading=el('strong','Ordem de failover',ownershipOrder);heading.style.display='block';heading.style.marginTop='10px';
+      const hint=el('p','O failover só usa dispositivos autorizados. Mova os dispositivos configurados ou adicione um ao fim da ordem.',ownershipOrder);hint.style.margin='4px 0 6px';
+      if(!authorized.length){el('span','Nenhum dispositivo autorizado e capaz de escutar.',ownershipOrder);return;}
+      const move=(id,position)=>ownershipCommand('/voice priority '+id+' '+position);
+      configured.forEach((id,index)=>{
+        const device=ownershipDevice(id),row=el('div','',ownershipOrder);row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px 0;border-top:1px solid #29445e';
+        const main=el('div','',row);main.style.minWidth='0';const name=el('span',(index+1)+'. '+(device?.label||id),main);name.style.display='block';name.style.overflowWrap='anywhere';const meta=el('small',(device?.lifecycle||'offline')+' · '+id,main);meta.style.color='var(--mut,#9aa7b8)';meta.style.overflowWrap='anywhere';
+        const actions=el('div','',row);actions.style.cssText='display:flex;gap:4px';
+        if(index>0){const up=el('button','↑',actions);up.type='button';up.onclick=()=>move(id,index);up.setAttribute('aria-label','Subir '+(device?.label||id));up.title='Subir prioridade';}
+        if(index<configured.length-1){const down=el('button','↓',actions);down.type='button';down.onclick=()=>move(id,index+2);down.setAttribute('aria-label','Descer '+(device?.label||id));down.title='Descer prioridade';}
+      });
+      authorized.filter(device=>!configured.includes(String(device.deviceId||''))).forEach(device=>{
+        const id=String(device.deviceId||''),row=el('div','',ownershipOrder);row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px 0;border-top:1px solid #29445e';
+        const main=el('div',(device.label||id)+' · não configurado',row);main.style.overflowWrap='anywhere';const add=el('button','Adicionar',row);add.type='button';add.onclick=()=>move(id,configured.length+1);add.setAttribute('aria-label','Adicionar '+(device.label||id)+' ao failover');
+      });
+    };
+    const renderOwnership=()=>{
+      const state=ownershipState||{},active=state.activeLease?.deviceId||'',desired=state.desiredDeviceId||'',selected=ownershipSelectedId&&ownershipDevice(ownershipSelectedId)?ownershipSelectedId:(desired||active);
+      ownershipSelect.replaceChildren();
+      const empty=el('option','Escolha o dispositivo que escuta',ownershipSelect);empty.value='';
+      const rows=[...ownershipDevices].sort((a,b)=>String(a.label||a.deviceId).localeCompare(String(b.label||b.deviceId),'pt-BR'));
+      for(const device of rows){
+        const capable=device.capabilities?.wake===true&&device.capabilities?.capture===true;
+        const suffix=!device.authorized?' · não autorizado':!capable?' · sem capacidade de escuta':` · ${device.lifecycle||'disponível'}`;
+        const option=el('option',ownershipLabel(device)+suffix,ownershipSelect);option.value=String(device.deviceId||'');option.disabled=!capable;
+      }
+      ownershipSelect.value=selected&&ownershipDevice(selected)?selected:'';
+      const picked=ownershipDevice(ownershipSelect.value),activeDevice=ownershipDevice(active),pending=ownershipState.activeLease?.state==='draining'||ownershipCommandPending;
+      ownershipUse.disabled=!picked||!picked.authorized||!picked.capabilities?.wake||!picked.capabilities?.capture||pending;
+      ownershipAllow.hidden=!picked||picked.authorized;ownershipAllow.disabled=!picked||pending;
+      ownershipRevoke.hidden=!picked||!picked.authorized;ownershipRevoke.disabled=!picked||pending;
+      ownershipToggle.textContent=ownershipEnabled?'Desativar escuta':'Ativar escuta';ownershipToggle.disabled=pending||(!ownershipEnabled&&!ownershipState.desiredDeviceId&&!ownershipDevices.some(device=>device.authorized));
+      ownershipFailover.textContent=state.failoverEnabled?'Desligar failover':'Ligar failover';ownershipFailover.disabled=pending;
+      ownershipStatus.dataset.state=state.activeLease?.state||'';
+      if(state.activeLease?.state==='draining')ownershipStatus.textContent=`Transferindo a escuta de ${ownershipLabel(activeDevice)||state.activeLease.deviceId}. Aguarde o encerramento seguro.`;
+      else if(active){ownershipStatus.textContent=`Listener ativo: ${ownershipLabel(activeDevice)||active}. Lease confirmado no epoch ${state.activeLease?.epoch??'?'}; o Runner continua separado.`;}
+      else if(ownershipEnabled&&selected){ownershipStatus.textContent=`Escuta habilitada; aguardando ${ownershipLabel(picked)||selected} ficar disponível.`;}
+      else if(!ownershipEnabled){ownershipStatus.textContent='Escuta desativada. A seleção permanece salva para reativar depois.';}
+      else ownershipStatus.textContent='Nenhum listener ativo. Autorize e escolha um dispositivo disponível.';
+      renderOwnershipOrder();
+    };
+    const ownershipCommand=(command)=>{if(!command||ownershipCommandPending)return;ownershipCommandPending=true;renderOwnership();const sent=api.tx({t:'voice_ownership_command',command,sessionId:'voice'});if(!sent){ownershipCommandPending=false;ownershipStatus.textContent='Não consegui enviar o controle de ownership ao Hub.';renderOwnership();}};
+    ownershipSelect.onchange=()=>{ownershipSelectedId=ownershipSelect.value;renderOwnership();};
+    ownershipUse.onclick=()=>{if(ownershipSelect.value)ownershipCommand('/voice use '+ownershipSelect.value);};
+    ownershipAllow.onclick=()=>{if(ownershipSelect.value)ownershipCommand('/voice allow '+ownershipSelect.value);};
+    ownershipRevoke.onclick=()=>{if(ownershipSelect.value)ownershipCommand('/voice revoke '+ownershipSelect.value);};
+    ownershipToggle.onclick=()=>ownershipCommand(ownershipEnabled?'/voice off':'/voice on');
+    ownershipFailover.onclick=()=>ownershipCommand('/voice failover '+(ownershipState.failoverEnabled?'off':'on'));
     const renderListener=(state)=>{const current=state||{},ds=Array.isArray(current.devices)?current.devices:[],visible=visibleDevices(),inputRows=fill(nativeIn,ds.filter(d=>d.input),visible.input,'native-input'),outputRows=fill(nativeOut,ds.filter(d=>d.output),visible.output,'native-output'),connected=Number(current.connected)>0,micState=String(current.mic||'unknown');nativeIn.disabled=!connected;nativeOut.disabled=!connected;save.disabled=!connected;fallbackMic.disabled=!connected;retry.hidden=!current.delivery?.failed;retry.disabled=!connected;if(!connected)listenerNote.textContent='Listener do PC desconectado. Inicie-o para escolher microfone e fone.';else if(pendingDevices)listenerNote.textContent='Salvando seleção…';else if(draftDevices&&!sameDevices(draftDevices,confirmed))listenerNote.textContent='Seleção alterada. Clique em Aplicar seleção.';else if(micState==='error')listenerNote.textContent=`Listener conectado, mas o microfone escolhido falhou${current.micError?`: ${current.micError}`:''}. Escolha outro microfone.`;else if(micState==='silent')listenerNote.textContent=`Listener conectado, mas ${current.device||'o microfone escolhido'} está sem sinal. Verifique mute/haste ou use “Usar microfone padrão / reserva”.`;else if(!ds.length)listenerNote.textContent='Listener conectado, mas ainda não publicou dispositivos.';else listenerNote.textContent=`${inputRows.length} microfone(s) · ${outputRows.length} saída(s) compatível(is).`;};
     const rememberDraft=()=>{if(!lastListenerState||Number(lastListenerState.connected)<=0)return;draftDevices=normalizeDevices({input:nativeIn.value,output:nativeOut.value});};
     nativeIn.onchange=rememberDraft;nativeOut.onchange=rememberDraft;
@@ -217,7 +286,14 @@
         if((pendingDevices&&!sameDevices(next,pendingDevices))||(draftDevices&&!sameDevices(next,draftDevices))||(localChoice&&!sameDevices(next,confirmed)))return;
         const wasPending=!!pendingDevices;pendingDevices=null;pendingRequestId='';draftDevices=null;confirmed=next;chosen=next;if(wasPending)localChoice=true;if(lastListenerState)renderListener(lastListenerState);
       }
-      if(m.t==='wake_state'){lastListenerState=m.listener||{};renderListener(lastListenerState);}
+      if(m.t==='voice_ownership_state'){
+        ownershipState=m.state||{};ownershipDevices=Array.isArray(m.devices)?m.devices:[];ownershipCommandPending=false;renderOwnership();
+      }
+      if(m.t==='voice_control_result'){
+        ownershipState=m.state||ownershipState;ownershipDevices=Array.isArray(m.devices)?m.devices:ownershipDevices;ownershipCommandPending=false;renderOwnership();ownershipStatus.textContent=String(m.text||m.message||(m.ok?'Controle aplicado.':'Não foi possível aplicar o controle.'));
+      }
+      if(m.t==='voice_error'&&String(m.errorCode||'').startsWith('voice_')){ownershipCommandPending=false;renderOwnership();ownershipStatus.textContent=String(m.message||'O Hub recusou o controle do listener.');}
+      if(m.t==='wake_state'){lastListenerState=m.listener||{};ownershipState=m.ownership||ownershipState;ownershipDevices=Array.isArray(m.ownershipDevices)?m.ownershipDevices:ownershipDevices;ownershipEnabled=m.enabled===true;renderOwnership();renderListener(lastListenerState);}
     }};
   };
 })(globalThis);

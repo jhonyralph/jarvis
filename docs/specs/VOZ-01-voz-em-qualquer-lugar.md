@@ -3,7 +3,7 @@ feature_id: VOZ-01-voz-em-qualquer-lugar
 tldr: "Chamar o Jarvis de qualquer lugar (botão no app, Hey Jarvis em várias máquinas e no celular), acompanhar cada sessão por voz do jeito que o dono pedir, e uma fila única de fala para nada se sobrepor."
 title: "Voz em qualquer lugar: chamar, acompanhar e ouvir sem bagunça"
 owner: "Jonathan / Claude"
-status: draft
+status: approved
 risk_level: high
 stack: node + python + android
 services_affected: [hub, web, mobile, voice-services, runner]
@@ -14,7 +14,7 @@ links:
   roadmap: "Continuação da VOZ-00 (UC-16 em diante; regras L em diante — a K da VOZ-00 é Observabilidade)"
   design: "Conversa de 2026-10-27: decisões do dono sobre destino, acompanhamento, fila de fala e vários aparelhos ouvindo"
   adr: "N/A — decisões na seção 6"
-approval_evidence: "Decisões DEC-09..13 e confirmações I-1..I-3 (com o pedido de tempo e o encerramento da voz) e a RN-O12 dadas pelo dono em 2026-10-27 (conversa); nada implementado"
+approval_evidence: "Aprovação explícita do breakdown completo e da implementação de VOZ-03 e das próximas fases; decisões finais: um único listener ativo por lease/fencing, failover somente entre dispositivos autorizados, seleção do listener separada do Runner, comandos /voice e jarvis voice, orquestrador híbrido no Hub, computador primeiro e telefone depois (2026-12-06)."
 ---
 
 # Executable spec
@@ -33,8 +33,9 @@ máquina só** (a do Hub). Este épico define:
 3. **Uma fila única de fala, organizada por sessão** — nada fala por cima de nada em nenhum aparelho;
    as falas de uma sessão tocam juntas, a resposta dada logo depois vai para essa sessão, e só então
    a fila passa para a próxima.
-4. **Vários aparelhos ouvindo sem bagunça** — o dono escolhe quem "manda" agora; quando mais de um
-   ouve o mesmo "Hey Jarvis", só um responde (pelo líder, por rede e localização).
+4. **Vários aparelhos sem bagunça** — o dono escolhe o dispositivo autorizado que pode manter a
+  escuta ativa agora; o Hub concede um único lease com fencing e faz failover apenas para outro
+  dispositivo autorizado. A seleção do listener é independente do Runner que executa as sessões.
 5. **"Hey Jarvis" no celular só com o app aberto** e a opção ligada.
 
 ## 1) Contexto e objetivo
@@ -130,17 +131,18 @@ de cada vez.
      que estava falando (ou em janela de resposta); fora disso, para a voice.
 - **Regras:** RN-O1…RN-O9.
 
-### UC-22 — Escolher quem manda agora
-- **Gatilho:** "Hey Jarvis" habilitado em mais de um aparelho (3 máquinas + celular).
-- **Fluxo:** cada aparelho opta por ouvir ou não; o dono escolhe qual aparelho **responde** agora
-  (por tela ou por voz: "Jarvis, agora é o celular").
+### UC-22 — Escolher o listener ativo
+- **Gatilho:** o dono abre a configuração de voz ou usa `/voice` / `jarvis voice`.
+- **Fluxo:** o Hub mostra os dispositivos autorizados e concede um único lease ao dispositivo
+  escolhido. O listener de entrada e o Runner que executa as sessões são seleções independentes.
+  Ao trocar o listener, o lease anterior é drenado e revogado antes da ativação do novo.
 - **Regras:** RN-P1…RN-P4.
 
-### UC-23 — Vários ouvindo, um responde (automático)
-- **Gatilho:** dois aparelhos ouvem o mesmo "Hey Jarvis".
-- **Fluxo:** o Hub junta as detecções da mesma janela curta e escolhe um, pelo critério da RN-P5
-  (líder escolhido > proximidade por rede e localização > confiança/volume da detecção). Os outros
-  descartam. Entra já na primeira entrega de vários aparelhos (DEC-12).
+### UC-23 — Failover sem dois listeners
+- **Gatilho:** o listener ativo perde conexão, não renova o lease ou falha durante o drain.
+- **Fluxo:** o Hub invalida o lease anterior por fencing e escolhe somente o primeiro dispositivo
+  elegível na ordem de failover configurada entre os dispositivos autorizados. Mensagens de um lease
+  antigo são rejeitadas; nunca há dois listeners ativos para o mesmo dono.
 - **Regras:** RN-P5, RN-P6.
 
 ### UC-24 — "Hey Jarvis" no celular só com o app aberto
@@ -243,15 +245,16 @@ de cada vez.
   do celular; desligado não abre o microfone.
 - **RN-P2 — Autenticação de listener remoto:** fora da máquina do Hub, o listener se autentica pelo
   pareamento do próprio aparelho/runner (não pelo `wake-token`, que só prova "mesma máquina").
-- **RN-P3 — Existe um "líder" que responde**, escolhido pelo dono (tela ou voz). Sem escolha, responde
-  quem ouviu.
-- **RN-P4 — Trocar o líder por voz** vale até o dono trocar de novo (persistente).
-- **RN-P5 — Arbitragem quando mais de um ouve** (janela de ~1,5 s), já na primeira entrega: líder >
-  aparelho mais perto do dono (RN-P6) > maior confiança/volume da detecção. Os demais descartam a
-  captura.
-- **RN-P6 — Proximidade usa rede e localização (DEC-13):** se todos os aparelhos que ouviram têm os
-  dois sinais, considera os dois; se algum não tem localização (desligada, negada, máquina sem GPS),
-  a comparação usa só a rede (mesma LAN/Tailscale). A localização é opt-in por aparelho.
+- **RN-P3 — Há um único listener ativo por proprietário:** o Hub concede um lease com `leaseId` e
+  `epoch`; somente esse dispositivo pode abrir a escuta contínua. A escolha do listener não escolhe
+  o Runner de execução.
+- **RN-P4 — A escolha e a ordem de failover são persistentes:** podem ser alteradas pela tela,
+  `/voice` ou `jarvis voice`; a troca drena e revoga o lease anterior antes de ativar o próximo.
+- **RN-P5 — Fencing é obrigatório:** cada evento do listener leva o lease e o epoch; eventos antigos,
+  duplicados ou de dispositivo não autorizado são rejeitados pelo Hub.
+- **RN-P6 — Failover é restrito:** só dispositivos previamente autorizados e explicitamente inscritos
+  na ordem de failover podem assumir. Rede, localização e volume não arbitraram a primeira versão;
+  podem ser usados depois como telemetria ou critério auxiliar, sem permitir dois listeners.
 
 ### Q. Celular
 - **RN-Q1 — Só com o app em primeiro plano:** o serviço do Android passa a seguir o ciclo de vida do
@@ -262,10 +265,12 @@ de cada vez.
 ## 5) Riscos
 - **Custo:** resumos periódicos e roteamento "sobre a sessão X" chamam LLM; precisam de modelo barato
   e teto por hora.
-- **Privacidade:** vários microfones abertos; localização. Tudo opt-in e visível.
-- **Falso positivo multiplicado:** com 4 aparelhos ouvindo, os falsos positivos de 19/10 aparecem 4×
-  mais; a comparação de detectores (pendente desde o INC-01) vira pré-requisito da fase de vários
-  aparelhos.
+- **Privacidade:** microfone e pareamento remoto são opt-in e visíveis; somente o listener com lease
+  ativo pode capturar a palavra de ativação.
+- **Failover indevido:** autorização, lease e fencing precisam ser persistidos e auditáveis para que
+  uma falha não deixe dois dispositivos capturando ao mesmo tempo.
+  A comparação acústica entre detectores fica fora desta versão; autorização, lease e fencing são a
+  garantia de exclusividade, não uma arbitragem por volume ou proximidade.
 - **Antivírus:** cada aparelho novo vai pedir permissão de microfone (Kaspersky, 27/10).
 - **Teste:** voz não se valida sem aparelho real (restrição registrada na VOZ-00).
 
@@ -275,8 +280,10 @@ de cada vez.
   janela passa (RN-O2…RN-O4, RN-O7).
 - **DEC-10 — Nível padrão de fala:** `essencial`.
 - **DEC-11 — Periódico:** 15 min por padrão, configurável.
-- **DEC-12 — Arbitragem automática na primeira entrega** de vários aparelhos.
-- **DEC-13 — Rede e localização:** as duas quando todos têm as duas; só rede quando falta uma.
+- **DEC-12 — Um único listener ativo:** a seleção concede lease/fencing; failover ocorre somente na
+  lista de dispositivos autorizados.
+- **DEC-13 — Seleção independente:** o listener de entrada e o Runner de execução são configurações
+  distintas; rede/localização não substituem a autorização do dispositivo.
 
 ### 6.1) Confirmações do dono (2026-10-27)
 - **I-1 — Empilhar vale só para a mesma sessão.** Fala nova da sessão que está falando toca assim que
@@ -297,7 +304,7 @@ de cada vez.
 | **F3** | Acompanhamento por sessão + verbosidade (UC-19, UC-20), comandos de voz | Precisa da F1 para não virar barulho |
 | **F4** | Falar SOBRE outra sessão (UC-18) | Depende do roteamento por nome/tópico |
 | **F5** | Celular só com app aberto (UC-24) | Muda o serviço Android que já existe; teste em aparelho |
-| **F6** | Vários aparelhos: opt-in, autenticação remota, líder manual e arbitragem automática por rede + localização (UC-22, UC-23) | Exige pareamento de listener remoto e a comparação de detectores |
+| **F6** | Vários aparelhos: opt-in, autenticação remota, listener único por lease/fencing e failover apenas entre dispositivos autorizados (UC-22, UC-23) | Exige pareamento e garante que nunca haja dois listeners ativos |
 
 ### 7.1) Estado da F1 (2026-10-27)
 Passos 1–4 do roteiro implementados; o passo 5 (listener do PC) fica para uma entrega própria, com
@@ -327,6 +334,21 @@ teste em aparelho.
   - falar por cima no app continua indo para o refino da sessão que está na tela (VOZ-00);
   - a fila vive na memória do Hub: um reinício perde as falas pendentes (o texto fica nas sessões);
   - nada foi validado em aparelho real.
+
+### 7.2) Estado da implementação após a decisão de listener único (2026-12-06)
+- **F1:** fila, ponte, comandos de espera/encerramento e integração do listener do PC estão no
+  código e têm cobertura automatizada; a validação de áudio físico continua pendente.
+- **F2–F4:** tópico da voice, acompanhamento persistente por sessão, verbosidade, consulta explícita
+  sobre outra sessão e envio para uma sessão nomeada são implementados no Hub e cobertos por testes
+  puros e de integração.
+- **F5:** o Android registra o dispositivo pelo canal autenticado do app, só pode pedir lease enquanto
+  está visível e encerra a captura ao sair da tela; a validação final ainda exige aparelho real.
+- **F6/VOZ-03:** ownership de um único listener, lease/fencing, autorização, failover controlado,
+  seleção separada do Runner e comandos `/voice` / `jarvis voice` estão implementados. A interface
+  do Hub exibe o estado e permite escolher o listener e a ordem de failover.
+- **GPT Live/Realtime:** continua sendo uma camada de conversa em tempo real separada do wake word.
+  O listener local apenas ativa a captura; uma sessão Realtime/WebRTC só deve ser aberta depois do
+  lease e da autorização do dispositivo.
 
 ## 8) Validação
 - F1 tem teste automático (fila 1 → 2 → 1 tocando 1+1 e depois 2; fala da sessão 1 chegando durante

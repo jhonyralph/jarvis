@@ -280,6 +280,10 @@ export async function installPersonalAssistantFixture(page: Page, options: { con
           }
           const frame = JSON.parse(String(data)) as Frame;
           fixtureApi.sent.push(frame);
+          if (frame.t === "realtime_offer") {
+            this.respond({ t: "realtime_answer_error", requestId: frame.requestId, message: "Realtime fixture" });
+            return;
+          }
           if (frame.t === "realtime_token") {
             this.respond({ t: "realtime_token_error", message: "Realtime fixture" });
             return;
