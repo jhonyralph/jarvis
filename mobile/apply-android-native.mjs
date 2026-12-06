@@ -145,7 +145,9 @@ class JarvisWakeService : Service() {
         const val EXTRA_MODE = "mode"
 
         private const val NOTIFICATION_ID = 4217
-        private const val CHANNEL_ID = "jarvis_wake"
+        // A channel keeps its sound settings across app updates. The v2 id makes an
+        // older noisy channel impossible to reuse after upgrading the APK.
+        private const val CHANNEL_ID = "jarvis_wake_silent_v2"
         private const val DEFAULT_KEYWORD = "Jarvis"
         private const val DEFAULT_MODE = "foreground"
     }
@@ -444,6 +446,9 @@ class JarvisWakeService : Service() {
             NotificationManager.IMPORTANCE_LOW
         )
         channel.description = "Mantem o microfone escutando a palavra de ativacao do Jarvis."
+        channel.setSound(null, null)
+        channel.enableVibration(false)
+        channel.setShowBadge(false)
         manager.createNotificationChannel(channel)
     }
 }

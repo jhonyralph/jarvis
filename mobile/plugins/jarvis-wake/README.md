@@ -27,8 +27,9 @@ and these native controls remain available on the Hub without being injected int
 
 2. Open the APK, authenticate against the Hub, and keep the app visible.
 3. In **Configuração → Voz**, select **Com o app aberto** and grant microphone permission. Say
-   **"Jarvis"**, wait for the listening cue, and speak the request. The request is routed through the
-   Hub to the currently selected Runner.
+   **"Jarvis"**, wait for the visual listening indicator, and speak the request. The APK is quiet
+   while it keeps the wake listener armed; the request is routed through the Hub to the currently
+   selected Runner.
 4. Minimize or lock the phone to stop the listener. Reopen the app to start it again when the mode is
    still enabled. The microphone button remains available as explicit push-to-talk.
 
