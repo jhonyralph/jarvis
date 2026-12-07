@@ -983,18 +983,22 @@ function removePlistArrayValue(text, key, value, path) {
   return `${rebuilt.slice(0, keyIndex)}${rebuilt.slice(end)}`;
 }
 
-function patchInfoPlist(text, path, iosBackgroundMode) {
+function patchInfoPlist(text, path, iosBackgroundMode, iosAudioMode) {
   let output = text;
   const descriptions = [
+    ["NSMicrophoneUsageDescription", "Jarvis uses the microphone for your live voice conversations."],
     ["NSLocationWhenInUseUsageDescription", "Jarvis uses your location only when you request nearby context."],
     ["NSLocationAlwaysAndWhenInUseUsageDescription", "Jarvis uses background location only for geofence arrival and departure events you enable."],
     ["NSCalendarsFullAccessUsageDescription", "Jarvis reads calendar times to produce busy intervals without event details."],
     ["NSCalendarsUsageDescription", "Jarvis reads calendar times to produce busy intervals without event details."],
   ];
   for (const [key, value] of descriptions) output = ensurePlistString(output, key, value, path);
-  return iosBackgroundMode
+  output = iosBackgroundMode
     ? ensurePlistArrayValue(output, "UIBackgroundModes", "location", path)
     : removePlistArrayValue(output, "UIBackgroundModes", "location", path);
+  return iosAudioMode
+    ? ensurePlistArrayValue(output, "UIBackgroundModes", "audio", path)
+    : removePlistArrayValue(output, "UIBackgroundModes", "audio", path);
 }
 
 function patchStoryboard(text, path) {
@@ -1247,6 +1251,7 @@ function applyIos(
   changedFiles,
   paths = iosPaths(mobileDir, pluginDir),
   iosBackgroundMode = false,
+  iosAudioMode = false,
 ) {
   if (paths.packageManager === "spm") {
     const pluginPath = normalizeRelative(dirname(paths.packageSwift), pluginDir);
@@ -1256,7 +1261,7 @@ function applyIos(
     patchFile(paths.podfile, (text, path) => patchPodfile(text, path, pluginPath), changedFiles);
   }
   const plistBefore = readFileSync(paths.infoPlist, "utf8");
-  const plistAfter = patchInfoPlist(plistBefore, paths.infoPlist, iosBackgroundMode);
+  const plistAfter = patchInfoPlist(plistBefore, paths.infoPlist, iosBackgroundMode, iosAudioMode);
   stageChanged(paths.infoPlist, plistBefore, plistAfter, changedFiles);
   patchFile(paths.storyboard, patchStoryboard, changedFiles);
   const hasBackgroundModes = plistHasBackgroundModes(plistAfter, paths.infoPlist);
@@ -1283,6 +1288,7 @@ export function applyContextNative({
   pluginDir = join(mobileDir, "plugins", "jarvis-context"),
   platform = "all",
   iosBackgroundMode = false,
+  iosAudioMode = false,
 } = {}) {
   const resolvedMobile = resolve(mobileDir);
   const resolvedPlugin = resolve(pluginDir);
@@ -1307,7 +1313,7 @@ export function applyContextNative({
   }
   const stagedFiles = new Map();
   if (android) applyAndroid(resolvedMobile, resolvedPlugin, stagedFiles, android);
-  if (ios) applyIos(resolvedMobile, resolvedPlugin, stagedFiles, ios, iosBackgroundMode);
+  if (ios) applyIos(resolvedMobile, resolvedPlugin, stagedFiles, ios, iosBackgroundMode, iosAudioMode);
   const changedFiles = [...stagedFiles.keys()];
   for (const [path, content] of stagedFiles) {
     mkdirSync(dirname(path), { recursive: true });
@@ -1338,6 +1344,7 @@ function parseCli(argv) {
   let platform = "all";
   let mobileDir = DEFAULT_MOBILE_DIR;
   let iosBackgroundMode = false;
+  let iosAudioMode = false;
   let installPods = false;
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
@@ -1350,13 +1357,15 @@ function parseCli(argv) {
       platform = argument;
     } else if (argument === "--ios-background-mode") {
       iosBackgroundMode = true;
+    } else if (argument === "--ios-audio-mode") {
+      iosAudioMode = true;
     } else if (argument === "--install-pods-if-needed") {
       installPods = true;
     } else {
       diagnostic(`unknown argument: ${argument}`);
     }
   }
-  return { platform, mobileDir, iosBackgroundMode, installPods };
+  return { platform, mobileDir, iosBackgroundMode, iosAudioMode, installPods };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(SCRIPT_FILE)) {

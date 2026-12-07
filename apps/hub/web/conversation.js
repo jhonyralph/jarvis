@@ -106,9 +106,10 @@
     const voiceBarButton=button('',bar,()=>{try{if(api.realtimeToggle)void api.realtimeToggle();else api.settings();}catch(e){}}); voiceBarButton.className='conversation-voice-button'; voiceBarButton.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="currentColor" opacity=".12" stroke="none"></circle><rect x="9" y="4.5" width="6" height="10" rx="3"></rect><path d="M19 11a7 7 0 0 1-14 0"></path><path d="M12 18v3"></path><path d="M8.5 21h7"></path><path d="M5.5 5.5 7 7"></path><path d="m19 5.5-1.5 1.5"></path></svg>'; voiceBarButton.setAttribute('aria-label','Iniciar conversa em tempo real'); voiceBarButton.title='Iniciar ou parar a escuta Realtime';
     function setRealtimeState(state){
       const active=state==='active'||state==='listening'||state==='thinking'||state==='connecting';
+      const paused=state==='paused';
       voiceBarButton.classList.toggle('on',active); voiceBarButton.dataset.realtimeState=state||'off';
-      voiceBarButton.setAttribute('aria-label',active?'Parar conversa em tempo real':'Iniciar conversa em tempo real');
-      voiceBarButton.title=active?'Parar a escuta Realtime':'Clicar para falar com o Jarvis em tempo real';
+      voiceBarButton.setAttribute('aria-label',active?'Pausar conversa em tempo real':paused?'Retomar conversa em tempo real':'Iniciar conversa em tempo real');
+      voiceBarButton.title=active?'Pausar a conversa Live':paused?'Retomar a conversa Live':'Clicar para falar com o Jarvis em tempo real';
     }
     function poll(){if(document.hidden)return;connected=api.online();health.textContent=connected?'Conectado · '+(health.dataset.audio||'voz sob demanda'):'Hub desconectado · aguardando reconexão';if(connected){requestList();for(const m of pending.values()){if(m.runnerId===api.runner())api.tx(m);else note.textContent='Há um pedido ainda não confirmado em outra máquina. Volte à máquina de origem para reenviar.';}}}
     const timer=setInterval(poll,10000);window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});

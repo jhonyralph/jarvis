@@ -7,9 +7,9 @@
   "scripts": {
     "sync-web": "node sync-web.mjs",
     "android:icons": "node generate-android-icons.mjs",
-    "sync": "node sync-web.mjs && node generate-android-icons.mjs && npx cap sync && node apply-android-native.mjs && node apply-context-native.mjs generated --install-pods-if-needed",
+    "sync": "node sync-web.mjs && node generate-android-icons.mjs && npx cap sync && node apply-android-native.mjs && node apply-context-native.mjs generated --install-pods-if-needed --ios-audio-mode",
     "sync:android": "node sync-web.mjs && node generate-android-icons.mjs && npx cap sync android && node apply-android-native.mjs && node apply-context-native.mjs android",
-    "sync:ios": "node sync-web.mjs && npx cap sync ios && node apply-context-native.mjs ios --install-pods-if-needed",
+    "sync:ios": "node sync-web.mjs && npx cap sync ios && node apply-context-native.mjs ios --install-pods-if-needed --ios-audio-mode",
     "test:context": "node --test apply-context-native.test.mjs",
     "android:sdk": "node android-sdk.mjs",
     "android:debug": "node build-android.mjs assembleSideloadDebug",
@@ -33,6 +33,7 @@
     "@capacitor/push-notifications": "^8.1.2",
     "@capacitor/share": "^8.0.1",
     "@jarvis/context": "file:plugins/jarvis-context",
+    "@jarvis/live": "file:plugins/jarvis-live",
     "capacitor-native-biometric": "^4.2.2",
     "jarvis": "file:..",
     "send-intent": "^7.0.0"

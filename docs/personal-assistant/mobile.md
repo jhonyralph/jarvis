@@ -3,6 +3,24 @@
 O suporte de contexto é capability-based. A UI deve consultar `JarvisContext.isSupported()` e
 `checkPermissions()`; não deve inferir capacidades apenas pelo user-agent.
 
+## GPT Live móvel
+
+O plugin separado `@jarvis/live` cobre uma conversa contínua por áudio no Android e no iOS. O Live
+começa somente por gesto com o app visível; depois pode continuar bloqueado/em segundo plano: Android
+usa foreground service com notificação, e iOS usa `AVAudioSession` com modo de áudio de fundo. A mídia
+WebRTC vai diretamente do aparelho para a OpenAI. O Hub não recebe PCM nem entrega a chave da OpenAI;
+fica responsável por autenticação do proprietário, ticket/retomada, SDP, estado, Runner e ferramenta
+`jarvis_request`.
+
+O botão pausa/retoma; o botão de cancelar, a notificação Android e os controles de mídia iOS param a
+sessão. Uma queda transitória tenta até cinco retomadas com o mesmo destino de sessão/Runner e sem
+reexecutar um `requestId` já aceito. Wake word com a tela bloqueada permanece fora do escopo, e o
+force-stop/restart do Hub exige um novo início visível.
+
+Estado de validação: o contrato, o Hub, a bridge e o build Android foram verificados neste checkout;
+não há ainda compilação/archive nem teste físico iOS, e nenhum teste físico Android está sendo afirmado
+sem relatório do aparelho.
+
 ## Matriz
 
 | Capacidade | Android nativo | iOS nativo | Web/PWA | Electron |

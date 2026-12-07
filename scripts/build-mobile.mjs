@@ -192,7 +192,7 @@ function ios() {
     console.error("iOS/Apple builds require macOS with Xcode. Run this command on a Mac or macOS CI runner.");
     process.exit(1);
   }
-  const allowed = new Set(["--archive", "--export", "--spm", "--cocoapods", "--ios-background-mode"]);
+  const allowed = new Set(["--archive", "--export", "--spm", "--cocoapods", "--ios-background-mode", "--ios-audio-mode"]);
   const unknown = extra.filter((argument) => !allowed.has(argument));
   if (unknown.length) throw new Error(`Unknown Apple build option: ${unknown.join(", ")}`);
   requestedIosPackageManager();
@@ -203,6 +203,9 @@ function ios() {
   run(npx, ["cap", "sync", "ios"]);
   const transformArgs = ["apply-context-native.mjs", "ios"];
   if (extra.includes("--ios-background-mode")) transformArgs.push("--ios-background-mode");
+  // GPT Live is part of the Apple app target, so its microphone/audio background
+  // capability is always applied even when the caller only requests --archive.
+  transformArgs.push("--ios-audio-mode");
   run(node, transformArgs);
   if (packageManager === "CocoaPods") run("pod", ["install"], join(MOBILE, "ios", "App"));
   const exporting = extra.includes("--export");

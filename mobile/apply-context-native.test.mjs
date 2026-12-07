@@ -632,6 +632,27 @@ test("iOS explicit background-mode opt-in preserves existing capabilities", () =
   }
 });
 
+test("iOS Live audio mode adds microphone/background audio without enabling location", () => {
+  const root = fixtureRoot();
+  const mobileDir = join(root, "mobile");
+  try {
+    createIosFixture(mobileDir, "spm");
+    applyContextNative({ mobileDir, pluginDir, platform: "ios", iosAudioMode: true });
+    const plist = read(join(mobileDir, "ios", "App", "App", "Info.plist"));
+    assert.match(plist, /NSMicrophoneUsageDescription/);
+    assert.match(plist, /UIBackgroundModes[\s\S]*<string>audio<\/string>/);
+    assert.doesNotMatch(plist, /<string>location<\/string>/);
+    assert.deepEqual(
+      applyContextNative({ mobileDir, pluginDir, platform: "ios", iosAudioMode: true }).changedFiles,
+      [],
+    );
+    applyContextNative({ mobileDir, pluginDir, platform: "ios" });
+    assert.doesNotMatch(read(join(mobileDir, "ios", "App", "App", "Info.plist")), /<string>audio<\/string>/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("iOS default transform disables a stale unconditional location background capability", () => {
   const root = fixtureRoot();
   const mobileDir = join(root, "mobile");

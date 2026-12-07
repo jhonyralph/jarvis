@@ -75,7 +75,7 @@ import { BrowserManager, BrowserAgentService, serveBrowserBridgeHttp, type Brows
 import type { BrowserAgentActionInfo, BrowserAgentGrantInfo } from "@jarvis/protocol";
 import { BrowserProfilePages, BrowserRelay, browserAccess, browserToolsForTurn, parseBrowserClientMessage, runnerHasBrowser, runnerHasBrowserAgent, runnerHasBrowserGrab } from "./browserRelay.js";
 import { BackgroundJobStore, planJobContinuation, parseBackgroundRunDirectives, canContinueOriginSession, DEFAULT_MAX_AUTO_CONTINUE_DEPTH, isTerminalJobStatus, type BackgroundJob, jobPaths, spawnDetachedJob, readJobPid, readJobCompletion, readJobLogTail } from "@jarvis/core";
-import { createRealtimeCall, createRealtimeClientSecret, REALTIME_INSTRUCTIONS, REALTIME_MODEL, REALTIME_VOICE } from "./realtime.js";
+import { createRealtimeCall, createRealtimeClientSecret, realtimeConfigured, REALTIME_INSTRUCTIONS, REALTIME_MODEL, REALTIME_VOICE } from "./realtime.js";
 import { PersonalAssistantService } from "./personalAssistant.js";
 import { createBuiltInPersonalSources, createPersonalSourceFactory } from "./personalSources.js";
 import { createPersonalProactiveScheduler } from "./personalProactiveIntegration.js";
@@ -89,6 +89,7 @@ import { VoiceIngressRegistry, resolveVoiceTarget, realtimeFailureCode, isVoiceF
 import { VoiceOwnershipController } from "./voiceOwnership.js";
 import { parseVoiceOwnershipCommand, type VoiceOwnershipCommand } from "./voiceOwnershipCommands.js";
 import { buildVoiceOrchestrationContext, defaultVoiceSkills, permissionModeForVoicePlan, voicePlanMessage } from "./voiceOrchestrator.js";
+import { LiveSessionController, isLiveCommand, type LiveCommand, type LiveSessionRecord } from "./liveSession.js";
 
 // Fases do boot. Até o `listen` o Hub não atende nada, e em produção isso já levou de 85 a 190 s sem
 // registro de onde o tempo foi (análise de 2026-10-07). Cada marca guarda os ms desde o início do
@@ -1321,6 +1322,24 @@ process.on("unhandledRejection", (e: any) => console.error("[hub] unhandledRejec
 
 // Which session each client is currently viewing — for broadcast + listener mode.
 const subs = new Map<WebSocket, string>();
+const liveSessions = new LiveSessionController();
+type LiveConnection = {
+  liveSessionId: string;
+  connectionId: string;
+  ownerId: string;
+  calls: Map<string, string>;
+};
+// A native Live socket is ticket-authenticated, not browser-authenticated. It is deliberately
+// kept separate from the wake listener maps: Live has direct WebRTC media and may run while the
+// WebView is hidden, whereas wake is an owner-local ingress with a different lease protocol.
+const liveConnections = new WeakMap<WebSocket, LiveConnection>();
+// Keep an in-flight call map reachable after the native socket drops. Replies still target only
+// the current socket in liveSocketsBySession; this is not a way to keep the old connection alive.
+const liveConnectionHistory = new WeakMap<WebSocket, LiveConnection>();
+const liveSocketsBySession = new Map<string, WebSocket>();
+const liveBrowserSockets = new Map<string, Set<WebSocket>>();
+const liveReconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const LIVE_RECONNECT_GRACE_MS = 35_000;
 // machine wake-word listener sockets + whether "Hey Jarvis" is armed.
 const wakeClients = new Set<WebSocket>();
 // Voice ingress is deliberately Hub-owned. The browser/Android selection is copied here so the
@@ -1682,7 +1701,44 @@ function voiceMentionsCatalog(text: string, desc: Awaited<ReturnType<AgentRegist
   return VOICE_HINT.test(text) || desc.some((a) => [a.name, a.label, ...a.models.flatMap((m) => [m.id, m.label])].some((v) => v && String(v).length > 2 && lower.includes(String(v).toLocaleLowerCase())));
 }
 
+function sendRaw(ws: WebSocket, obj: unknown): void {
+  if (ws.readyState !== ws.OPEN) return;
+  ws.send(JSON.stringify(obj));
+}
+function sendLiveToolReply(ws: WebSocket, live: LiveConnection, frame: { t?: unknown; requestId?: unknown; text?: unknown; message?: unknown; error?: unknown }): void {
+  const explicitRequestId = typeof frame.requestId === "string" ? frame.requestId : "";
+  const requestId = explicitRequestId || [...live.calls.keys()].at(-1) || "";
+  const callId = live.calls.get(requestId) || "";
+  if (!requestId || !callId) return;
+  const result = liveSessions.completeToolCall({
+    liveSessionId: live.liveSessionId,
+    requestId,
+    callId,
+    text: (typeof frame.text === "string" ? frame.text : typeof frame.message === "string" ? frame.message : "").slice(0, 20_000),
+    error: frame.error === true || (frame as { t?: unknown }).t === "conversation_busy",
+  });
+  live.calls.delete(requestId);
+  if (result.ok) sendRaw(ws, { t: "live_reply", ...result.value });
+  else sendRaw(ws, { t: "live_reply", liveSessionId: live.liveSessionId, requestId, callId, text: result.message, error: true });
+}
 function send(ws: WebSocket, obj: unknown): void {
+  const live = liveConnections.get(ws) || liveConnectionHistory.get(ws);
+  if (live) {
+    const current = liveConnections.get(ws) === live && ws.readyState === ws.OPEN
+      ? ws
+      : liveSocketsBySession.get(live.liveSessionId);
+    if (!current || current.readyState !== current.OPEN) return;
+    // A native Live socket is a least-privilege protocol endpoint. The one exception below is the
+    // existing conversation coordinator's reply; adapting it here keeps all conversation routing,
+    // deduplication and task safety in one place without allowing UI frames onto the native socket.
+    const frame = obj as { t?: unknown; requestId?: unknown; text?: unknown; error?: unknown } | null;
+    if (frame?.t === "conversation_reply" || frame?.t === "conversation_busy") {
+      sendLiveToolReply(current, live, frame);
+    } else if (frame?.t === "live_auth_ok" || frame?.t === "live_answer" || frame?.t === "live_answer_error" || frame?.t === "live_error" || frame?.t === "live_state" || frame?.t === "live_reply" || frame?.t === "live_control_ack" || frame?.t === "live_pong") {
+      sendRaw(current, obj);
+    }
+    return;
+  }
   if (ws.readyState !== ws.OPEN) return;
   const runnerId = typeof (obj as { runnerId?: unknown } | null)?.runnerId === "string" ? (obj as { runnerId: string }).runnerId : LOCAL_ID;
   ws.send(JSON.stringify(trackVoiceFrame(obj, runnerId)));
@@ -1698,7 +1754,7 @@ function broadcast(sessionId: string, obj: unknown): void { broadcastOn(LOCAL_ID
 /** to every UI client (skips runner sockets) */
 function broadcastAll(obj: unknown): void {
   const s = JSON.stringify(obj);
-  for (const c of wss.clients) if (c.readyState === c.OPEN && !runnerSockets.has(c as WebSocket)) c.send(s);
+  for (const c of wss.clients) if (c.readyState === c.OPEN && !runnerSockets.has(c as WebSocket) && !liveConnections.has(c as WebSocket)) c.send(s);
 }
 
 // sessions with an in-flight Jarvis-driven turn — powers the "rodando agora" panel.
@@ -2148,6 +2204,9 @@ function refreshPrincipalRole(deviceId: string, role: auth.Role): void {
 function dropRevoked(): void {
   const valid = new Set(auth.listDevices().map((d) => d.id));
   for (const client of wss.clients) {
+    // Native Live has already passed the owner's short-lived ticket gate. Its synthetic principal
+    // intentionally uses the Live device id, which is not required to be a persisted UI login.
+    if (liveConnections.has(client as WebSocket)) continue;
     const pr = principals.get(client as WebSocket);
     if (pr && pr.deviceId && !valid.has(pr.deviceId)) {
       try { send(client as WebSocket, { t: "unauth", reason: "revogado", claimed: true }); (client as WebSocket).close(); } catch { /* ignore */ }
@@ -8062,6 +8121,279 @@ async function handleVoiceStageMsg(ws: WebSocket, msg: any): Promise<boolean> {
   return false;
 }
 
+function liveRunnerOnline(runnerId: string): boolean {
+  if (runnerId === LOCAL_ID) return true;
+  const runner = runners.get(runnerId);
+  return !!runner?.ws && runner.ws.readyState === WebSocket.OPEN;
+}
+
+function liveSessionKnown(runnerId: string, sessionId: string): boolean {
+  if (runnerId === LOCAL_ID) return !!store.get(sessionId) || !!nativeInfo(sessionId);
+  return !!runnerSessionState.get(runnerId)?.has(sessionId);
+}
+
+function liveError(ws: WebSocket, code: string, message: string, requestId?: string): void {
+  send(ws, { t: "live_error", ...(requestId ? { requestId } : {}), code, message });
+}
+
+function liveStateFrame(record: LiveSessionRecord, reason?: string): Record<string, unknown> {
+  return { t: "live_state", liveSessionId: record.liveSessionId, state: record.state, ...(reason ? { reason } : {}) };
+}
+
+function broadcastLive(record: LiveSessionRecord, frame: Record<string, unknown>): void {
+  for (const browser of liveBrowserSockets.get(record.liveSessionId) || []) send(browser, frame);
+  for (const client of wss.clients) {
+    const live = liveConnections.get(client as WebSocket);
+    if (live?.liveSessionId === record.liveSessionId) send(client as WebSocket, frame);
+  }
+}
+
+function attachLiveBrowserSocket(ws: WebSocket, liveSessionId: string): void {
+  let sockets = liveBrowserSockets.get(liveSessionId);
+  if (!sockets) { sockets = new Set<WebSocket>(); liveBrowserSockets.set(liveSessionId, sockets); }
+  sockets.add(ws);
+}
+
+function clearLiveReconnectTimer(liveSessionId: string): void {
+  const timer = liveReconnectTimers.get(liveSessionId);
+  if (!timer) return;
+  clearTimeout(timer);
+  liveReconnectTimers.delete(liveSessionId);
+}
+
+function scheduleLiveReconnect(record: LiveSessionRecord, connectionId: string): void {
+  clearLiveReconnectTimer(record.liveSessionId);
+  const timer = setTimeout(() => {
+    liveReconnectTimers.delete(record.liveSessionId);
+    const current = liveSessions.get(record.liveSessionId);
+    if (!current || current.nativeConnectionId !== connectionId || current.state !== "reconnecting") return;
+    const stopped = liveSessions.control(record.liveSessionId, "stop");
+    if (stopped.ok) {
+      broadcastLive(stopped.value, liveStateFrame(stopped.value, "reconnect_timeout"));
+      log.info("live_reconnect_timeout", { liveSessionId: stopped.value.liveSessionId, ownerId: stopped.value.ownerId });
+    }
+  }, LIVE_RECONNECT_GRACE_MS);
+  timer.unref?.();
+  liveReconnectTimers.set(record.liveSessionId, timer);
+}
+
+function detachLiveBrowserSocket(ws: WebSocket): void {
+  for (const [liveSessionId, sockets] of liveBrowserSockets) {
+    sockets.delete(ws);
+    if (!sockets.size) liveBrowserSockets.delete(liveSessionId);
+  }
+}
+
+function liveRecordForSocket(ws: WebSocket, liveSessionId: unknown): LiveSessionRecord | undefined {
+  if (typeof liveSessionId !== "string" || !liveSessionId) return undefined;
+  const record = liveSessions.get(liveSessionId);
+  if (!record || record.ownerId !== socketPrincipalId(ws)) return undefined;
+  const connection = liveConnections.get(ws);
+  if (connection && connection.liveSessionId !== liveSessionId) return undefined;
+  return record;
+}
+
+function sendLiveToolFailure(ws: WebSocket, liveSessionId: string, requestId: string, callId: string, text: string): void {
+  send(ws, { t: "live_reply", liveSessionId, requestId, callId, text: text.slice(0, 20_000), error: true });
+}
+
+/** Hub control plane for the mobile native Live host. Media never crosses this socket: only the
+ * short-lived ticket, SDP, lifecycle controls and validated tool arguments/results do. */
+async function handleLiveMsg(ws: WebSocket, msg: any): Promise<boolean> {
+  if (msg.t === "live_auth") {
+    if (liveConnections.has(ws) || principals.has(ws) || voicePrincipalOf(ws)) {
+      liveError(ws, "live_invalid_command", "esta conexão já pertence a outro protocolo");
+      return true;
+    }
+    const ticket = typeof msg.ticket === "string" ? msg.ticket : "";
+    const connectionId = `live-native-${randomUUID().replace(/-/g, "")}`;
+    const result = liveSessions.authenticate(ticket, connectionId);
+    if (!result.ok) { liveError(ws, result.errorCode, result.message); return true; }
+    const record = result.value;
+    const connection: LiveConnection = { liveSessionId: record.liveSessionId, connectionId, ownerId: record.ownerId, calls: new Map() };
+    liveConnections.set(ws, connection);
+    liveConnectionHistory.set(ws, connection);
+    liveSocketsBySession.set(record.liveSessionId, ws);
+    clearLiveReconnectTimer(record.liveSessionId);
+    // The one-shot ticket was issued only after the owner's browser passed its auth/2FA gates.
+    // Binding a synthetic principal here lets the existing conversation coordinator enforce the
+    // same personal-session and runner checks without copying credentials into the native app.
+    principals.set(ws, { userId: record.ownerId, role: "owner", name: "Jarvis Live", deviceId: record.deviceId, verified: true });
+    clientRunner.set(ws, record.runnerId);
+    subs.set(ws, record.sessionId);
+    clearUnauthTimer(ws);
+    log.info("live_native_authenticated", { liveSessionId: record.liveSessionId, ownerId: record.ownerId, deviceId: record.deviceId, platform: record.platform });
+    send(ws, { t: "live_auth_ok", liveSessionId: record.liveSessionId, sessionId: record.sessionId, runnerId: record.runnerId });
+    send(ws, liveStateFrame(record));
+    return true;
+  }
+
+  if (msg.t === "live_resume") {
+    if (liveConnections.has(ws) || principals.has(ws) || voicePrincipalOf(ws)) {
+      liveError(ws, "live_invalid_command", "esta conexão já pertence a outro protocolo");
+      return true;
+    }
+    const liveSessionId = typeof msg.liveSessionId === "string" ? msg.liveSessionId : "";
+    const resumeToken = typeof msg.resumeToken === "string" ? msg.resumeToken : "";
+    const connectionId = `live-native-${randomUUID().replace(/-/g, "")}`;
+    const result = liveSessions.resume(liveSessionId, resumeToken, connectionId);
+    if (!result.ok) { liveError(ws, result.errorCode, result.message); return true; }
+    const record = result.value;
+    const connection: LiveConnection = { liveSessionId: record.liveSessionId, connectionId, ownerId: record.ownerId, calls: new Map() };
+    liveConnections.set(ws, connection);
+    liveConnectionHistory.set(ws, connection);
+    liveSocketsBySession.set(record.liveSessionId, ws);
+    principals.set(ws, { userId: record.ownerId, role: "owner", name: "Jarvis Live", deviceId: record.deviceId, verified: true });
+    clientRunner.set(ws, record.runnerId);
+    subs.set(ws, record.sessionId);
+    clearUnauthTimer(ws);
+    clearLiveReconnectTimer(record.liveSessionId);
+    log.info("live_native_reconnected", { liveSessionId: record.liveSessionId, ownerId: record.ownerId, deviceId: record.deviceId, platform: record.platform });
+    send(ws, { t: "live_auth_ok", liveSessionId: record.liveSessionId, sessionId: record.sessionId, runnerId: record.runnerId, resumed: true });
+    send(ws, liveStateFrame(record, "native_socket_reconnected"));
+    return true;
+  }
+
+  if (msg.t === "live_open") {
+    if (process.env.JARVIS_MOBILE_LIVE === "0") { liveError(ws, "live_disabled", "Live móvel está desabilitado neste Hub", typeof msg.requestId === "string" ? msg.requestId : undefined); return true; }
+    const principal = principalOf(ws);
+    if (auth.AUTH_ENABLED && principal?.role !== "owner") { liveError(ws, "live_owner_required", "Live móvel exige uma conexão do proprietário", typeof msg.requestId === "string" ? msg.requestId : undefined); return true; }
+    if (!realtimeConfigured()) { liveError(ws, "live_realtime_unavailable", "OPENAI_API_KEY não está configurada no Hub", typeof msg.requestId === "string" ? msg.requestId : undefined); return true; }
+    const requestId = typeof msg.requestId === "string" ? msg.requestId : "";
+    const deviceId = typeof msg.deviceId === "string" ? msg.deviceId : "";
+    const platform = msg.platform;
+    const sessionId = typeof msg.sessionId === "string" ? msg.sessionId : "";
+    const runnerId = typeof msg.runnerId === "string" ? msg.runnerId : "";
+    if (!requestId || !deviceId || (platform !== "android" && platform !== "ios") || !sessionId || !runnerId) {
+      liveError(ws, "live_invalid_command", "pedido de abertura do Live inválido", requestId || undefined);
+      return true;
+    }
+    if (!canUseRunner(ws, runnerId)) { liveError(ws, "live_session_forbidden", "sem acesso ao Runner selecionado", requestId); return true; }
+    if (!liveRunnerOnline(runnerId)) { liveError(ws, "live_runner_unavailable", "o Runner selecionado está offline", requestId); return true; }
+    if (!liveSessionKnown(runnerId, sessionId) || !canAccessSession(ws, runnerId, sessionId)) { liveError(ws, "live_session_forbidden", "a sessão selecionada não está disponível para este proprietário", requestId); return true; }
+    const ownerId = socketPrincipalId(ws);
+    const opened = liveSessions.open({ requestId, ownerId, deviceId, platform, sessionId, runnerId });
+    if (!opened.ok) { liveError(ws, opened.errorCode, opened.message, requestId); return true; }
+    attachLiveBrowserSocket(ws, opened.value.liveSessionId);
+    log.info("live_open_requested", { liveSessionId: opened.value.liveSessionId, ownerId, deviceId, platform, sessionId, runnerId, retry: !opened.changed });
+    send(ws, { t: "live_opened", ...opened.value });
+    const record = liveSessions.get(opened.value.liveSessionId);
+    if (record) send(ws, liveStateFrame(record));
+    return true;
+  }
+
+  const connection = liveConnections.get(ws);
+  if (msg.t === "live_status" && !connection) {
+    const principal = principalOf(ws);
+    if (auth.AUTH_ENABLED && principal?.role !== "owner") {
+      liveError(ws, "live_owner_required", "Live móvel exige uma conexão do proprietário");
+      return true;
+    }
+    const record = liveSessions.forOwner(socketPrincipalId(ws));
+    if (!record) {
+      send(ws, { t: "live_status", state: "stopped" });
+      return true;
+    }
+    attachLiveBrowserSocket(ws, record.liveSessionId);
+    send(ws, {
+      t: "live_status",
+      liveSessionId: record.liveSessionId,
+      state: record.state,
+      sessionId: record.sessionId,
+      runnerId: record.runnerId,
+      platform: record.platform,
+    });
+    send(ws, liveStateFrame(record));
+    return true;
+  }
+  if (connection && msg.t === "live_ping") {
+    const record = liveSessions.heartbeat(connection.liveSessionId, connection.connectionId);
+    if (record.ok) send(ws, { t: "live_pong", liveSessionId: record.value.liveSessionId, at: record.value.lastSeenAt });
+    else liveError(ws, record.errorCode, record.message);
+    return true;
+  }
+
+  if (msg.t === "live_offer") {
+    if (!connection) { liveError(ws, "live_native_unavailable", "a oferta Live precisa vir do socket nativo"); return true; }
+    const record = liveRecordForSocket(ws, msg.liveSessionId);
+    if (!record) { liveError(ws, "live_owner_required", "sessão Live não pertence a esta conexão"); return true; }
+    const sdp = typeof msg.sdp === "string" ? msg.sdp : "";
+    if (!sdp || sdp.length > 128 * 1024) { liveError(ws, "live_invalid_offer", "a oferta SDP do Live é inválida ou grande demais"); return true; }
+    if (record.state !== "starting" && record.state !== "reconnecting") { liveError(ws, "live_invalid_offer", "a sessão Live não aceita nova oferta neste estado"); return true; }
+    log.info("live_offer_received", { liveSessionId: record.liveSessionId, ownerId: record.ownerId, sdpBytes: Buffer.byteLength(sdp, "utf8") });
+    try {
+      const answer = await createRealtimeCall(sdp, { model: REALTIME_MODEL, voice: REALTIME_VOICE, instructions: REALTIME_INSTRUCTIONS });
+      // The SDP request can outlive the native socket. Do not let a late answer from the old
+      // connection reactivate the session or overwrite a newer resumed connection.
+      if (liveConnections.get(ws) !== connection) return true;
+      const active = liveSessions.markActive(record.liveSessionId, connection.connectionId);
+      if (!active.ok) { liveError(ws, active.errorCode, active.message); return true; }
+      clearLiveReconnectTimer(record.liveSessionId);
+      send(ws, { t: "live_answer", liveSessionId: record.liveSessionId, sdp: answer, voice: REALTIME_VOICE });
+      broadcastLive(active.value, liveStateFrame(active.value));
+      log.info("live_active", { liveSessionId: record.liveSessionId, ownerId: record.ownerId });
+    } catch (error) {
+      if (liveConnections.get(ws) !== connection) return true;
+      const failed = liveSessions.markError(record.liveSessionId, connection.connectionId);
+      liveError(ws, "live_realtime_unavailable", String((error as Error)?.message || error).slice(0, 300));
+      if (failed.ok) broadcastLive(failed.value, liveStateFrame(failed.value, "realtime_unavailable"));
+    }
+    return true;
+  }
+
+  if (msg.t === "live_tool_call") {
+    if (!connection) { liveError(ws, "live_native_unavailable", "a ferramenta Live precisa vir do socket nativo"); return true; }
+    const record = liveRecordForSocket(ws, msg.liveSessionId);
+    const requestId = typeof msg.requestId === "string" ? msg.requestId : "";
+    const callId = typeof msg.callId === "string" ? msg.callId : "";
+    if (!record) { liveError(ws, "live_owner_required", "sessão Live não pertence a esta conexão", requestId || undefined); return true; }
+    const accepted = liveSessions.beginToolCall({ liveSessionId: record.liveSessionId, requestId, callId, text: typeof msg.text === "string" ? msg.text : "" }, connection.connectionId);
+    if (!accepted.ok) { sendLiveToolFailure(ws, record.liveSessionId, requestId, callId, accepted.message); return true; }
+    if (accepted.value.duplicate && accepted.value.result) { send(ws, { t: "live_reply", ...accepted.value.result }); return true; }
+    if (!liveRunnerOnline(record.runnerId)) {
+      const unavailable = liveSessions.completeToolCall({ liveSessionId: record.liveSessionId, requestId, callId, text: "O Runner selecionado ficou offline. A sessão Live continua disponível, mas não consegui enviar esse pedido.", error: true });
+      if (unavailable.ok) send(ws, { t: "live_reply", ...unavailable.value });
+      return true;
+    }
+    connection.calls.set(requestId, callId);
+    log.info("live_tool_call_started", { liveSessionId: record.liveSessionId, ownerId: record.ownerId, requestId, callId });
+    try {
+      await conversationRequest(ws, { ...msg, t: "conversation_request", vtid: requestId, msgId: requestId, speak: false, voiceMode: "live", liveSessionId: record.liveSessionId, liveCallId: callId, sessionId: record.sessionId, runnerId: record.runnerId }, String(msg.text || "").trim().slice(0, 20_000));
+    } catch (error) {
+      connection.calls.delete(requestId);
+      const failed = liveSessions.completeToolCall({ liveSessionId: record.liveSessionId, requestId, callId, text: String((error as Error)?.message || error).slice(0, 20_000), error: true });
+      if (failed.ok) send(ws, { t: "live_reply", ...failed.value });
+    }
+    return true;
+  }
+
+  if (msg.t === "live_control") {
+    const record = liveRecordForSocket(ws, msg.liveSessionId);
+    if (!record) { liveError(ws, "live_owner_required", "sessão Live não pertence a esta conexão"); return true; }
+    const command: LiveCommand = msg.command;
+    if (!isLiveCommand(command)) { liveError(ws, "live_invalid_command", "comando de Live inválido"); return true; }
+    const result = liveSessions.control(record.liveSessionId, command, connection?.connectionId);
+    if (!result.ok) { liveError(ws, result.errorCode, result.message); return true; }
+    send(ws, { t: "live_control_ack", liveSessionId: result.value.liveSessionId, command, state: result.value.state });
+    broadcastLive(result.value, liveStateFrame(result.value, command));
+    log.info(`live_${command === "stop" ? "stopped" : command === "pause" ? "paused" : "resumed"}`, { liveSessionId: result.value.liveSessionId, ownerId: result.value.ownerId });
+    if (command === "stop") {
+      clearLiveReconnectTimer(result.value.liveSessionId);
+      for (const client of wss.clients) {
+        const native = liveConnections.get(client as WebSocket);
+        if (native?.liveSessionId === result.value.liveSessionId) setTimeout(() => { try { (client as WebSocket).close(1000, "live stopped"); } catch { /* ignore */ } }, 50).unref?.();
+      }
+    }
+    return true;
+  }
+
+  if (connection || msg.t.startsWith("live_")) {
+    liveError(ws, "live_invalid_command", "comando de Live inválido");
+    return true;
+  }
+  return false;
+}
+
 /** Wake-word control + speaker-identification / voice-gate messages, lifted from the router VERBATIM.
  *  Returns true if it handled `msg`. Behavior-preserving (same relative order at the call site). */
 async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFrame = false): Promise<boolean> {
@@ -8545,6 +8877,23 @@ wss.on("connection", (ws: WebSocket, req: any) => {
   ws.on("error", () => { try { ws.close(); } catch { /* ignore */ } });
   ws.on("close", () => {
     log.debug("ws_disconnect", { ip, ms: Date.now() - _wsConnectedAt });
+    const liveConnection = liveConnections.get(ws);
+    if (liveConnection) {
+      const record = liveSessions.get(liveConnection.liveSessionId);
+      if (record && record.state !== "stopped" && record.state !== "error") {
+        const reconnecting = liveSessions.markReconnecting(record.liveSessionId, liveConnection.connectionId);
+        if (reconnecting.ok) {
+          broadcastLive(reconnecting.value, liveStateFrame(reconnecting.value, "native_socket_closed"));
+          scheduleLiveReconnect(reconnecting.value, liveConnection.connectionId);
+        }
+      }
+      liveConnections.delete(ws);
+      if (liveSocketsBySession.get(liveConnection.liveSessionId) === ws) liveSocketsBySession.delete(liveConnection.liveSessionId);
+      principals.delete(ws);
+      clientRunner.delete(ws);
+      log.info("live_native_disconnected", { liveSessionId: liveConnection.liveSessionId, ownerId: liveConnection.ownerId });
+    }
+    detachLiveBrowserSocket(ws);
     subs.delete(ws);
     const voicePrincipal = voicePrincipalOf(ws);
     if (voicePrincipal) {
@@ -8593,6 +8942,10 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     // the owner's UI passphrase only because the resulting socket is voice-only and never receives
     // application state.
     if (msg.t === "voice_auth" && !voicePrincipalOf(ws)) { await handleVoiceAuth(ws, msg, req); return; }
+    // A native Live socket authenticates with the one-shot ticket before it has a browser principal.
+    // Once authenticated, it is confined to handleLiveMsg and never enters the generic UI router.
+    if ((msg.t === "live_auth" || msg.t === "live_resume") && !principals.has(ws) && !voicePrincipalOf(ws) && !liveConnections.has(ws)) { await handleLiveMsg(ws, msg); return; }
+    if (liveConnections.has(ws)) { await handleLiveMsg(ws, msg); return; }
     // --- auth gate: until this connection is authenticated, ONLY the auth
     //     handshake is processed; every other message is dropped. ---
     const localWakeMsg = isLocalWakeMsg(ip, msg);
@@ -8608,6 +8961,8 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       else send(ws, { t: "need_pass" });
       return;
     }
+
+    if (msg.t.startsWith("live_")) { await handleLiveMsg(ws, msg); return; }
 
     // A dedicated voice token is not a general-purpose device login. Fence any UI/admin frame
     // before it reaches the generic router, even if the token itself was valid.
@@ -11938,6 +12293,9 @@ async function hubShutdown(sig: string): Promise<void> {
   if (hubShuttingDown) return; hubShuttingDown = true;
   hubExitReason = sig;
   console.log(`[hub] ${sig} recebido — encerrando`);
+  liveSessions.closeAll("hub_shutdown");
+  for (const timer of liveReconnectTimers.values()) clearTimeout(timer);
+  liveReconnectTimers.clear();
   const forceExit = setTimeout(() => process.exit(0), 3_000);
   personalProactiveScheduler.stop();
   if (localAborts.size) console.log(`[hub] ${sig} — abortando ${localAborts.size} turno(s) local(is) em andamento`);

@@ -854,7 +854,7 @@ public class MainActivity extends BridgeActivity {
             List<PluginHandle> handles = new ArrayList<>();
             String[] pluginIds = new String[] {
                     "CapacitorCookies", "WebView", "CapacitorHttp", "SystemBars", "App", "Geolocation",
-                    "PushNotifications", "Share", "NativeBiometric", "SendIntent", "JarvisContext", "JarvisWake"
+                    "PushNotifications", "Share", "NativeBiometric", "SendIntent", "JarvisContext", "JarvisWake", "JarvisLive"
             };
             for (String pluginId : pluginIds) {
                 PluginHandle handle = bridge.getPlugin(pluginId);

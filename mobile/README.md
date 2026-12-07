@@ -114,3 +114,10 @@ browser, active only inside the Capacitor shell), so the PWA keeps working uncha
    (iOS) / intent filter (Android); sharing OUT uses `@capacitor/share`. Biometric app-unlock (Face
    ID / fingerprint instead of the passphrase) via a maintained biometric plugin (verify the current
    package name/version with `npx cap doctor`). **Status: to wire + test.**
+
+4. **GPT Live contínuo (Android + iOS).** O usuário inicia com o app visível; depois o áudio pode
+   continuar em segundo plano/tela bloqueada conforme as regras do SO. O microfone e a reprodução ficam
+   no host nativo e usam WebRTC direto com a OpenAI; o Hub só faz controle, SDP e ferramentas. Android
+   usa foreground service e notificação; iOS usa `AVAudioSession`, áudio de fundo e controles de mídia.
+   Pause/retome/pare são idempotentes e a reconexão tenta no máximo cinco vezes. **Status: implementado
+   no checkout; build Android automatizado validado; compilação/teste físico iOS pendentes em Mac/Xcode.**

@@ -180,6 +180,7 @@
     document.addEventListener('keydown',(e)=>{ if(e.key==='Escape'&&!E.fileModal.classList.contains('hidden')){ e.stopPropagation(); closeFileModal(); } });
 
     let ws, realtimeClient=null, currentSession=null, currentSessionRunner='local', currentAgent=null, caps=[], sessions=[], shown=16, filesShown=12, attachments=[], attachmentsBySession={}, browsePath='', browseRunner='local', browseUse=null, recentDirs=[], curNative=false, curNativeWritable=false, curNativeId='', creatingSession=false;
+    let conversationUI=null;
     const composerMobileMq=window.matchMedia?window.matchMedia('(max-width:760px)'):null;
     function isComposerMobile(){ return composerMobileMq?composerMobileMq.matches:((window.innerWidth||999)>0&&(window.innerWidth||999)<=760); }
     function syncComposerActions(){
@@ -3551,6 +3552,20 @@
           else { void sendNativeVoiceVisibility(false); }
         });
       }
+      // ---- native GPT Live (Android foreground service / iOS background audio). The WebView
+      // owns only the short-lived Hub ticket and lifecycle controls; microphone and WebRTC media
+      // stay inside the native host so the conversation survives screen lock/backgrounding. ----
+      var Live=P.JarvisLive;
+      if(Live){
+        N.live=Live;
+        N.liveSupported=async function(){ try{ return await Live.isSupported(); }catch(e){ return {supported:false,reason:(e&&e.message)||String(e||'Live indisponível')}; } };
+        N.liveStatus=async function(){ try{ const s=await Live.status(); N._liveStatus=s||null; if(typeof handleNativeLiveState==='function')handleNativeLiveState(N._liveStatus); return N._liveStatus; }catch(e){ return N._liveStatus||{state:'error',errorCode:'live_native_unavailable',reason:(e&&e.message)||String(e||'Live indisponível')}; } };
+        N.liveStart=function(options){ return Live.start(options); };
+        N.livePause=function(){ return Live.pause(); };
+        N.liveResume=function(){ return Live.resume(); };
+        N.liveStop=function(){ return Live.stop(); };
+        try{ Live.addListener&&Live.addListener('state',function(s){ N._liveStatus=s||null; try{ handleNativeLiveState(N._liveStatus); }catch(e){} }); }catch(e){}
+      }
       // ---- re-lock on resume + lock on launch ----
       if(P.App) P.App.addListener('appStateChange',function(s){ if(s&&s.isActive){ try{ maybeBioLock(); }catch(e){} } });
       try{ maybeBioLock(); }catch(e){}
@@ -6109,6 +6124,7 @@
     function tx(o){ if(!ws||ws.readyState!==1) return false; ws.send(JSON.stringify(o)); return true; }
     const realtimeTokenWaiters=[];
     const realtimeAnswerWaiters=new Map();
+    const nativeLiveOpenWaiters=new Map();
     function requestRealtimeToken(){
       return new Promise((resolve,reject)=>{
         const item={resolve,reject}; const timer=setTimeout(()=>{ const i=realtimeTokenWaiters.indexOf(item); if(i>=0)realtimeTokenWaiters.splice(i,1); reject(new Error('Tempo esgotado ao solicitar a sessão Realtime ao Hub.')); },12000);
@@ -6214,13 +6230,13 @@
       if(currentMachine!=='local'&&currentMachine!=='all'){ restoringMachine=true; }
       else if(currentSession) openSession(currentSession,currentSessionRunner);
       if(cfg.push) enablePush(); requestCommands(); if(hashWork())openWorkPanel({fromHash:true}); }
-    function enter(){ if(enteredConn)return; enteredConn=true; authed=true; hideGate(); tx({t:'speech_caps',queue:1}); if((location.hash||'').indexOf('invite=')>=0){ try{ history.replaceState(null,'','/'); }catch(e){} } postAuth(); resendPendingVoice(); initializePersonalNativeBridge();setTimeout(()=>{if(!consumePendingPersonalDeepLink())applyDeepLink();},0); if(window.__jarvisNative){ if(window.__jarvisNative.reregister&&cfg.push) window.__jarvisNative.reregister(); if(window.__jarvisNative.platform==='android') void registerNativeVoiceDevice(); else if(cfg.mobileWakeMode!=='disabled'&&window.__jarvisNative.wakeStart) void applyNativeWakeMode(cfg.mobileWakeMode,false); else if(window.__jarvisNative.wakeStop) void applyNativeWakeMode('disabled',false); } }
+    function enter(){ if(enteredConn)return; enteredConn=true; authed=true; hideGate(); tx({t:'speech_caps',queue:1}); if((location.hash||'').indexOf('invite=')>=0){ try{ history.replaceState(null,'','/'); }catch(e){} } postAuth(); resendPendingVoice(); initializePersonalNativeBridge();setTimeout(()=>{if(!consumePendingPersonalDeepLink())applyDeepLink();},0); if(window.__jarvisNative){ if(window.__jarvisNative.reregister&&cfg.push) window.__jarvisNative.reregister(); if(window.__jarvisNative.platform==='android') void registerNativeVoiceDevice(); else if(cfg.mobileWakeMode!=='disabled'&&window.__jarvisNative.wakeStart) void applyNativeWakeMode(cfg.mobileWakeMode,false); else if(window.__jarvisNative.wakeStop) void applyNativeWakeMode('disabled',false); if(nativeLivePlugin()){ tx({t:'live_status'}); void window.__jarvisNative.liveStatus?.(); } } }
 
     function connect(){ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
       ws.binaryType='arraybuffer'; // frames do browser remoto (BRW-IDE-00) chegam binários
       ws.onopen=()=>{ E.dot.classList.add('on'); workConnected=true; renderWorkConnection(); enteredConn=false; if(authToken) tx({t:'auth',token:authToken}); else tx({t:'authinfo'}); }; // autentica antes de tudo
-      ws.onclose=()=>{ E.dot.classList.remove('on'); workConnected=false; renderWorkConnection(); scheduleReconnect(); };
-      ws.onmessage=(e)=>{ if(typeof e.data!=='string'){ brwOnBinary(e.data); return; } const m=JSON.parse(e.data); voiceDiagnostics?.handle(m); if(m.t==='realtime_token'){ const waiter=realtimeTokenWaiters.shift(); if(waiter)waiter.resolve(m); return; } if(m.t==='realtime_token_error'){ const waiter=realtimeTokenWaiters.shift(); if(waiter)waiter.reject(new Error(m.message||'Realtime indisponível')); return; } if(m.t==='realtime_answer'||m.t==='realtime_answer_error'){ const waiter=realtimeAnswerWaiters.get(m.requestId); if(waiter){ if(m.t==='realtime_answer'&&typeof m.sdp==='string'&&m.sdp)waiter.resolve({sdp:m.sdp,voice:typeof m.voice==='string'&&m.voice?m.voice:undefined}); else waiter.reject(new Error(m.message||'O Hub não conseguiu negociar o SDP do Realtime')); } return; } if(realtimeClient&&realtimeClient.handleHubMessage&&realtimeClient.handleHubMessage(m)) return; if(conversationUI.handle(m)||brwHandleFrame(m)) return;
+      ws.onclose=()=>{ E.dot.classList.remove('on'); workConnected=false; renderWorkConnection(); for(const requestId of [...nativeLiveOpenWaiters.keys()])rejectNativeLiveOpenWaiter(requestId,new Error('Hub desconectado.')); scheduleReconnect(); };
+      ws.onmessage=(e)=>{ if(typeof e.data!=='string'){ brwOnBinary(e.data); return; } const m=JSON.parse(e.data); voiceDiagnostics?.handle(m); if(m.t==='realtime_token'){ const waiter=realtimeTokenWaiters.shift(); if(waiter)waiter.resolve(m); return; } if(m.t==='realtime_token_error'){ const waiter=realtimeTokenWaiters.shift(); if(waiter)waiter.reject(new Error(m.message||'Realtime indisponível')); return; } if(m.t==='realtime_answer'||m.t==='realtime_answer_error'){ const waiter=realtimeAnswerWaiters.get(m.requestId); if(waiter){ if(m.t==='realtime_answer'&&typeof m.sdp==='string'&&m.sdp)waiter.resolve({sdp:m.sdp,voice:typeof m.voice==='string'&&m.voice?m.voice:undefined}); else waiter.reject(new Error(m.message||'O Hub não conseguiu negociar o SDP do Realtime')); } return; } if(handleNativeLiveFrame(m)) return; if(realtimeClient&&realtimeClient.handleHubMessage&&realtimeClient.handleHubMessage(m)) return; if(conversationUI.handle(m)||brwHandleFrame(m)) return;
         // Auto-recarregar quando a UI muda no servidor: guarda a 1ª versão recebida (a do HTML que
         // esta pagina carregou); se depois chegar outra, o arquivo mudou -> esta pagina esta velha.
         // Espera o turno atual terminar pra nao recarregar no meio de uma resposta.
@@ -6762,13 +6778,125 @@
     let hubWake=null, hubWakeListener=null;
     let nativeVoiceLease=null, nativeVoiceLeaseTimer=null, nativeVoiceLeaseActive=false;
     function nativeVoiceStableId(){
-      const key='jarvis_voice_device_id'; let id='';
+      const platform=(window.__jarvisNative&&window.__jarvisNative.platform)==='ios'?'ios':'android';
+      const key='jarvis_voice_device_id_'+platform; let id='';
       try{ id=localStorage.getItem(key)||''; }catch(e){}
-      if(!/^android:[A-Za-z0-9_.:-]{1,150}$/.test(id)){
-        id='android:'+Math.random().toString(36).slice(2)+Date.now().toString(36);
+      if(!new RegExp('^'+platform+':[A-Za-z0-9_.:-]{1,150}$').test(id)){
+        id=platform+':'+Math.random().toString(36).slice(2)+Date.now().toString(36);
         try{ localStorage.setItem(key,id); }catch(e){}
       }
       return id;
+    }
+    let nativeLiveState='stopped', nativeLiveStatus=null, nativeLiveSessionId='';
+    function nativeLivePlugin(){ const N=window.__jarvisNative; return N&&N.live?N.live:null; }
+    function nativeLivePlatform(){ const p=String(window.__jarvisNative&&window.__jarvisNative.platform||'').toLowerCase(); return p==='ios'?'ios':'android'; }
+    function nativeLiveActive(){ return ['starting','active','paused','reconnecting','stopping'].includes(nativeLiveState); }
+    function nativeLiveHubUrl(){
+      const raw=String(window.WEBVIEW_SERVER_URL||location.origin||'').replace(/\/$/,'');
+      if(!/^https?:\/\//i.test(raw)) throw new Error('O endereço do Hub não está disponível para o Live nativo.');
+      return raw;
+    }
+    function handleNativeLiveState(next){
+      const value=next&&typeof next==='object'?next:{};
+      nativeLiveStatus=Object.assign({},nativeLiveStatus||{},value);
+      if(value.liveSessionId)nativeLiveSessionId=String(value.liveSessionId);
+      nativeLiveState=String(value.state||nativeLiveState||'stopped');
+      const active=['starting','active','reconnecting'].includes(nativeLiveState), paused=nativeLiveState==='paused', visible=active||paused||nativeLiveState==='stopping';
+      if(!recording){
+        setMicVisual(active);
+        if(E.mic){
+          E.mic.setAttribute('aria-label',active?'Pausar conversa Live':paused?'Retomar conversa Live':'Falar agora');
+          E.mic.title=active?'Pausar a conversa Live':paused?'Retomar a conversa Live':'Iniciar conversa Live com áudio';
+        }
+      }
+      if(E.micCancel){
+        E.micCancel.classList.toggle('hidden',!visible);
+        E.micCancel.textContent='✕';
+        E.micCancel.title='Parar conversa Live';
+        E.micCancel.setAttribute('aria-label','Parar conversa Live');
+      }
+      if(conversationUI&&conversationUI.setRealtimeState)conversationUI.setRealtimeState(nativeLiveState==='stopped'?'off':nativeLiveState);
+      if(nativeLiveState==='active')status('listening','🎙️ Live ativo — fale naturalmente');
+      else if(nativeLiveState==='paused')status('','Live pausado');
+      else if(nativeLiveState==='starting'||nativeLiveState==='reconnecting')status('listening','🎙️ Conectando ao Live…');
+      else if(nativeLiveState==='error')status('');
+      else if(nativeLiveState==='stopped')status('');
+      if(value.errorCode&&nativeLiveState==='error')toast('Live: '+String(value.reason||value.errorCode));
+    }
+    function rejectNativeLiveOpenWaiter(requestId,error){
+      const item=nativeLiveOpenWaiters.get(requestId); if(!item)return false;
+      nativeLiveOpenWaiters.delete(requestId); clearTimeout(item.timer); item.reject(error instanceof Error?error:new Error(String(error||'Live indisponível'))); return true;
+    }
+    function handleNativeLiveFrame(m){
+      if(!m||typeof m.t!=='string'||!m.t.startsWith('live_'))return false;
+      if(m.t==='live_opened'){
+        const item=nativeLiveOpenWaiters.get(String(m.requestId||''));
+        if(item){ nativeLiveOpenWaiters.delete(String(m.requestId)); clearTimeout(item.timer); item.resolve(m); }
+        handleNativeLiveState({state:'starting',liveSessionId:m.liveSessionId,sessionId:m.sessionId,runnerId:m.runnerId});
+        return true;
+      }
+      if(m.t==='live_state'){
+        if(!nativeLiveSessionId||!m.liveSessionId||String(m.liveSessionId)===nativeLiveSessionId)handleNativeLiveState(m);
+        return true;
+      }
+      if(m.t==='live_status'){
+        if(m.state&&(!m.liveSessionId||!nativeLiveSessionId||String(m.liveSessionId)===nativeLiveSessionId))handleNativeLiveState(m);
+        return true;
+      }
+      if(m.t==='live_error'){
+        const requestId=String(m.requestId||'');
+        if(requestId&&rejectNativeLiveOpenWaiter(requestId,new Error(String(m.message||m.code||'Live indisponível'))))return true;
+        handleNativeLiveState({state:'error',liveSessionId:m.liveSessionId,errorCode:m.code,reason:m.message});
+        return true;
+      }
+      if(m.t==='live_control_ack'){
+        if(m.state)handleNativeLiveState({state:m.state,liveSessionId:m.liveSessionId});
+        return true;
+      }
+      return true;
+    }
+    async function startNativeLive(){
+      const N=window.__jarvisNative, plugin=nativeLivePlugin();
+      if(!N||!plugin){ toast('GPT Live nativo não está disponível nesta versão do app.'); return false; }
+      if(!authed){ toast('Aguarde a autenticação do Hub.'); return false; }
+      if(!currentSession){ toast('Abra uma sessão do Jarvis antes de iniciar o Live.'); return false; }
+      try{
+        const support=await (N.liveSupported?N.liveSupported():plugin.isSupported());
+        if(!support||support.supported===false){ toast('GPT Live indisponível: '+String(support&&support.reason||'este aparelho não suporta o recurso.')); return false; }
+        const requestId='live_open_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
+        const sessionId=currentSession, runnerId=sessionRunner(), deviceId=nativeVoiceStableId();
+        nativeLiveState='starting'; handleNativeLiveState({state:'starting',sessionId,runnerId});
+        const opened=await new Promise((resolve,reject)=>{
+          const timer=setTimeout(()=>{ nativeLiveOpenWaiters.delete(requestId); reject(new Error('Tempo esgotado ao abrir o GPT Live no Hub.')); },15000);
+          nativeLiveOpenWaiters.set(requestId,{resolve,reject,timer});
+          if(!tx({t:'live_open',requestId,deviceId,platform:nativeLivePlatform(),sessionId,runnerId})){
+            clearTimeout(timer); nativeLiveOpenWaiters.delete(requestId); reject(new Error('Hub desconectado.'));
+          }
+        });
+        nativeLiveSessionId=String(opened.liveSessionId||'');
+        const started=await (N.liveStart?N.liveStart({hubUrl:nativeLiveHubUrl(),liveSessionId:opened.liveSessionId,ticket:opened.ticket,resumeToken:opened.resumeToken,sessionId:opened.sessionId||sessionId,runnerId:opened.runnerId||runnerId}):plugin.start({hubUrl:nativeLiveHubUrl(),liveSessionId:opened.liveSessionId,ticket:opened.ticket,resumeToken:opened.resumeToken,sessionId:opened.sessionId||sessionId,runnerId:opened.runnerId||runnerId}));
+        handleNativeLiveState(started||{state:'starting',liveSessionId:nativeLiveSessionId,sessionId,runnerId});
+        return true;
+      }catch(e){
+        const message=String(e&&e.message||e||'não consegui iniciar o Live');
+        if(nativeLiveSessionId)tx({t:'live_control',liveSessionId:nativeLiveSessionId,command:'stop'});
+        handleNativeLiveState({state:'error',errorCode:'live_native_unavailable',reason:message});
+        toast('GPT Live: '+message);
+        return false;
+      }
+    }
+    async function toggleNativeLiveVoice(){
+      const N=window.__jarvisNative, plugin=nativeLivePlugin(); if(!N||!plugin){toast('GPT Live nativo indisponível.');return;}
+      try{
+        if(nativeLiveState==='active'||nativeLiveState==='reconnecting')handleNativeLiveState(await (N.livePause?N.livePause():plugin.pause()));
+        else if(nativeLiveState==='paused')handleNativeLiveState(await (N.liveResume?N.liveResume():plugin.resume()));
+        else if(nativeLiveState==='starting')toast('Aguarde a conexão do Live…');
+        else await startNativeLive();
+      }catch(e){ toast('GPT Live: '+String(e&&e.message||e)); }
+    }
+    async function stopNativeLive(){
+      const N=window.__jarvisNative, plugin=nativeLivePlugin(); if(!plugin||!nativeLiveActive())return;
+      try{ handleNativeLiveState(await (N.liveStop?N.liveStop():plugin.stop())); }catch(e){ toast('Não consegui parar o GPT Live: '+String(e&&e.message||e)); }
     }
     function stopNativeLeaseRenewal(){ if(nativeVoiceLeaseTimer){ clearInterval(nativeVoiceLeaseTimer); nativeVoiceLeaseTimer=null; } }
     function startNativeLeaseRenewal(){
@@ -6781,8 +6909,8 @@
     }
     async function registerNativeVoiceDevice(){
       const N=window.__jarvisNative;
-      if(!N||N.platform!=='android'||!authed)return false;
-      tx({t:'wake_hello',kind:'android',deviceId:nativeVoiceStableId(),label:'Android · app aberto',capabilities:{wake:!!N.wakeStart,capture:!!N.wakeStart,foregroundOnly:true,realtimeClient:false}});
+      if(!N||!['android','ios'].includes(N.platform)||!authed)return false;
+      if(N.platform==='android')tx({t:'wake_hello',kind:'android',deviceId:nativeVoiceStableId(),label:'Android · app aberto',capabilities:{wake:!!N.wakeStart,capture:!!N.wakeStart,foregroundOnly:true,realtimeClient:false,live:!!N.live}});
       return true;
     }
     async function sendNativeVoiceVisibility(visible){
@@ -7040,16 +7168,16 @@
       // Realtime is the default for conversation and session voice. The legacy recorder
       // remains available only when the user explicitly chooses "Ditado · preencher texto".
       if(conversationUI&&typeof conversationUI.mode==='function'&&conversationUI.mode()==='dictation'){ startRec(false); return; }
-      // Android manual mic remains push-to-talk through the Hub; never open a
-      // browser Realtime session from the APK.
-      if(window.__jarvisNative&&window.__jarvisNative.platform){ startRec(false); return; }
+      // Mobile uses the native GPT Live host. Its WebRTC media path stays native, which is what
+      // keeps the conversation alive after the WebView is backgrounded or the screen is locked.
+      if(window.__jarvisNative&&window.__jarvisNative.platform){ await toggleNativeLiveVoice(); return; }
       if(!realtimeClient){ toast('Realtime não está disponível nesta página.'); return; }
       try{ await realtimeClient.toggle(); }
       catch(e){ toast('Realtime indisponível: '+String(e&&e.message||e)); }
     }
     E.mic.onclick=()=>{ if(recording){ rec.stop(); } else void toggleRealtimeVoice(); };
     // Descartar: para a gravacao e NAO envia (comecei a falar besteira / sessao errada).
-    E.micCancel.onclick=()=>{ if(!recording||!rec)return; discardRec=true; try{rec.stop();}catch(e){} status(''); };
+    E.micCancel.onclick=()=>{ if(nativeLiveActive()&&!recording){ void stopNativeLive(); return; } if(!recording||!rec)return; discardRec=true; try{rec.stop();}catch(e){} status(''); };
 
     // ---------- composer / misc ----------
     E.speak.onclick=()=>{ speak=!speak; cfg.voice=speak; saveCfg(); setSpeakBtn(); if(!speak) stopTTS(); };   // mutar (🔇) também PARA o áudio que já está tocando
@@ -8532,7 +8660,7 @@
     window.addEventListener('pagehide', ()=>{ stashDraft(); });   // último recurso antes do unload/descarte
     // Radar de notícias (NEWS-00 N1): aba própria em news.js; só o dono vê o botão (updateOwnerUI).
     if(typeof createJarvisNews==='function'){ window.jarvisNewsUI=createJarvisNews({tx}); const nb=document.getElementById('newsBtn'); if(nb)nb.onclick=()=>{ closeSide(); window.jarvisNewsUI.open(); }; }
-    let conversationUI=createJarvisConversation({host:E.composer,tx,session:()=>currentSession,runner:sessionRunner,speak:()=>speak,online:()=>!!ws&&ws.readyState===1&&enteredConn,
+    conversationUI=createJarvisConversation({host:E.composer,tx,session:()=>currentSession,runner:sessionRunner,speak:()=>speak,online:()=>!!ws&&ws.readyState===1&&enteredConn,
       open:openSession,record:()=>startRec(false),stop:()=>{stopTTS();lastWasVoice=false;speechWinClosed();},
       settings:()=>{E.settingsBtn.click();settingsGoto('voz');},
       realtimeToggle:()=>toggleRealtimeVoice(),
