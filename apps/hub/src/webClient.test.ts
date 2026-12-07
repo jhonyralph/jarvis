@@ -91,6 +91,8 @@ interface ClientHandle {
   // Cartões de decisão: o estado do cartão aberto (para escolher e enviar como o usuário faria).
   askCard(): any;
   wakeListenerState(listener: any, enabled: boolean | null): { kind: string; online: number; active: number; mic: string };
+  nativeLiveHubUrl(): string;
+  wakeConfiguration(): { mode: string; model: string; phrase: string };
   settingsVisible(name: string, context: any): boolean;
   settingsControlVisible(name: string, context: any): boolean;
 }
@@ -140,9 +142,10 @@ function fakeEl(tag = "div"): any {
 }
 
 /** Load app.js into an isolated scope. `machine` seeds localStorage['jarvis_machine']. */
-function loadClient(opts: { machine?: string } = {}): ClientHandle {
+function loadClient(opts: { machine?: string; origin?: string; webviewServerUrl?: string; wakePhrase?: string } = {}): ClientHandle {
   const store: Record<string, string> = {};
   if (opts.machine) store["jarvis_machine"] = opts.machine;
+  if (opts.wakePhrase) store["jarvis"] = JSON.stringify({ wakePhrase: opts.wakePhrase });
 
   const sockets: FakeSocket[] = [];
   class FakeWebSocket {
@@ -176,7 +179,7 @@ function loadClient(opts: { machine?: string } = {}): ClientHandle {
   };
   const window: any = {
     addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
-    location: { protocol: "http:", host: "127.0.0.1:4577", hash: "", href: "http://127.0.0.1:4577/", origin: "http://127.0.0.1:4577" },
+    location: { protocol: "http:", host: "127.0.0.1:4577", hash: "", href: "http://127.0.0.1:4577/", origin: opts.origin || "http://127.0.0.1:4577" },
     // No serviceWorker/mediaDevices KEYS at all: app.js feature-detects with `'x' in navigator`, which
     // is true even for a key set to undefined — the stub has to be absent, not empty.
     navigator: { userAgent: "node", language: "pt-BR" },
@@ -185,6 +188,7 @@ function loadClient(opts: { machine?: string } = {}): ClientHandle {
     scrollTo() {}, alert() {}, confirm: () => true, atob: (s: string) => Buffer.from(s, "base64").toString("binary"),
     btoa: (s: string) => Buffer.from(s, "binary").toString("base64"),
   };
+  if (opts.webviewServerUrl) window.WEBVIEW_SERVER_URL = opts.webviewServerUrl;
   window.window = window;
 
   // The epilogue is what makes the internals observable — app.js exports nothing by design.
@@ -248,6 +252,8 @@ function loadClient(opts: { machine?: string } = {}): ClientHandle {
   treeNode: (path)=>{ const n=makeFolderNode(path,'raiz',0); toggleFolder(n); return n; },
   askCard: ()=>askActive,
   wakeListenerState: (listener,enabled)=>wakeListenerState(listener,enabled),
+  nativeLiveHubUrl: ()=>nativeLiveHubUrl(),
+  wakeConfiguration: ()=>({mode:cfg.wakeMode,model:cfg.wakeModel,phrase:cfg.wakePhrase}),
   settingsVisible: (name,context)=>isSettingsSectionVisible(settingsSectionMeta[name],context),
   settingsControlVisible: (name,context)=>settingsRuleVisible(settingsControlRules.find(rule=>rule.id===name),context),
 };`;
@@ -311,6 +317,16 @@ test("wake status distinguishes listener presence from active capture", () => {
   assert.equal(client.wakeListenerState({ online: 2, active: 0, connected: 0 }, true).kind, "waiting", "mais de um socket online continua sendo presença");
   assert.equal(client.wakeListenerState({ wakeRestarting: true }, false).kind, "disabled", "escuta desativada tem prioridade sobre reinício");
   assert.equal(client.wakeListenerState({ connected: 1, mic: "ok" }, true).kind, "active", "clientes legados continuam funcionando pelo alias connected");
+});
+
+test("native Live uses the page Hub origin before the injected WebView origin", () => {
+  const client = loadClient({ origin: "https://jarvis.example", webviewServerUrl: "http://localhost" });
+  assert.equal(client.nativeLiveHubUrl(), "https://jarvis.example");
+});
+
+test("configured PC wake phrase survives client bootstrap", () => {
+  const client = loadClient({ wakePhrase: "José" });
+  assert.deepEqual(client.wakeConfiguration(), { mode: "custom_stt", model: "jarvis", phrase: "José" });
 });
 
 test("settings registry applies owner, platform and Live context without persistence", () => {

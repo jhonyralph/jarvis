@@ -882,9 +882,12 @@ function saveSummaryCfg(): void { try { writeJsonAtomic(SUMMARY_FILE, summaryCfg
 // Voz ambiente (staging): política de escalada de modelo + modelos rápido/upgrade. Persistido.
 // escalate: "ask" (avisa e pede autorização por voz) | "auto" (sobe sozinho) | "<modelId>" (sobe pra esse).
 const VOICE_CFG_FILE = join(JARVIS_DIR, "voice-cfg.json");
-// There is one supported wake trigger. Older persisted values are accepted only
-// as migration aliases and are immediately normalized to the Portuguese-safe
-// bare trigger below; they never remain selectable in the UI or listener.
+// The listener keeps one compatibility model key, while custom_stt compares the configured phrase
+// through the Hub STT. Older persisted model values are accepted only as migration aliases; the
+// phrase itself remains user-configurable for the desktop listener.
+// `custom_stt` is the desktop detector: VAD finds a short speech segment and the Hub STT compares
+// its beginning with the configured phrase. The model id is kept as a compatibility key for old
+// clients/config files; the phrase itself is intentionally user-configurable in this mode.
 const WAKE_MODEL_CATALOG = { jarvis: { phrase: "Jarvis", android: true } } as const;
 const WAKE_MODEL_ALIASES: Record<string, string> = { hey_jarvis: "jarvis", jarvis: "jarvis" };
 const WAKE_MODE_CATALOG = { custom_stt: true } as const;
@@ -893,7 +896,9 @@ function normalizeWakeModel(value: unknown, fallback = "jarvis"): string {
   const migrated = WAKE_MODEL_ALIASES[key];
   return migrated && Object.prototype.hasOwnProperty.call(WAKE_MODEL_CATALOG, migrated) ? migrated : fallback;
 }
-function normalizeWakeMode(_value: unknown, fallback = "custom_stt"): string {
+function normalizeWakeMode(value: unknown, fallback = "custom_stt"): string {
+  const key = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (Object.prototype.hasOwnProperty.call(WAKE_MODE_CATALOG, key)) return key;
   return Object.prototype.hasOwnProperty.call(WAKE_MODE_CATALOG, fallback) ? fallback : "custom_stt";
 }
 function normalizeWakePhrase(value: unknown): string {
@@ -903,7 +908,9 @@ function wakeModelPhrase(value: unknown): string {
   const key = normalizeWakeModel(value) as keyof typeof WAKE_MODEL_CATALOG;
   return WAKE_MODEL_CATALOG[key].phrase;
 }
-function wakePhraseFor(_mode: unknown, _model: unknown, _phrase: unknown): string { return "Jarvis"; }
+function wakePhraseFor(_mode: unknown, model: unknown, phrase: unknown): string {
+  return normalizeWakePhrase(phrase) || wakeModelPhrase(model);
+}
 const voiceCfg: { agent: string; model?: string; effort?: string; fastMode?: boolean; escalate: string; fastModel: string; fastEffort: string; upgradeModel: string; upgradeEffort: string; relevance: string; gate?: boolean; threshold?: number; voice?: string; wake?: boolean; wakeModel?: string; wakeMode?: string; wakePhrase?: string; listen?: unknown; gateLevel?: string; correctBelow?: number; devices?: { input: string; output: string }; audio?: unknown } = (() => {
   // relevance: "on" (padrão — filtra falas que não são comando/relacionadas antes de despachar) | "off".
   const d = { agent: process.env.JARVIS_WAKE_AGENT || DEFAULT_AGENT, model: process.env.JARVIS_WAKE_MODEL || undefined, effort: process.env.JARVIS_WAKE_EFFORT || undefined, fastMode: process.env.JARVIS_VOICE_FAST_MODE === "1", escalate: "ask", fastModel: process.env.JARVIS_VOICE_FAST_MODEL || "haiku", fastEffort: "low", upgradeModel: process.env.JARVIS_VOICE_UPGRADE_MODEL || "opus", upgradeEffort: "high", relevance: (process.env.JARVIS_VOICE_RELEVANCE || "on"), wakeModel: "jarvis", wakeMode: "custom_stt", wakePhrase: "Jarvis" };
@@ -911,12 +918,17 @@ const voiceCfg: { agent: string; model?: string; effort?: string; fastMode?: boo
     mkdirSync(JARVIS_DIR, { recursive: true });
     const saved = JSON.parse(readFileSync(VOICE_CFG_FILE, "utf8"));
     const merged = { ...d, ...saved };
-    return { ...merged, wakeModel: "jarvis", wakeMode: "custom_stt", wakePhrase: "Jarvis" };
+    return {
+      ...merged,
+      wakeModel: normalizeWakeModel(merged.wakeModel),
+      wakeMode: normalizeWakeMode(merged.wakeMode),
+      wakePhrase: normalizeWakePhrase(merged.wakePhrase) || "Jarvis",
+    };
   } catch { return d; }
 })();
-voiceCfg.wakeModel = "jarvis";
-voiceCfg.wakeMode = "custom_stt";
-voiceCfg.wakePhrase = "Jarvis";
+voiceCfg.wakeModel = normalizeWakeModel(voiceCfg.wakeModel);
+voiceCfg.wakeMode = normalizeWakeMode(voiceCfg.wakeMode);
+voiceCfg.wakePhrase = normalizeWakePhrase(voiceCfg.wakePhrase) || "Jarvis";
 function saveVoiceCfg(): void { try { writeJsonAtomic(VOICE_CFG_FILE, voiceCfg, { pretty: true }); } catch { /* ignore */ } }
 const VOICE_OWNERSHIP_FILE = join(JARVIS_DIR, "voice-ownership.json");
 const voiceOwnership = new VoiceOwnershipController({
@@ -8082,21 +8094,25 @@ async function handleVoiceStageMsg(ws: WebSocket, msg: any): Promise<boolean> {
     if (typeof msg.correctBelow === "number" && msg.correctBelow >= 0 && msg.correctBelow <= 1) voiceCfg.correctBelow = msg.correctBelow;
     if (msg.audio && typeof msg.audio === "object") { voiceCfg.audio = normalizeAudioRetention(msg.audio); sweepVoiceAudio(); }
     if (msg.wakeModel !== undefined || msg.wakeMode !== undefined || msg.wakePhrase !== undefined) {
-      const requestedModel = typeof msg.wakeModel === "string" ? msg.wakeModel.trim().toLowerCase() : "";
-      const requestedPhrase = normalizeWakePhrase(msg.wakePhrase);
-      const phraseIsJarvis = !requestedPhrase || requestedPhrase.toLocaleLowerCase().replace(/^hey\s+/, "") === "jarvis";
-      if (requestedModel && !Object.prototype.hasOwnProperty.call(WAKE_MODEL_ALIASES, requestedModel)) {
-        send(ws, { t: "error", message: "O único gatilho disponível é Jarvis." }); return true;
+      const requestedModel = typeof msg.wakeModel === "string" && msg.wakeModel.trim()
+        ? msg.wakeModel.trim().toLowerCase()
+        : voiceCfg.wakeModel || "jarvis";
+      const requestedMode = normalizeWakeMode(msg.wakeMode, voiceCfg.wakeMode || "custom_stt");
+      const requestedPhrase = typeof msg.wakePhrase === "string"
+        ? normalizeWakePhrase(msg.wakePhrase)
+        : normalizeWakePhrase(voiceCfg.wakePhrase) || "Jarvis";
+      if (!Object.prototype.hasOwnProperty.call(WAKE_MODEL_ALIASES, requestedModel)) {
+        send(ws, { t: "error", message: "Modelo de gatilho não disponível neste listener." }); return true;
       }
-      if (!phraseIsJarvis) {
-        send(ws, { t: "error", message: "O único gatilho disponível é Jarvis." }); return true;
+      if (requestedMode !== "custom_stt") {
+        send(ws, { t: "error", message: "Modo de gatilho não disponível neste listener." }); return true;
       }
-      // Canonical migration: old clients/configurations that sent Hey Jarvis,
-      // model or another custom phrase are never allowed to reintroduce a second
-      // trigger. The listener always receives the Portuguese bare phrase.
-      voiceCfg.wakeModel = "jarvis";
-      voiceCfg.wakeMode = "custom_stt";
-      voiceCfg.wakePhrase = "Jarvis";
+      if (!requestedPhrase) {
+        send(ws, { t: "error", message: "O gatilho não pode ficar vazio." }); return true;
+      }
+      voiceCfg.wakeModel = normalizeWakeModel(requestedModel);
+      voiceCfg.wakeMode = requestedMode;
+      voiceCfg.wakePhrase = requestedPhrase;
     }
     saveVoiceCfg(); send(ws, { t: "voice_cfg", cfg: { ...voiceCfg } });
     for (const listener of wakeRegisteredSockets) send(listener, { t: "voice_cfg", cfg: listenerVoiceCfg() });

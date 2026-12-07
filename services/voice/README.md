@@ -91,7 +91,7 @@ Windows/Linux com NVIDIA têm o caminho de GPU (ver **Hardware e arquitetura**).
 ## Wake trigger + GPT Realtime (working, machine-side)
 
 `wake_listener.py` runs on the Hub machine (native, no phone battery). It uses local VAD plus the Hub's
-Portuguese STT to recognize only the bare **Jarvis** trigger, captures the following utterance, and
+Portuguese STT to compare the beginning of each speech segment with the configured trigger, captures the following utterance, and
 opens a GPT Realtime WebSocket turn. Realtime audio is PCM16 mono at 24 kHz; a `jarvis_request` tool
 call is routed back through the Hub, so tasks, history and approvals keep the existing behavior. The
 returned PCM audio is sent back to the Hub as WAV and enters the same central TTS queue as every other
@@ -103,10 +103,12 @@ npm run install:voice                     # local VAD/STT + sounddevice + Hub/Re
 python wake_listener.py                   # Hub must be running (ws://127.0.0.1:4577)
 ```
 
-Say **"Jarvis"** (without “Hey”) followed by the request. The trigger is intentionally not editable:
-`José`, `Maria`, `Leo`, `Hey Jarvis`, and arbitrary custom phrases are rejected. Portuguese STT
-variants that commonly represent the same pronunciation — `Javis`, `Jervis`, `Djarvis`, `Charvis`
-and `Jarves` — are accepted only as recognition variants of Jarvis. The chat microphone is a separate
+By default, say **"Jarvis"** followed by the request. In **Configuração → Voz**, the owner can change
+the PC phrase; the listener uses `custom_stt` (VAD + Hub STT), so a custom phrase changes the PC
+listener immediately after it receives the updated `voice_cfg`. For the default one-word phrase,
+common Portuguese STT variants — `Javis`, `Jervis`, `Djarvis`, `Charvis` and `Jarves` — remain accepted.
+The Android APK is a separate native path and its current ONNX model only detects **"Hey Jarvis"**;
+changing the PC phrase does not train or replace that model. The chat microphone is a separate
 foreground action: clicking it starts/stops the same manual voice path in the browser or APK; it does
 not create another always-on listener.
 

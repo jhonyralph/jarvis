@@ -52,9 +52,9 @@ VOICE_DEVICE_ID = os.environ.get("JARVIS_VOICE_DEVICE_ID", "").strip() or f"desk
 VOICE_DEVICE_LABEL = os.environ.get("JARVIS_VOICE_DEVICE_LABEL", "").strip() or socket.gethostname()
 VOICE_AUTH_TOKEN = os.environ.get("JARVIS_VOICE_TOKEN", "").strip()
 
-# O gatilho é deliberadamente único. Não existe um modelo universal confiável
-# para nomes arbitrários; VAD + STT local valida “Jarvis” em português e evita
-# que uma configuração antiga (“Hey Jarvis”, Alexa, José...) altere o contrato.
+# O listener de computador usa VAD + STT para comparar a frase configurada. O modelo id continua
+# existindo como chave de compatibilidade para clientes antigos; no modo custom_stt a frase é o dado
+# efetivamente usado pelo detector.
 _WAKE_MODEL_CATALOG = {"jarvis": "Jarvis"}
 _WAKE_MODEL_ALIASES = {"jarvis": "jarvis", "hey_jarvis": "jarvis"}
 _WAKE_MODE_CATALOG = {"custom_stt"}
@@ -125,11 +125,11 @@ SESSION = os.environ.get("JARVIS_WAKE_SESSION", "voice")
 # persistido e sobrevive ao restart do supervisor.
 _FIXED_WAKE_MODEL = _valid_wake_model(os.environ.get("JARVIS_WAKE_MODEL"), "")
 WAKE_NAME = "jarvis"
-WAKE_FILE = None  # custom ONNX triggers are intentionally disabled; the supported trigger is Jarvis.
+WAKE_FILE = None  # custom_stt does not require a separate ONNX wake-word model.
 _ENV_WAKE_MODE = _valid_wake_mode(os.environ.get("JARVIS_WAKE_MODE"), "")
 _ENV_WAKE_PHRASE = _normalize_wake_phrase(os.environ.get("JARVIS_WAKE_PHRASE"))
-WAKE_MODE = "custom_stt"
-WAKE_PHRASE = "Jarvis"
+WAKE_MODE = _ENV_WAKE_MODE or _persisted_wake_mode() or "custom_stt"
+WAKE_PHRASE = _ENV_WAKE_PHRASE or _persisted_wake_phrase() or "Jarvis"
 THRESHOLD = float(os.environ.get("JARVIS_WAKE_THRESHOLD", "0.5"))
 LANG = os.environ.get("JARVIS_WAKE_LANG", "pt")
 GATE = os.environ.get("JARVIS_WAKE_GATE", "0") == "1"  # reject utterances from unknown voices
@@ -217,7 +217,11 @@ CLIP_DIR = os.path.join(os.environ.get("JARVIS_HOME") or os.path.expanduser("~")
 # "Jar vis". Prefixo restrito de proposito: "Paris", "garis", "jardim" e "Travis" NAO passam.
 _WAKE_WORD_RX = re.compile(r"^(dj|j|g|ch|x|y|h)?[aeiy]h?r?[vbw][iey]+[sz]?$")
 def wake_phrase(model: str | None = None, mode: str | None = None, phrase: str | None = None) -> str:
-    return "Jarvis"
+    resolved_mode = _valid_wake_mode(mode or WAKE_MODE, WAKE_MODE)
+    if resolved_mode == "custom_stt":
+        return _normalize_wake_phrase(phrase) or WAKE_PHRASE or "Jarvis"
+    resolved_model = _valid_wake_model(model or WAKE_NAME, WAKE_NAME)
+    return _WAKE_MODEL_CATALOG.get(resolved_model, WAKE_PHRASE or "Jarvis")
 
 
 def _speech_tokens(text: str) -> list[str]:
@@ -250,7 +254,7 @@ def custom_phrase_has_command(text: str, phrase: str) -> bool:
 
 def heard_wake_word(text: str, model: str | None = None, phrase: str | None = None, mode: str | None = None) -> bool:
     """O texto transcrito do trecho do disparo contém a palavra configurada?"""
-    return heard_custom_phrase(text, "Jarvis")
+    return heard_custom_phrase(text, wake_phrase(model, mode, phrase))
 
 
 # Entradas que NAO sao microfone: loopback do som do PC (o Jarvis se acordaria com um video dizendo
@@ -429,9 +433,9 @@ def start_ws():
             selected_session = cfg.get("sessionId")
             _voice_target["sessionId"] = selected_session.strip() if isinstance(selected_session, str) and selected_session.strip() else SESSION
             _voice_target["policy"] = str(cfg.get("targetPolicy") or "selected_runner_only")
-            requested_model = "jarvis"
-            requested_mode = "custom_stt"
-            requested_phrase = "Jarvis"
+            requested_model = _valid_wake_model(cfg.get("wakeModel"), WAKE_NAME) or WAKE_NAME
+            requested_mode = _valid_wake_mode(cfg.get("wakeMode"), WAKE_MODE)
+            requested_phrase = _normalize_wake_phrase(cfg.get("wakePhrase")) or "Jarvis"
             if requested_mode and requested_mode != WAKE_MODE and not _FIXED_WAKE_MODEL and not WAKE_FILE:
                 _wake_model_change = {"mode": requested_mode, "model": requested_model or WAKE_NAME, "phrase": requested_phrase}
             elif requested_mode == "custom_stt" and requested_phrase != WAKE_PHRASE and not _FIXED_WAKE_MODEL and not WAKE_FILE:

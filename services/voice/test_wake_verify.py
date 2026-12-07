@@ -62,7 +62,7 @@ class HeardWakeWordTest(unittest.TestCase):
     def test_aceita_como_o_whisper_escreve_jarvis(self):
         for text in ["Jarvis", "Jarvis.", "Javis", "Jervis", "Djarvis", "Charvis", "Jarves", "JARVIS!"]:
             with self.subTest(text=text):
-                self.assertTrue(wl.heard_wake_word(text))
+                self.assertTrue(wl.heard_wake_word(text, mode="custom_stt", phrase="Jarvis"))
 
     def test_recusa_ruido_e_palavras_parecidas(self):
         for text in ["", "Obrigado.", "Legendas pela comunidade Amara.org", "Paris", "os garis passaram",
@@ -70,16 +70,16 @@ class HeardWakeWordTest(unittest.TestCase):
                      "Javé é o nome de Deus", "Já vê, é o nome de Deus", "Hey Jarvis", "Hey, Jarvis", "José",
                      "Maria", "Leo", "Alexa, apaga a luz"]:
             with self.subTest(text=text):
-                self.assertFalse(wl.heard_wake_word(text))
+                self.assertFalse(wl.heard_wake_word(text, mode="custom_stt", phrase="Jarvis"))
 
-    def test_apenas_jarvis_e_o_gatilho_canonico(self):
+    def test_a_frase_configurada_e_o_gatilho_canonico(self):
         original = (wl.WAKE_MODE, wl.WAKE_PHRASE)
         try:
-            wl.WAKE_MODE, wl.WAKE_PHRASE = "custom_stt", "Jarvis"
-            self.assertTrue(wl.heard_wake_word("Jarvis", mode="custom_stt", phrase="Jarvis"))
-            self.assertFalse(wl.heard_wake_word("José", mode="custom_stt", phrase="José"))
-            self.assertFalse(wl.heard_wake_word("Maria, abra a agenda", mode="custom_stt", phrase="Maria"))
-            self.assertFalse(wl.heard_wake_word("Leo", mode="custom_stt", phrase="Leo"))
+            wl.WAKE_MODE, wl.WAKE_PHRASE = "custom_stt", "José"
+            self.assertTrue(wl.heard_wake_word("José", mode="custom_stt", phrase="José"))
+            self.assertTrue(wl.heard_wake_word("José, abra a agenda", mode="custom_stt", phrase="José"))
+            self.assertFalse(wl.heard_wake_word("Maria, abra a agenda", mode="custom_stt", phrase="José"))
+            self.assertTrue(wl.heard_wake_word("Bom dia Jarvis", mode="custom_stt", phrase="Bom dia Jarvis"))
         finally:
             wl.WAKE_MODE, wl.WAKE_PHRASE = original
 
@@ -94,14 +94,19 @@ class HeardWakeWordTest(unittest.TestCase):
 class VerifyWakeTest(unittest.TestCase):
     def setUp(self):
         self._orig = {k: getattr(wl, k) for k in ("VERIFY", "VERIFY_TIMEOUT", "CUSTOM_VERIFY_TIMEOUT", "WAKE_MODE", "WAKE_PHRASE")}
+        self._orig_state = {k: wl.state.get(k) for k in ("armed", "hubEnabled")}
         wl.VERIFY = "enforce"
         wl.VERIFY_TIMEOUT = 0.5
         wl.CUSTOM_VERIFY_TIMEOUT = 0.5
+        wl.WAKE_MODE, wl.WAKE_PHRASE = "custom_stt", "Jarvis"
+        wl.state["armed"] = True
+        wl.state["hubEnabled"] = True
         self.clip = np.zeros(wl.SR, dtype=np.int16)
 
     def tearDown(self):
         for k, v in self._orig.items():
             setattr(wl, k, v)
+        wl.state.update(self._orig_state)
 
     def test_jarvis_confirma_mesmo_com_verify_desligado(self):
         wl.WAKE_MODE, wl.WAKE_PHRASE = "custom_stt", "Jarvis"

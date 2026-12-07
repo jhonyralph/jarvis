@@ -35,6 +35,10 @@ and these native controls remain available on the Hub without being injected int
 4. Minimize or lock the phone to stop the listener. Reopen the app to start it again when the mode is
    still enabled. The microphone button remains available as explicit push-to-talk.
 
+The phrase configured for the PC listener is independent from this APK. The current Android asset is
+the native **Hey Jarvis** ONNX model; if the shared PC phrase is changed to another value, the APK
+reports that it cannot arm that phrase instead of silently treating the custom text as Hey Jarvis.
+
 ## Sending a listening diagnostic
 
 If the listener still appears to turn on and off or produces a repeated sound, use the bounded native
