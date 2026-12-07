@@ -1,3 +1,10 @@
+## [0.62.2](https://github.com/jhonyralph/jarvis/compare/v0.62.1...v0.62.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **hub:** clarify listener status and settings context ([ab578fe](https://github.com/jhonyralph/jarvis/commit/ab578fe3ca50d3e54e7ccb0022da7f05e064d3fc))
+
 ## [0.62.1](https://github.com/jhonyralph/jarvis/compare/v0.62.0...v0.62.1) (2026-12-07)
 
 
