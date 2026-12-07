@@ -23,9 +23,9 @@ const IS_WIN = process.platform === "win32";
 const ACTIONS = {
   setup: { win: "jarvis-setup.ps1", unix: "jarvis-setup.sh", help: "instalação guiada (deps, config, autostart, claim code)" },
   doctor: { win: "jarvis-doctor.ps1", unix: "jarvis-doctor.sh", help: "diagnóstico do ambiente (somente leitura)" },
-  // No Windows quem registra o Hub como serviço é o install-autostart (tarefa agendada JarvisHub);
+  // No Windows quem registra o Hub e a escuta local é o install-autostart (tarefas JarvisHub + JarvisWake);
   // no Unix o papel equivalente é do install-hub.
-  "install-hub": { win: "install-autostart.ps1", unix: "install-hub.sh", help: "instala esta máquina como Hub (autostart)" },
+  "install-hub": { win: "install-autostart.ps1", unix: "install-hub.sh", help: "instala esta máquina como Hub (autostart + listener de escuta no Windows)" },
   "install-runner": { win: "install-runner.ps1", unix: "install-runner.sh", help: "instala esta máquina como runner" },
   "install-desktop": { win: "install-desktop.ps1", unix: "install-desktop.sh", help: "instala/roda o cliente desktop (Electron)" },
   // Antes NÃO havia ação nenhuma de voz: a instalação era um `pip install -r` copiado da doc, que

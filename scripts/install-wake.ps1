@@ -36,9 +36,22 @@ $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -Ru
 
 # A instancia antiga (com janela) precisa sair, senao IgnoreNew mantem ela de pe.
 try { Stop-ScheduledTask -TaskName 'JarvisWake' -ErrorAction Stop } catch { <# nao instalada ou parada #> }
-Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
-  Where-Object { $_.CommandLine -and $_.CommandLine -match 'wake_listener\.py' } |
-  ForEach-Object { Write-Host "Encerrando listener antigo (pid $($_.ProcessId))" -ForegroundColor Yellow; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+$stopDeadline = (Get-Date).AddSeconds(10)
+do {
+  # Stop-ScheduledTask e assincrono: sem drenar a arvore, Start-ScheduledTask abaixo pode ser um
+  # no-op por causa de MultipleInstances=IgnoreNew e o listener so volta no proximo gatilho.
+  $oldWake = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+    Where-Object {
+      $_.CommandLine -and
+        (($_.CommandLine -match 'start-wake\.ps1') -or ($_.CommandLine -match 'wake_listener\.py'))
+    })
+  foreach ($proc in $oldWake) {
+    Write-Host "Encerrando listener antigo (pid $($proc.ProcessId))" -ForegroundColor Yellow
+    Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+  }
+  if (-not $oldWake) { break }
+  Start-Sleep -Milliseconds 250
+} while ((Get-Date) -lt $stopDeadline)
 
 Register-ScheduledTask -TaskName 'JarvisWake' `
   -Description 'Listener local do "Jarvis" (services/voice/wake_listener.py), sem janela, religado a cada 5 min se cair.' `
@@ -47,8 +60,22 @@ Write-Host 'OK: tarefa "JarvisWake" registrada (logon + verificacao a cada 5 min
 
 if (-not $NoStart) {
   Start-ScheduledTask -TaskName 'JarvisWake'
-  Start-Sleep -Seconds 8
-  $alive = Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'wake_listener\.py' }
+  # A primeira importacao de numpy/openwakeword pode demorar mais que a janela de 8s, principalmente
+  # depois de um update. Espere alguns ciclos sem transformar um listener apenas lento em falso alerta.
+  $deadline = (Get-Date).AddSeconds(30)
+  do {
+    Start-Sleep -Seconds 2
+    $alive = Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+      Where-Object { $_.CommandLine -and $_.CommandLine -match 'wake_listener\.py' }
+    if ($alive) { break }
+  } while ((Get-Date) -lt $deadline)
   if ($alive) { Write-Host "Listener no ar (pid $($alive.ProcessId -join ', ')). Estado do microfone: Ajustes > Voz, ou ~/.jarvis/wake.log" -ForegroundColor Green }
-  else { Write-Host 'Listener ainda nao apareceu - veja ~/.jarvis/wake.log' -ForegroundColor Yellow }
+  else {
+    $state = (Get-ScheduledTask -TaskName 'JarvisWake' -ErrorAction SilentlyContinue).State
+    if ($state -eq 'Running') {
+      Write-Host 'Tarefa JarvisWake iniciada; listener ainda esta carregando. Veja ~/.jarvis/wake.log se nao conectar.' -ForegroundColor Yellow
+    } else {
+      Write-Host 'Listener ainda nao apareceu - veja ~/.jarvis/wake.log' -ForegroundColor Yellow
+    }
+  }
 }

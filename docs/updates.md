@@ -66,6 +66,12 @@ it, optionally to **all machines** at once.
   same checkout concurrently. Clean-but-divergent local commits are refused just
   like an uncommitted dirty tree.
 
+On Windows, restarting the Hub after an update also reconciles the local `JarvisWake` scheduled task.
+This keeps older Hub installations from missing the PC listener after they receive a new checkout; the
+listener remains a separate interactive task because the Hub service cannot open the microphone from
+session 0. The Electron desktop installer is still a client-only installer and does not install a Hub
+listener on runner/client machines.
+
 ## From the UI
 
 Settings → **Atualização**:

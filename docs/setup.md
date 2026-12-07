@@ -59,8 +59,12 @@ Get the code onto it (clone / pack / copy), then:
 
 | OS | Install the Hub (autostart) |
 |----|------------------------------|
-| **Windows** | `.\scripts\install-autostart.ps1` (registers the `JarvisHub` scheduled task) |
+| **Windows** | `.\scripts\install-autostart.ps1` (registers the `JarvisHub` and local `JarvisWake` scheduled tasks) |
 | **macOS / Linux** | `./scripts/install-hub.sh` (launchd / systemd `--user`) |
+
+On Windows, the same Hub installer also registers and starts `JarvisWake`, the local microphone
+listener. It stays in a separate interactive task because the Hub service itself must not open the
+microphone from session 0. The listener is installed only on the Hub host, never on runners.
 
 The Hub comes up on port **4577**, bound to all interfaces (so Tailscale reaches
 it). Expose it how you like — e.g. Tailscale: `tailscale serve --bg http://127.0.0.1:4577`

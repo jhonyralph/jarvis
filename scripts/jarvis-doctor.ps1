@@ -113,6 +113,24 @@ try {
   else { Warn "Tarefa de autostart '$taskName' não registrada." 'Rode scripts\install-autostart.ps1 (hub) ou install-runner.ps1 (runner).' }
 } catch { Warn "Não consegui checar a tarefa '$taskName'." }
 
+# O Hub e o listener ocupam tarefas/processos diferentes: o primeiro pode estar saudável enquanto a
+# escuta nunca foi instalada. Diagnosticar isso aqui evita depender apenas do aviso da UI.
+if ($Role -eq 'hub') {
+  try {
+    $wakeTask = Get-ScheduledTask -TaskName 'JarvisWake' -ErrorAction SilentlyContinue
+    if (-not $wakeTask) {
+      Warn 'Tarefa de autostart JarvisWake não registrada.' 'Rode scripts\install-wake.ps1 (o instalador do Hub já faz isso automaticamente).'
+    } elseif ($wakeTask.State -eq 'Disabled') {
+      Warn "Tarefa 'JarvisWake' está desabilitada." 'Rode scripts\install-wake.ps1 para reativar e iniciar o listener.'
+    } else {
+      $wakeProc = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and $_.CommandLine -match 'wake_listener\.py' })
+      if ($wakeProc.Count -gt 0) { Pass "Tarefa 'JarvisWake' registrada e listener em execução" }
+      else { Warn "Tarefa 'JarvisWake' registrada, mas o listener não está em execução." 'Rode scripts\install-wake.ps1 e veja ~/.jarvis/wake.log.' }
+    }
+  } catch { Warn 'Não consegui checar o listener JarvisWake.' 'Rode scripts\install-wake.ps1 manualmente.' }
+}
+
 # 9) Voz (opcional; só no Hub)
 if ($Role -eq 'hub') {
   $py = if ($env:JARVIS_PYTHON) { $env:JARVIS_PYTHON } else { 'python' }

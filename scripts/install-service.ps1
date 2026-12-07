@@ -246,6 +246,26 @@ if (-not $ok) {
 Set-Service $SVC_HUB -StartupType Automatic
 if ($taskHub) { Disable-ScheduledTask -TaskName $SVC_HUB | Out-Null; Write-Host 'tarefa agendada JarvisHub desativada (o servico assumiu).' }
 
+# O Hub usa o SCM, mas a escuta precisa continuar em uma tarefa da sessão interativa do usuário para
+# acessar o microfone. A migração para serviço não pode deixar essa segunda parte como instalação
+# manual: sem ela o Hub sobe normalmente e a UI acusa que o listener do PC está desconectado.
+$wakeInstaller = Join-Path $root 'scripts\install-wake.ps1'
+if (Test-Path $wakeInstaller) {
+  Write-Host ''
+  Write-Host 'Instalando listener local (JarvisWake)...' -ForegroundColor Cyan
+  try {
+    & $wakeInstaller
+    Write-Host 'listener local instalado.' -ForegroundColor Green
+  } catch {
+    # Não desfazer uma migração de Hub saudável por uma falha opcional de áudio. O erro fica visível e
+    # o comando de correção é reproduzível; o doctor também acusa a ausência da tarefa.
+    Write-Host "AVISO: não consegui instalar o listener local: $($_.Exception.Message)" -ForegroundColor Yellow
+    Write-Host '       Rode depois: powershell -ExecutionPolicy Bypass -File scripts\install-wake.ps1' -ForegroundColor DarkGray
+  }
+} else {
+  Write-Host 'AVISO: scripts\install-wake.ps1 não encontrado; JarvisWake não foi instalado.' -ForegroundColor Yellow
+}
+
 if ($Runner) {
   Write-Host ''
   Write-Host "criando servico $SVC_RUN..."

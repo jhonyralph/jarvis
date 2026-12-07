@@ -2,7 +2,7 @@
   jarvis-setup.ps1 — guided first-run for a Jarvis HUB (Windows).
 
   A thin orchestrator over the pieces that already exist (it does NOT reinvent OS specifics):
-    deps (npm install) -> hub.env -> autostart service (install-autostart.ps1) -> start -> wait
+    deps (npm install) -> hub.env -> autostart + PC wake listener (install-autostart.ps1) -> start -> wait
     for /health -> show the CLAIM CODE + phone instructions -> final doctor verdict.
 
   Idempotent: keeps an existing hub.env, and re-registering the service will restart a running Hub.
@@ -50,8 +50,8 @@ else {
   Write-Host "  hub.env criado (agent=$Agent, porta=$Port)." -ForegroundColor Green
 }
 
-# 4) Autostart (delega ao script que já sabe registrar a Task corretamente)
-Step 'Serviço de autostart (JarvisHub)'
+# 4) Autostart (Hub + listener local; o script registra as duas Tasks corretamente)
+Step 'Serviço de autostart (JarvisHub + JarvisWake)'
 & (Join-Path $PSScriptRoot 'install-autostart.ps1')
 
 # 5) Sobe + espera o /health

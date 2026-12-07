@@ -184,6 +184,48 @@ function Import-HubEnv {
   $env:JARVIS_CWD = $root
 }
 
+# A atualização do Hub troca o checkout e reinicia este launcher, mas não passa novamente pelo
+# instalador. Reconcilie a tarefa do listener nesse ponto para que uma instalação antiga (ou uma
+# tarefa removida) se recupere sozinha no próximo boot. O listener continua separado porque precisa
+# da sessão interativa do usuário; o Hub não deve abrir o microfone dentro do processo do serviço.
+function Ensure-WakeListenerTask {
+  $wakeInstaller = Join-Path $root 'scripts\install-wake.ps1'
+  $wakeScript = Join-Path $root 'scripts\start-wake.ps1'
+  if (-not (Test-Path $wakeInstaller) -or -not (Test-Path $wakeScript)) {
+    Log 'install-wake.ps1/start-wake.ps1 ausente — listener local não pode ser reconciliado'
+    return
+  }
+  try {
+    $task = Get-ScheduledTask -TaskName 'JarvisWake' -ErrorAction SilentlyContinue
+    $actionText = if ($task) { ($task.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ' ' } else { '' }
+    $expected = [regex]::Escape($wakeScript)
+    $valid = $task -and $task.State -ne 'Disabled' -and $actionText -match 'conhost\.exe' -and $actionText -match $expected
+    if ($valid) {
+      if ($task.State -ne 'Running') {
+        try {
+          Start-ScheduledTask -TaskName 'JarvisWake' -ErrorAction Stop
+          Log 'JarvisWake ja estava registrada, mas parada — tarefa iniciada pelo launcher'
+        } catch {
+          Log "JarvisWake registrada, mas nao consegui inicia-la: $($_.Exception.Message)"
+        }
+      }
+      return
+    }
+
+    Log 'JarvisWake ausente ou desatualizada — executando install-wake.ps1'
+    $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $wakeInstaller
+    if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { Log "install-wake.ps1 terminou com código $LASTEXITCODE" }
+    else { Log 'JarvisWake reconciliada pelo launcher' }
+  } catch {
+    # Não derrubar o Hub por um problema de Task Scheduler/áudio; o doctor e o log deixam a correção
+    # acionável para o operador.
+    Log "falha ao reconciliar JarvisWake: $($_.Exception.Message)"
+  }
+}
+
+Ensure-WakeListenerTask
+
 Set-Location $hub
 # Chama o tsx direto pelo node em vez de `npm.cmd start`: npm no Windows é batch, e batch faz
 # nascer um cmd.exe intermediário — um console a mais pra manter escondido, por nada. Fallback

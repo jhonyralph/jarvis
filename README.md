@@ -137,12 +137,14 @@ sh scripts/install-hub.sh
 ```powershell
 # Windows
 npm install
-powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1
+powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1                    # registra JarvisHub + JarvisWake no host do Hub
 Start-ScheduledTask -TaskName JarvisHub
 ```
 
-This installs dependencies, writes `~/.jarvis/hub.env`, and registers a service
-that starts the Hub at logon and brings it back if it dies. The UI is on
+This installs dependencies, writes `~/.jarvis/hub.env`, and registers the Hub plus the local
+`JarvisWake` microphone listener. The listener stays in a separate interactive task (it is installed
+only on the Hub host, never on runners). The Hub autostart task starts at logon
+and brings the Hub back if it dies. The UI is on
 **http://localhost:4577**.
 
 Not sure a machine is set up right? Run the read-only doctor — it checks the
