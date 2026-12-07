@@ -135,7 +135,7 @@ test("Android normal usa o lease único e não volta a escutar enquanto o app es
       const retryOfferPromise = nextFrame(android, (frame) => frame.t === "voice_lease_offer");
       android.send(JSON.stringify({ t: "wake_hello", kind: "android", deviceId: "android:test-phone", label: "Telefone de teste", capabilities: { wake: true, capture: true, foregroundOnly: true, realtimeClient: false } }));
       const retryOffer = await retryOfferPromise;
-      const activePromise = nextFrame(android, (frame) => frame.t === "wake_state" && frame.listener?.connected === 1 && frame.ownership?.activeLease?.state === "active");
+      const activePromise = nextFrame(android, (frame) => frame.t === "wake_state" && frame.listener?.online === 1 && frame.listener?.active === 1 && frame.listener?.connected === 1 && frame.ownership?.activeLease?.state === "active");
       android.send(JSON.stringify({ t: "voice_lease_ack", leaseId: retryOffer.lease.leaseId, epoch: retryOffer.lease.epoch, state: "active" }));
       await activePromise;
 
@@ -154,7 +154,7 @@ test("Android normal usa o lease único e não volta a escutar enquanto o app es
       android.send(JSON.stringify({ t: "wake_hello", kind: "android", deviceId: "android:test-phone", label: "Telefone de teste", capabilities: { wake: true, capture: true, foregroundOnly: true, realtimeClient: false } }));
       const resumedOffer = await resumedOfferPromise;
       assert.equal(resumedOffer.lease.deviceId, "android:test-phone");
-      const resumedActivePromise = nextFrame(android, (frame) => frame.t === "wake_state" && frame.listener?.connected === 1 && frame.ownership?.activeLease?.state === "active");
+      const resumedActivePromise = nextFrame(android, (frame) => frame.t === "wake_state" && frame.listener?.online === 1 && frame.listener?.active === 1 && frame.listener?.connected === 1 && frame.ownership?.activeLease?.state === "active");
       android.send(JSON.stringify({ t: "voice_lease_ack", leaseId: resumedOffer.lease.leaseId, epoch: resumedOffer.lease.epoch, state: "active" }));
       await resumedActivePromise;
     } finally {

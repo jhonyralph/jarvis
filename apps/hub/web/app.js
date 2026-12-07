@@ -290,12 +290,15 @@
     Object.assign(I18N.pt,{wakeStOff:'PC: listener do Jarvis não está conectado (rode scripts/install-wake.ps1 nesta máquina).',wakeStMic:'PC: listener conectado, mas sem microfone',wakeStSilent:'PC: o microfone do Jarvis não entrega som',wakeStOn:'PC: listener conectado e armado',wakeStIdle:'PC: listener conectado, desarmado',wakeStLast:'última detecção'});
     Object.assign(I18N.en,{wakeStOff:'PC: Jarvis listener is not connected (run scripts/install-wake.ps1 on this machine).',wakeStMic:'PC: listener connected, but no microphone',wakeStSilent:'PC: the Jarvis microphone delivers no sound',wakeStOn:'PC: listener connected and armed',wakeStIdle:'PC: listener connected, disarmed',wakeStLast:'last detection'});
     Object.assign(I18N.es,{wakeStOff:'PC: el listener de Jarvis no está conectado (ejecute scripts/install-wake.ps1 en esta máquina).',wakeStMic:'PC: listener conectado, pero sin micrófono',wakeStSilent:'PC: el micrófono de Jarvis no entrega sonido',wakeStOn:'PC: listener conectado y armado',wakeStIdle:'PC: listener conectado, desarmado',wakeStLast:'última detección'});
-    Object.assign(I18N.pt,{lblWake:'Escuta contínua por palavra de ativação (PC/APK)',lblWakePhrase:'Comando de ativação',wakePhraseHint:'Escolha um detector disponível. Um nome personalizado exige um modelo .onnx treinado; trocar o texto sozinho não cria essa escuta.',wakeStOff:'PC: listener da escuta não está conectado (rode scripts/install-wake.ps1 nesta máquina).',wakeStMic:'PC: listener conectado, mas sem microfone',wakeStSilent:'PC: o microfone da escuta não entrega som',wakeStOn:'PC: listener conectado e armado',wakeStIdle:'PC: listener conectado, desarmado',wakeStApplying:'PC: aplicando o novo comando de ativação…',wakeStLast:'última detecção'});
-    Object.assign(I18N.en,{lblWake:'Continuous wake-word listening (PC/APK)',lblWakePhrase:'Wake command',wakePhraseHint:'Choose an available detector. A custom name requires a trained .onnx model; changing the text alone cannot create that detector.',wakeStOff:'PC: wake listener is not connected (run scripts/install-wake.ps1 on this machine).',wakeStMic:'PC: listener connected, but no microphone',wakeStSilent:'PC: wake microphone delivers no sound',wakeStOn:'PC: listener connected and armed',wakeStIdle:'PC: listener connected, disarmed',wakeStApplying:'PC: applying the new wake command…',wakeStLast:'last detection'});
-    Object.assign(I18N.es,{lblWake:'Escucha continua por palabra de activación (PC/APK)',lblWakePhrase:'Comando de activación',wakePhraseHint:'Elige un detector disponible. Un nombre personalizado requiere un modelo .onnx entrenado; cambiar solo el texto no crea ese detector.',wakeStOff:'PC: el listener de activación no está conectado (ejecute scripts/install-wake.ps1 en esta máquina).',wakeStMic:'PC: listener conectado, pero sin micrófono',wakeStSilent:'PC: el micrófono de activación no entrega sonido',wakeStOn:'PC: listener conectado y armado',wakeStIdle:'PC: listener conectado, desarmado',wakeStApplying:'PC: aplicando el nuevo comando de activación…',wakeStLast:'última detección'});
+    Object.assign(I18N.pt,{lblWake:'Escuta contínua por palavra de ativação (PC/APK)',lblWakePhrase:'Comando de ativação',wakePhraseHint:'Escolha um detector disponível. Um nome personalizado exige um modelo .onnx treinado; trocar o texto sozinho não cria essa escuta.',wakeStOff:'PC: listener da escuta não está conectado (rode scripts/install-wake.ps1 nesta máquina).',wakeStDisabled:'PC: escuta desativada',wakeStWaiting:'PC: listener conectado, aguardando captura',wakeStMic:'PC: listener conectado, mas sem microfone',wakeStSilent:'PC: o microfone da escuta não entrega som',wakeStOn:'PC: listener conectado e armado',wakeStIdle:'PC: listener conectado, desarmado',wakeStApplying:'PC: aplicando o novo comando de ativação…',wakeStLast:'última detecção'});
+    Object.assign(I18N.en,{lblWake:'Continuous wake-word listening (PC/APK)',lblWakePhrase:'Wake command',wakePhraseHint:'Choose an available detector. A custom name requires a trained .onnx model; changing the text alone cannot create that detector.',wakeStOff:'PC: wake listener is not connected (run scripts/install-wake.ps1 on this machine).',wakeStDisabled:'PC: wake listening disabled',wakeStWaiting:'PC: listener connected, waiting for capture',wakeStMic:'PC: listener connected, but no microphone',wakeStSilent:'PC: wake microphone delivers no sound',wakeStOn:'PC: listener connected and armed',wakeStIdle:'PC: listener connected, disarmed',wakeStApplying:'PC: applying the new wake command…',wakeStLast:'last detection'});
+    Object.assign(I18N.es,{lblWake:'Escucha continua por palabra de activación (PC/APK)',lblWakePhrase:'Comando de activación',wakePhraseHint:'Elige un detector disponible. Un nombre personalizado requiere un modelo .onnx entrenado; cambiar solo el texto no crea ese detector.',wakeStOff:'PC: el listener de activación no está conectado (ejecute scripts/install-wake.ps1 en esta máquina).',wakeStDisabled:'PC: escucha desactivada',wakeStWaiting:'PC: listener conectado, esperando captura',wakeStMic:'PC: listener conectado, pero sin micrófono',wakeStSilent:'PC: el micrófono de activación no entrega sonido',wakeStOn:'PC: listener conectado y armado',wakeStIdle:'PC: listener conectado, desarmado',wakeStApplying:'PC: aplicando el nuevo comando de activación…',wakeStLast:'última detección'});
     Object.assign(I18N.pt,{lblWake:'Escuta contínua pelo gatilho Jarvis no PC',lblWakePhrase:'Gatilho de escuta',lblWakeMode:'Modo de escuta',lblWakeCustomPhrase:'Gatilho de escuta',wakeModeModel:'Escuta em português (Jarvis)',wakeModeCustom:'Escuta em português (Jarvis)',wakePhraseHint:'O gatilho é fixo como “Jarvis”, sem “Hey”. O reconhecimento aceita as variações naturais do português brasileiro.',wakeCustomHint:'Jarvis é validado em português brasileiro por VAD + STT local antes de abrir a escuta do pedido.',wakeCustomPlaceholder:'Jarvis'});
     Object.assign(I18N.en,{lblWake:'Continuous listening with the Jarvis trigger on PC',lblWakePhrase:'Wake trigger',lblWakeMode:'Listening mode',lblWakeCustomPhrase:'Wake trigger',wakeModeModel:'Portuguese listening (Jarvis)',wakeModeCustom:'Portuguese listening (Jarvis)',wakePhraseHint:'The trigger is fixed as “Jarvis”, without “Hey”. Recognition accepts natural Brazilian Portuguese variations.',wakeCustomHint:'Jarvis is checked in Brazilian Portuguese with local VAD + STT before the request is captured.',wakeCustomPlaceholder:'Jarvis'});
     Object.assign(I18N.es,{lblWake:'Escucha continua con el activador Jarvis en el PC',lblWakePhrase:'Activador de escucha',lblWakeMode:'Modo de escucha',lblWakeCustomPhrase:'Activador de escucha',wakeModeModel:'Escucha en portugués (Jarvis)',wakeModeCustom:'Escucha en portugués (Jarvis)',wakePhraseHint:'El activador es fijo: “Jarvis”, sin “Hey”. El reconocimiento acepta variaciones naturales del portugués brasileño.',wakeCustomHint:'Jarvis se valida en portugués brasileño con VAD + STT local antes de capturar el pedido.',wakeCustomPlaceholder:'Jarvis'});
+    Object.assign(I18N.pt,{secWakeListen:'Escuta do PC e mobile',secAdvAudio:'Áudio avançado, ruído e identificação'});
+    Object.assign(I18N.en,{secWakeListen:'PC and mobile listening',secAdvAudio:'Advanced audio, noise and identification'});
+    Object.assign(I18N.es,{secWakeListen:'Escucha del PC y móvil',secAdvAudio:'Audio avanzado, ruido e identificación'});
     I18N.pt.hWake='Mostra o gatilho único Jarvis e o estado do listener local ou do APK.';
     Object.assign(I18N.pt,{wakeAndroidChecking:'Android: verificando a escuta…',wakeAndroidOff:'Android: escuta desativada',wakeAndroidHubOnly:'Android: use texto ou push-to-talk; a escuta contínua fica no Hub',wakeAndroidPermission:'Android: permissão de microfone necessária',wakeAndroidActive:'Android: escuta ativa',wakeAndroidStarting:'Android: iniciando a escuta…',wakeAndroidUnavailable:'Android: gatilho indisponível',wakeAndroidError:'Android: a escuta falhou',wakeAndroidForeground:'app aberto',wakeAndroidBackground:'segundo plano',wakeAndroidGrant:'Permitir microfone e ativar'});
     Object.assign(I18N.en,{wakeAndroidChecking:'Android: checking wake listener…',wakeAndroidOff:'Android: wake listener disabled',wakeAndroidHubOnly:'Android: use text or push-to-talk; continuous listening stays on the Hub',wakeAndroidPermission:'Android: microphone permission required',wakeAndroidActive:'Android: wake listener active',wakeAndroidStarting:'Android: starting wake listener…',wakeAndroidUnavailable:'Android: wake trigger unavailable',wakeAndroidError:'Android: wake listener failed',wakeAndroidForeground:'app open',wakeAndroidBackground:'background',wakeAndroidGrant:'Allow microphone and activate'});
@@ -4739,9 +4742,7 @@
     }
     E.settingsBtn.onclick=()=>{ E.settings.classList.remove('hidden'); const mc=availableMachineCaps(); fillSel(E.setAgent,mc.map(c=>({id:c.name,label:c.label||c.name})),cfg.agent||currentAgent); renderDefaultModelControls();
       if(E.mobileWakeMode)E.mobileWakeMode.value=['disabled','foreground'].includes(cfg.mobileWakeMode)?cfg.mobileWakeMode:'foreground';
-      if(E.pcWakeRow){ const hide=!!(window.__jarvisNative&&window.__jarvisNative.platform); E.pcWakeRow.hidden=hide; E.pcWakeRow.classList.toggle('hidden',hide); }
-      if(E.wakeStatus){ const hide=!!(window.__jarvisNative&&window.__jarvisNative.platform); E.wakeStatus.hidden=hide; E.wakeStatus.classList.toggle('hidden',hide); }
-      if(E.mobileWakeMode){ const native=window.__jarvisNative, supported=!!(native&&native.platform), modeLabel=E.mobileWakeMode.closest('label'); if(modeLabel){ modeLabel.toggleAttribute('hidden',!supported); modeLabel.classList.toggle('hidden',!supported); } if(E.mobileWakeHint){ E.mobileWakeHint.hidden=!supported; E.mobileWakeHint.classList.toggle('hidden',!supported); } if(native&&native.wakeStatus) void native.wakeStatus(); else if(typeof renderNativeWakeStatus==='function') renderNativeWakeStatus(native?native._wakeStatus:null); }
+      if(E.mobileWakeMode){ const native=window.__jarvisNative; if(native&&native.wakeStatus) void native.wakeStatus(); else if(typeof renderNativeWakeStatus==='function') renderNativeWakeStatus(native?native._wakeStatus:null); }
       E.setVoice.checked=cfg.voice; E.setContinue.checked=cfg.continue; E.setContinueSec.value=cfg.continueSec; if(E.setSilenceSec)E.setSilenceSec.value=cfg.silenceSec; if(E.setSmartEnd)E.setSmartEnd.checked=cfg.smartEnd!==false; E.setWake.checked=cfg.wake; renderWakeConfig(wakeCfgLocal||wakeCfgPending||wakeCfgDraft||{mode:cfg.wakeMode,model:cfg.wakeModel,phrase:cfg.wakePhrase}); E.setNoise.checked=cfg.noise; if(E.setSlash)E.setSlash.checked=(cfg.slashMenu!==false); E.setPush.checked=!!cfg.push; if(E.setBioLock)E.setBioLock.checked=!!cfg.bioLock; E.pushDone.checked=(cfg.pushEvents||[]).includes('done'); E.pushError.checked=(cfg.pushEvents||[]).includes('error'); E.pushMachine.checked=(cfg.pushEvents||[]).includes('machine'); E.pushMode.value=cfg.pushMode||'each'; E.pushEvery.value=cfg.pushEvery||15; renderPushCfg(); requestPushStatus(); E.setGate.checked=cfg.voiceGate; renderSpk(); tx({t:'speakers'}); tx({t:'list_voices'});
       fillSumSelects(); tx({t:'summary_cfg'});
       renderUpdate(); E.updStatus.textContent='Verificando…'; tx({t:'update_check'});
@@ -4758,6 +4759,7 @@
     function isNativeShell(){ return document.documentElement.classList.contains('native-shell')||document.documentElement.classList.contains('native'); }
     function settingsGoto(name){ const root=E.settings; if(!root) return;
       if(name==='celular'&&isNativeShell()) name='geral';
+      if(!isSettingsSectionVisible(settingsSectionMeta[name],settingsContextSnapshot())) name='geral';
       root.querySelectorAll('.snav').forEach(b=>b.classList.toggle('on',b.dataset.goto===name));
       if(E.setSection)E.setSection.value=name;
       root.querySelectorAll('.spanel').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!==name));
@@ -4766,22 +4768,79 @@
       const panels=document.getElementById('setPanels'); if(panels) panels.scrollTop=0;
       settingsLoadPanel(name);
     }
+    // Registro central: a navegação, o seletor compacto, a busca e as regras de contexto
+    // consomem o mesmo metadata. Os IDs de painel continuam sendo o contrato persistido da UI.
+    /**
+     * @typedef {'web'|'desktop'|'android'|'ios'} SettingsPlatform
+     * @typedef {'stopped'|'starting'|'active'|'paused'|'reconnecting'|'stopping'|'error'} SettingsLiveState
+     * @typedef {{ownerOnly?: boolean, platforms?: SettingsPlatform[], requiresLive?: boolean, excludesLive?: boolean, requiresWake?: boolean, advanced?: boolean}} SettingsVisibilityRule
+     * @typedef {SettingsVisibilityRule & {label: string, saveTitle: string, saveHint: string, group: string, order: number}} SettingsSectionDefinition
+     * @typedef {{platform: SettingsPlatform, owner: boolean, liveState: SettingsLiveState, advanced: boolean, wakeEnabled: boolean, wakeOnline: boolean, wakeActive: boolean}} SettingsContext
+     */
+    /** @type {Record<string, SettingsSectionDefinition>} */
     const settingsSectionMeta={
-      geral:{label:'Geral · chat e padrões',saveTitle:'Salvar configurações gerais',saveHint:'Agente, modelo, idioma e preferências padrão desta instalação.'},
-      assistente:{label:'Assistente · preferências pessoais',saveTitle:'Salvar preferências do assistente',saveHint:'Aplica as preferências do assistente e deste aparelho.'},
-      fontes:{label:'Fontes · integrações e consentimentos',saveTitle:'Salvar fonte em edição',saveHint:'Use o editor de fonte quando estiver criando ou alterando uma integração.'},
-      dados:{label:'Dados · contexto e retenção',saveTitle:'Salvar retenção',saveHint:'Atualiza os prazos e a política de retenção do contexto pessoal.'},
-      voz:{label:'Voz · entrada, saída e fala',saveTitle:'Salvar configurações de voz',saveHint:'Aplica voz, escuta, gatilho Jarvis, modelo e armazenamento.'},
-      notif:{label:'Notificações · alertas neste aparelho',saveTitle:'Salvar notificações',saveHint:'Aplica push, biometria e a frequência dos alertas.'},
-      automacao:{label:'Automação · políticas e rotinas',saveTitle:'Salvar automação',saveHint:'Aplica a política de autonomia e os limites dos trabalhos.'},
-      framework:{label:'Framework · regras universais',saveTitle:'Salvar preferências do framework',saveHint:'Aplica as preferências universais; publicar continua sendo uma ação separada.'},
-      tarefas:{label:'Tarefas · conexões e fontes',saveTitle:'Ações de tarefas',saveHint:'Conexões e vínculos são operações individuais; use os botões da seção.'},
-      rota:{label:'Roteamento · resumos e status',saveTitle:'Salvar roteamento',saveHint:'Aplica a IA, o modelo e o esforço usados no roteamento automático.'},
-      uso:{label:'Uso & custo · visão geral',saveTitle:'Visão de uso',saveHint:'Esta seção é somente leitura.'},
-      celular:{label:'Abrir no celular · acesso remoto',saveTitle:'Acesso remoto',saveHint:'Esta seção mostra um QR code e não possui alterações para salvar.'},
-      dispositivos:{label:'Dispositivos · máquinas e convites',saveTitle:'Ações de dispositivos',saveHint:'Máquinas, convites e credenciais são gerenciados por ações individuais.'},
-      update:{label:'Atualização · Hub e máquinas',saveTitle:'Ações de atualização',saveHint:'Verificar e atualizar são ações explícitas e ficam nesta seção.'},
+      geral:{label:'Geral · chat e padrões',saveTitle:'Salvar configurações gerais',saveHint:'Agente, modelo, idioma e preferências padrão desta instalação.',group:'essential',order:10},
+      rota:{label:'Roteamento · resumos e status',saveTitle:'Salvar roteamento',saveHint:'Aplica a IA, o modelo e o esforço usados no roteamento automático.',group:'essential',order:20},
+      voz:{label:'Voz · entrada, saída e fala',saveTitle:'Salvar configurações de voz',saveHint:'Aplica voz, escuta, gatilho Jarvis, modelo e armazenamento.',group:'voice',order:30},
+      assistente:{label:'Assistente · preferências pessoais',saveTitle:'Salvar preferências do assistente',saveHint:'Aplica as preferências do assistente e deste aparelho.',group:'assistant',order:40},
+      fontes:{label:'Fontes · integrações e consentimentos',saveTitle:'Salvar fonte em edição',saveHint:'Use o editor de fonte quando estiver criando ou alterando uma integração.',group:'assistant',order:50},
+      dados:{label:'Dados · contexto e retenção',saveTitle:'Salvar retenção',saveHint:'Atualiza os prazos e a política de retenção do contexto pessoal.',group:'assistant',order:60},
+      automacao:{label:'Automação · políticas e rotinas',saveTitle:'Salvar automação',saveHint:'Aplica a política de autonomia e os limites dos trabalhos.',group:'automation',order:70,ownerOnly:true},
+      framework:{label:'Framework · regras universais',saveTitle:'Salvar preferências do framework',saveHint:'Aplica as preferências universais; publicar continua sendo uma ação separada.',group:'automation',order:80,ownerOnly:true},
+      tarefas:{label:'Tarefas · conexões e fontes',saveTitle:'Ações de tarefas',saveHint:'Conexões e vínculos são operações individuais; use os botões da seção.',group:'automation',order:90,ownerOnly:true},
+      celular:{label:'Abrir no celular · acesso remoto',saveTitle:'Acesso remoto',saveHint:'Esta seção mostra um QR code e não possui alterações para salvar.',group:'devices',order:100,platforms:['web']},
+      dispositivos:{label:'Dispositivos · máquinas e convites',saveTitle:'Ações de dispositivos',saveHint:'Máquinas, convites e credenciais são gerenciados por ações individuais.',group:'devices',order:110,ownerOnly:true},
+      notif:{label:'Notificações · alertas neste aparelho',saveTitle:'Salvar notificações',saveHint:'Aplica push, biometria e a frequência dos alertas.',group:'system',order:120},
+      uso:{label:'Uso & custo · visão geral',saveTitle:'Visão de uso',saveHint:'Esta seção é somente leitura.',group:'system',order:130},
+      update:{label:'Atualização · Hub e máquinas',saveTitle:'Ações de atualização',saveHint:'Verificar e atualizar são ações explícitas e ficam nesta seção.',group:'system',order:140},
     };
+    /** @type {Record<string, {label: string, order: number}>} */
+    const settingsGroupMeta={
+      essential:{label:'Essencial',order:10},
+      voice:{label:'Voz e Live',order:20},
+      assistant:{label:'Assistente e dados',order:30},
+      automation:{label:'Automação e Framework',order:40},
+      devices:{label:'Dispositivos e acesso',order:50},
+      system:{label:'Sistema',order:60},
+    };
+    /** @type {Array<SettingsVisibilityRule & {id: string}>} */
+    const settingsControlRules=[
+      {id:'pcWakeRow',platforms:['web'],excludesLive:true},
+      {id:'wakeTriggerRow',platforms:['web'],excludesLive:true},
+      {id:'wakePhraseHint',platforms:['web'],excludesLive:true},
+      {id:'wakeStatus',platforms:['web']},
+      {id:'mobileWakeMode',platforms:['android','ios']},
+      {id:'mobileWakeHint',platforms:['android','ios']},
+      {id:'mobileWakeStatus',platforms:['android','ios']},
+      {id:'mobileWakeGrant',platforms:['android','ios']},
+      {id:'mobileWakeDiagnostics',platforms:['android','ios']},
+      {id:'mobileWakeClearDiagnostics',platforms:['android','ios']},
+    ];
+    function settingsPlatform(){ const platform=String(window.__jarvisNative?.platform||'').toLowerCase(); return platform==='android'||platform==='ios'?platform:'web'; }
+    function settingsContextSnapshot(){
+      const listenerState=typeof wakeListenerState==='function'?wakeListenerState(hubWakeListener,hubWake):{online:0,active:0};
+      return {platform:settingsPlatform(),owner:!!(authUser&&authUser.role==='owner'),liveState:typeof nativeLiveState==='string'?nativeLiveState:'stopped',advanced:false,wakeEnabled:hubWake===true,wakeOnline:listenerState.online>0,wakeActive:listenerState.active>0};
+    }
+    function settingsRuleVisible(rule,context){
+      if(!rule)return true;
+      if(rule.ownerOnly&&!context.owner)return false;
+      if(Array.isArray(rule.platforms)&&!rule.platforms.includes(context.platform))return false;
+      const liveActive=['starting','active','paused','reconnecting','stopping'].includes(context.liveState);
+      if(rule.requiresLive&&!liveActive)return false;
+      if(rule.excludesLive&&liveActive)return false;
+      if(rule.requiresWake&&!context.wakeOnline)return false;
+      if(rule.advanced&&!context.advanced)return false;
+      return true;
+    }
+    function isSettingsSectionVisible(section,context=settingsContextSnapshot()){ return !!section&&settingsRuleVisible(section,context); }
+    function settingsControlTarget(id){ const node=document.getElementById(id); return node?.closest('label')||node; }
+    function settingsApplyContext(){ const root=E.settings; if(!root)return; const context=settingsContextSnapshot();
+      root.querySelectorAll('.snav[data-goto]').forEach(button=>{ const visible=isSettingsSectionVisible(settingsSectionMeta[button.dataset.goto],context); button.classList.toggle('hidden',!visible); button.setAttribute('aria-hidden',visible?'false':'true'); });
+      root.querySelectorAll('.snav-group').forEach(group=>{ const label=group.querySelector('.snav-group-label'),meta=settingsGroupMeta[group.dataset.settingsGroup]; if(label&&meta)label.textContent=meta.label; const hasVisible=Array.from(group.querySelectorAll('.snav[data-goto]')).some(button=>!button.classList.contains('hidden')); if(label)label.classList.toggle('hidden',!hasVisible); });
+      if(E.setSection)Array.from(E.setSection.options).forEach(option=>{ option.hidden=!isSettingsSectionVisible(settingsSectionMeta[option.value],context); });
+      root.querySelectorAll('.spanel[data-panel]').forEach(panel=>{ const visible=isSettingsSectionVisible(settingsSectionMeta[panel.dataset.panel],context); panel.classList.toggle('context-hidden',!visible); panel.setAttribute('aria-hidden',visible?'false':'true'); });
+      settingsControlRules.forEach(rule=>{ const target=settingsControlTarget(rule.id); if(!target)return; const visible=settingsRuleVisible(rule,context); target.hidden=!visible; target.classList.toggle('hidden',!visible); });
+    }
     const settingsSaveHandlers={
       geral:settingsSaveGeneral,
       assistente:settingsSavePersonal,
@@ -4817,26 +4876,28 @@
     // Só a visibilidade owner-only — separado de settingsSetupNav porque uma troca de papel com a tela
     // aberta não pode jogar o usuário de volta pro painel Geral.
     function settingsOwnerVisibility(isOwner){ const root=E.settings; if(!root) return;
-      // itens exclusivos do dono sÃo escondidos da barra; os painéis mostram aviso se abertos por link/busca
-      root.querySelectorAll('.snav-owner').forEach(b=>b.classList.toggle('hidden',!isOwner));
-      if(E.setSection){Array.from(E.setSection.options).forEach(o=>{if(['automacao','framework','tarefas','dispositivos'].includes(o.value))o.hidden=!isOwner;if(o.value==='celular')o.hidden=isNativeShell();});}
+      // O metadata central controla navegação, busca e plataforma; estes hints continuam explicando
+      // o motivo quando uma tela owner-only é alcançada por um fluxo antigo.
       [['autoOwnerHint',null],['fwOwnerHint',null],['tskOwnerHint',null],['secOwnerHint','secSettings']].forEach(([hintId,bodyId])=>{
         const hint=document.getElementById(hintId); if(hint) hint.classList.toggle('hidden',!!isOwner);
         if(bodyId){ const body=document.getElementById(bodyId); if(body) body.classList.toggle('hidden',!isOwner); }
       });
+      settingsApplyContext();
     }
     function settingsSetupNav(isOwner){ const root=E.settings; if(!root) return;
       settingsOwnerVisibility(isOwner);
       // volta pro painel Geral e limpa a busca toda vez que abre
-      if(E.setSearch) E.setSearch.value=''; settingsSearch(''); root.classList.remove('searchopen'); settingsGoto('geral');
+      if(E.setSearch) E.setSearch.value=''; root.querySelectorAll('details.voice-advanced').forEach(d=>{ d.open=false; }); settingsSearch(''); root.classList.remove('searchopen'); settingsGoto('geral');
     }
     // Busca: mostra TODOS os painéis mas filtra linha a linha (label/.sec) pelo texto, como no Claude.
     const setSearchLoaded=new Set();
-    function settingsSearch(q){ const root=E.settings; if(!root) return; q=(q||'').trim().toLowerCase();
+    function settingsSearch(q){ const root=E.settings; if(!root) return; settingsApplyContext(); q=(q||'').trim().toLowerCase();
       root.classList.toggle('searching',!!q);
       if(!q){ root.querySelectorAll('.searchhide').forEach(el=>el.classList.remove('searchhide')); root.querySelectorAll('.spanel.nomatch').forEach(p=>p.classList.remove('nomatch')); const nr=document.getElementById('setNoResults'); if(nr)nr.classList.add('hidden'); setSearchLoaded.clear(); settingsUpdateFooter(settingsCurrentPanel()); return; }
       let total=0;
       root.querySelectorAll('.spanel').forEach(p=>{ let shown=0; let curSec=null, secHas=false;
+        if(!isSettingsSectionVisible(settingsSectionMeta[p.dataset.panel],settingsContextSnapshot())){ p.classList.add('context-hidden','nomatch'); return; }
+        p.classList.remove('context-hidden');
         const flush=()=>{ if(curSec) curSec.classList.toggle('searchhide',!secHas); };
         Array.from(p.children).forEach(el=>{
           if(el.classList.contains('sec')){ flush(); curSec=el; secHas=false; return; }
@@ -4844,7 +4905,8 @@
           // blocos (routine-grid, div wrappers): varre labels internos
           const labs=el.querySelectorAll?el.querySelectorAll('label'):[]; let any=false;
           labs.forEach(l=>{ const hit=l.textContent.toLowerCase().includes(q); l.classList.toggle('searchhide',!hit); if(hit) any=true; });
-          if(labs.length){ if(any){ shown++; secHas=true; } }
+          const summaryHit=el.tagName==='DETAILS'&&el.querySelector('summary')?.textContent.toLowerCase().includes(q);
+          if(labs.length||summaryHit){ el.classList.toggle('searchhide',!(any||summaryHit)); if(any||summaryHit){ if(el.tagName==='DETAILS')el.open=true; shown++; secHas=true; } }
         });
         flush(); p.classList.toggle('nomatch',shown===0); total+=shown;
         // A busca também "abre" painéis: sem isto, achar "senha do dono" mostraria a seção com as
@@ -6614,7 +6676,7 @@
         else if(m.t==='pushkey'){ if(pushKeyResolve){ const r=pushKeyResolve; pushKeyResolve=null; r(m.key); } }
         else if(m.t==='push_status'){ renderPushStatus(m.status); }
         else if(m.t==='push_test'){ renderPushStatus(m.status); if(E.pushTest){ E.pushTest.disabled=false; E.pushTest.textContent='Enviar teste'; } toast(m.ok?'Notificação de teste disparada. Feche o app e confirme se chegou no Android.':(m.message||'Push não está entregável.')); }
-        else if(m.t==='wake_state'){ hubWake=!!m.enabled; hubWakeListener=m.listener||null; if(!nativeWakeDevice()){ cfg.wake=hubWake; saveCfg(); if(E.setWake) E.setWake.checked=hubWake; } renderWakeStatus(); }
+        else if(m.t==='wake_state'){ hubWake=!!m.enabled; hubWakeListener=m.listener||null; if(!nativeWakeDevice()){ cfg.wake=hubWake; saveCfg(); if(E.setWake) E.setWake.checked=hubWake; } renderWakeStatus(); if(typeof settingsApplyContext==='function')settingsApplyContext(); }
         else if(m.t==='wake_event'){
           if(m.phase==='capturing') status('listening',t('spThinking'));
           else if(m.phase==='detected') status('listening',t('wakeDetected'));
@@ -6801,6 +6863,7 @@
       nativeLiveStatus=Object.assign({},nativeLiveStatus||{},value);
       if(value.liveSessionId)nativeLiveSessionId=String(value.liveSessionId);
       nativeLiveState=String(value.state||nativeLiveState||'stopped');
+      if(typeof settingsApplyContext==='function')settingsApplyContext();
       const active=['starting','active','reconnecting'].includes(nativeLiveState), paused=nativeLiveState==='paused', visible=active||paused||nativeLiveState==='stopping';
       if(!recording){
         setMicVisual(active);
@@ -7041,18 +7104,36 @@
     if(E.mobileWakeDiagnostics)E.mobileWakeDiagnostics.onclick=shareNativeWakeDiagnostics;
     if(E.mobileWakeClearDiagnostics)E.mobileWakeClearDiagnostics.onclick=clearNativeWakeDiagnostics;
     if(E.mobileWakeMode)E.mobileWakeMode.onchange=()=>{ cfg.mobileWakeMode=['disabled','foreground'].includes(E.mobileWakeMode.value)?E.mobileWakeMode.value:'foreground'; renderNativeWakeStatus(window.__jarvisNative&&window.__jarvisNative._wakeStatus||null); };
+    function wakeCount(value,fallback=0){ const n=Number(value); return Number.isFinite(n)&&n>=0?n:fallback; }
+    function wakeListenerState(listener,enabled){
+      const current=listener&&typeof listener==='object'?listener:{};
+      const legacy=wakeCount(current.connected);
+      const online=wakeCount(current.online,legacy);
+      const active=wakeCount(current.active,legacy);
+      const mic=['ok','error','silent','unknown'].includes(String(current.mic||'unknown'))?String(current.mic||'unknown'):'unknown';
+      if(enabled===false)return {kind:'disabled',online,active,mic};
+      if(current.wakeRestarting===true)return {kind:'restarting',online,active,mic};
+      if(online<=0)return {kind:'missing',online,active,mic};
+      if(active<=0)return {kind:'waiting',online,active,mic};
+      if(mic==='error')return {kind:'mic-error',online,active,mic};
+      if(mic==='silent')return {kind:'mic-silent',online,active,mic};
+      return {kind:'active',online,active,mic};
+    }
     function renderWakeStatus(){
       if(window.__jarvisNative&&window.__jarvisNative.platform){ if(E.wakeStatus){ E.wakeStatus.hidden=true; E.wakeStatus.classList.add('hidden'); } renderNativeWakeStatus(window.__jarvisNative._wakeStatus||null); return; }
       if(E.wakeStatus){ E.wakeStatus.hidden=false; E.wakeStatus.classList.remove('hidden'); }
-      if(!E.wakeStatus)return; const l=hubWakeListener,phrase=(l&&l.wakePhrase)||wakePhraseFor(l&&l.wakeMode,(l&&l.wakeModel)||cfg.wakeModel,(l&&l.wakePhrase)||cfg.wakePhrase); let txt;
-      if(l&&l.wakeRestarting) txt=t('wakeStApplying');
-      else if(!l||!l.connected) txt=t('wakeStOff');
-      else if(l.mic==='error') txt=t('wakeStMic')+(l.micError?': '+l.micError:'');
-      else if(l.mic==='silent') txt=t('wakeStSilent')+(l.device?' ('+l.device+')':'')+(l.micError?' — '+l.micError:'');
+      if(!E.wakeStatus)return; const l=hubWakeListener,phrase=(l&&l.wakePhrase)||wakePhraseFor(l&&l.wakeMode,(l&&l.wakeModel)||cfg.wakeModel,(l&&l.wakePhrase)||cfg.wakePhrase),state=wakeListenerState(l,hubWake); let txt;
+      if(state.kind==='restarting') txt=t('wakeStApplying');
+      else if(state.kind==='disabled') txt=t('wakeStDisabled');
+      else if(state.kind==='missing') txt=t('wakeStOff');
+      else if(state.kind==='waiting') txt=t('wakeStWaiting');
+      else if(state.kind==='mic-error') txt=t('wakeStMic')+(l.micError?': '+l.micError:'');
+      else if(state.kind==='mic-silent') txt=t('wakeStSilent')+(l.device?' ('+l.device+')':'')+(l.micError?' — '+l.micError:'');
       else txt=t(hubWake?'wakeStOn':'wakeStIdle')+(l.device?' · '+l.device:'');
       txt+=' · '+phrase;
       if(l&&l.lastDetectAt) txt+=' · '+t('wakeStLast')+': '+fmtAgo(l.lastDetectAt);
-      E.wakeStatus.textContent=txt; E.wakeStatus.style.color=(!l||!l.connected||l.mic==='error'||l.mic==='silent')?'var(--warn, #c80)':'';
+      E.wakeStatus.dataset.listenerState=state.kind;
+      E.wakeStatus.textContent=txt; E.wakeStatus.style.color=(state.kind==='missing'||state.kind==='mic-error'||state.kind==='mic-silent')?'var(--warn, #c80)':'';
     }
     // ---------- mic (manual + continuação hands-free com VAD) ----------
     let rec=null,chunks=[],recording=false,contTimer=null,lastWasVoice=false,discardRec=false;

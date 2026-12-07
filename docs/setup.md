@@ -66,6 +66,12 @@ On Windows, the same Hub installer also registers and starts `JarvisWake`, the l
 listener. It stays in a separate interactive task because the Hub service itself must not open the
 microphone from session 0. The listener is installed only on the Hub host, never on runners.
 
+The voice status in Settings distinguishes the listener being authenticated (`online`) from having
+the current capture lease (`active`). A listener that is online while waiting for capture is shown as
+connected/awaiting; microphone errors and silent input are reported as audio diagnostics. The
+`install-wake.ps1` hint is reserved for an enabled wake configuration with no listener online, so a
+working installation with an unavailable microphone is not misdiagnosed as a missing installer.
+
 The Hub comes up on port **4577**, bound to all interfaces (so Tailscale reaches
 it). Expose it how you like — e.g. Tailscale: `tailscale serve --bg http://127.0.0.1:4577`
 (tailnet-only; **never `funnel`**).

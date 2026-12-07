@@ -90,6 +90,9 @@ interface ClientHandle {
   treeNode(path: string): any;
   // Cartões de decisão: o estado do cartão aberto (para escolher e enviar como o usuário faria).
   askCard(): any;
+  wakeListenerState(listener: any, enabled: boolean | null): { kind: string; online: number; active: number; mic: string };
+  settingsVisible(name: string, context: any): boolean;
+  settingsControlVisible(name: string, context: any): boolean;
 }
 
 /** One permissive fake element: every property access the client makes resolves to something inert. */
@@ -244,6 +247,9 @@ function loadClient(opts: { machine?: string } = {}): ClientHandle {
   get browsePath(){ return browsePath; },
   treeNode: (path)=>{ const n=makeFolderNode(path,'raiz',0); toggleFolder(n); return n; },
   askCard: ()=>askActive,
+  wakeListenerState: (listener,enabled)=>wakeListenerState(listener,enabled),
+  settingsVisible: (name,context)=>isSettingsSectionVisible(settingsSectionMeta[name],context),
+  settingsControlVisible: (name,context)=>settingsRuleVisible(settingsControlRules.find(rule=>rule.id===name),context),
 };`;
 
   const factory = new Function(
@@ -295,6 +301,31 @@ const MACHINES = [
   { id: "local", label: "Desktop", local: true, online: true, agents: ["claude-code"] },
   { id: "notebook-1", label: "Notebook", local: false, online: true, agents: ["claude-code"] },
 ];
+
+test("wake status distinguishes listener presence from active capture", () => {
+  const client = loadClient();
+  assert.deepEqual(client.wakeListenerState({ online: 1, active: 0, connected: 0 }, true), { kind: "waiting", online: 1, active: 0, mic: "unknown" });
+  assert.equal(client.wakeListenerState({ online: 1, active: 1, connected: 1, mic: "error" }, true).kind, "mic-error");
+  assert.equal(client.wakeListenerState({ online: 0, active: 0, connected: 0 }, true).kind, "missing");
+  assert.equal(client.wakeListenerState({ online: 0, active: 0, connected: 0 }, false).kind, "disabled");
+  assert.equal(client.wakeListenerState({ online: 2, active: 0, connected: 0 }, true).kind, "waiting", "mais de um socket online continua sendo presença");
+  assert.equal(client.wakeListenerState({ wakeRestarting: true }, false).kind, "disabled", "escuta desativada tem prioridade sobre reinício");
+  assert.equal(client.wakeListenerState({ connected: 1, mic: "ok" }, true).kind, "active", "clientes legados continuam funcionando pelo alias connected");
+});
+
+test("settings registry applies owner, platform and Live context without persistence", () => {
+  const client = loadClient();
+  const web = { platform: "web", owner: false, liveState: "stopped", advanced: false, wakeEnabled: true, wakeOnline: true, wakeActive: false };
+  assert.equal(client.settingsVisible("geral", web), true);
+  assert.equal(client.settingsVisible("automacao", web), false);
+  assert.equal(client.settingsVisible("celular", web), true);
+  assert.equal(client.settingsControlVisible("pcWakeRow", web), true);
+  assert.equal(client.settingsControlVisible("pcWakeRow", { ...web, liveState: "active" }), false);
+  assert.equal(client.settingsControlVisible("wakeStatus", { ...web, liveState: "active" }), true);
+  assert.equal(client.settingsControlVisible("mobileWakeMode", web), false);
+  assert.equal(client.settingsControlVisible("mobileWakeMode", { ...web, platform: "android" }), true);
+  assert.equal(client.settingsVisible("dispositivos", { ...web, owner: true }), true);
+});
 
 test("client boots into the unified view and STAYS there across a reconnect", async () => {
   const client = loadClient({ machine: "all" });

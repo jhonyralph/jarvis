@@ -1368,7 +1368,10 @@ function wakeStateMsg() {
     enabled: wakeEnabled,
     ownership: voiceOwnership.snapshot(),
     ownershipDevices: voiceOwnership.devicesSnapshot(),
-    listener: { connected: wakeClients.size, wakeModel: wakeListener.wakeModel || voiceCfg.wakeModel, wakeMode: wakeListener.wakeMode || voiceCfg.wakeMode, wakePhrase: wakeListener.wakePhrase || wakePhraseFor(voiceCfg.wakeMode, voiceCfg.wakeModel, voiceCfg.wakePhrase), ...wakeListener },
+    // `online` is the authenticated listener presence; `active` is the Hub-owned capture lease.
+    // Keep `connected` as the old active-count alias until every client migrates to the explicit
+    // fields. A listener can be online while waiting for a lease, so these values must not collapse.
+    listener: { wakeModel: wakeListener.wakeModel || voiceCfg.wakeModel, wakeMode: wakeListener.wakeMode || voiceCfg.wakeMode, wakePhrase: wakeListener.wakePhrase || wakePhraseFor(voiceCfg.wakeMode, voiceCfg.wakeModel, voiceCfg.wakePhrase), ...wakeListener, online: wakeRegisteredSockets.size, active: wakeClients.size, connected: wakeClients.size },
   };
 }
 function listenerVoiceCfg(): Record<string, unknown> {
@@ -1444,7 +1447,7 @@ function beginVoiceDrain(lease: { leaseId: string; epoch: number; deviceId: stri
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   releaseWakeIngress(ws);
   send(ws, { t: "voice_lease_revoke", leaseId: lease.leaseId, epoch: lease.epoch, reason });
-  send(ws, { t: "wake_state", enabled: false, ownership: voiceOwnership.snapshot(), ownershipDevices: voiceOwnership.devicesSnapshot(), listener: { connected: 0 } });
+  send(ws, { t: "wake_state", enabled: false, ownership: voiceOwnership.snapshot(), ownershipDevices: voiceOwnership.devicesSnapshot(), listener: { online: wakeRegisteredSockets.has(ws) ? 1 : 0, active: 0, connected: 0 } });
   broadcastWakeState();
 }
 
@@ -8902,17 +8905,19 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       if (sockets && !sockets.size) voiceTokenSockets.delete(voicePrincipal.tokenId);
     }
     const voiceDeviceId = wakeDeviceIds.get(ws);
+    let registrationRemoved = false;
     if (voiceDeviceId) {
       finishVoiceStop(ws, "socket_closed");
       wakeHiddenSockets.delete(ws);
       voiceOwnership.markOffline(voiceDeviceId);
       if (wakeDeviceSockets.get(voiceDeviceId) === ws) wakeDeviceSockets.delete(voiceDeviceId);
-      wakeRegisteredSockets.delete(ws);
+      registrationRemoved = wakeRegisteredSockets.delete(ws);
       broadcastVoiceOwnershipState();
     }
     const listenerId = wakeListenerLeases.get(ws);
     if (listenerId) { voiceIngress.releaseListener(listenerId); wakeListenerLeases.delete(ws); }
     if (wakeClients.delete(ws)) { if (!wakeClients.size) wakeListener.mic = "unknown"; broadcastWakeState(); }
+    else if (registrationRemoved) broadcastWakeState();
     updateWatchers.delete(ws);
     for (const [terminalId, watchers] of terminalWatchers) {
       watchers.delete(ws);

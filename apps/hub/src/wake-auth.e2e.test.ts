@@ -122,8 +122,12 @@ test("wake_hello sem o segredo local cai no portão de auth; com ele, passa", { 
     assert.ok(token.length >= 32, "o Hub grava um segredo de alta entropia por boot");
     const localSocket = await openSocket(`ws://127.0.0.1:${port}/`);
     try {
+      const waitingStatePromise = nextFrame(localSocket, (m) => m.t === "wake_state" && m.listener?.online === 1 && m.listener?.active === 0 && m.listener?.connected === 0, 10_000, "local waiting wake_state");
       localSocket.send(JSON.stringify({ t: "wake_hello", wakeToken: token }));
       const registered = await nextFrame(localSocket, (m) => m.t === "voice_ownership_state" && Array.isArray(m.devices) && m.devices.some((d: any) => d.authorized === false), 10_000, "local ownership registration");
+      const waitingState = await waitingStatePromise;
+      assert.equal(waitingState.listener.online, 1, "o listener autenticado aparece online antes de obter a lease");
+      assert.equal(waitingState.listener.active, 0, "aguardar a lease não é captura ativa");
       const localDevice = registered.devices.find((d: any) => d.authorized === false && typeof d.deviceId === "string");
       assert.ok(localDevice?.deviceId, "o listener local precisa ser publicado antes da autorização");
 
@@ -146,8 +150,10 @@ test("wake_hello sem o segredo local cai no portão de auth; com ele, passa", { 
 
       const offer = await offerPromise;
       localSocket.send(JSON.stringify({ t: "voice_lease_ack", leaseId: offer.lease.leaseId, epoch: offer.lease.epoch, state: "active", wakeToken: token }));
-      const comToken = await nextFrame(localSocket, (m) => m.t === "wake_state" && m.listener?.connected === 1 && m.ownership?.activeLease?.state === "active", 10_000, "local authenticated wake_state");
+      const comToken = await nextFrame(localSocket, (m) => m.t === "wake_state" && m.listener?.online === 1 && m.listener?.active === 1 && m.listener?.connected === 1 && m.ownership?.activeLease?.state === "active", 10_000, "local authenticated wake_state");
       assert.equal(comToken.t, "wake_state", `com o segredo local o wake continua funcionando, veio ${JSON.stringify(comToken)}`);
+      assert.equal(comToken.listener.online, 1, "a presença autenticada do listener fica separada da lease");
+      assert.equal(comToken.listener.active, 1, "a captura ativa é explicitamente reportada");
        } finally { await closeSocket(localSocket); await waitVoiceLeaseGone(adminPort); }
 
     // A computer that is not the Hub host uses a dedicated least-privilege token. It must complete
@@ -189,7 +195,7 @@ test("wake_hello sem o segredo local cai no portão de auth; com ele, passa", { 
         ws.send(JSON.stringify({ t: "wake_hello", wakeToken: token }));
         const offer = await nextFrame(ws, (m) => m.t === "voice_lease_offer", 10_000, "local test lease offer");
         ws.send(JSON.stringify({ t: "voice_lease_ack", leaseId: offer.lease.leaseId, epoch: offer.lease.epoch, state: "active", wakeToken: token }));
-        await nextFrame(ws, (m) => m.t === "wake_state" && m.listener?.connected === 1 && m.ownership?.activeLease?.state === "active", 10_000, "local active wake_state");
+        await nextFrame(ws, (m) => m.t === "wake_state" && m.listener?.online === 1 && m.listener?.active === 1 && m.listener?.connected === 1 && m.ownership?.activeLease?.state === "active", 10_000, "local active wake_state");
         ws.send(JSON.stringify({
           t: "voice",
           sessionId: "voice",
