@@ -1,3 +1,10 @@
+## [0.61.2](https://github.com/jhonyralph/jarvis/compare/v0.61.1...v0.61.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **android:** make foreground listener failures visible ([044ee5f](https://github.com/jhonyralph/jarvis/commit/044ee5f3343784affdc6f371b6064ee953d74105))
+
 ## [0.61.1](https://github.com/jhonyralph/jarvis/compare/v0.61.0...v0.61.1) (2026-12-06)
 
 
