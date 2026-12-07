@@ -1,3 +1,10 @@
+## [0.62.1](https://github.com/jhonyralph/jarvis/compare/v0.62.0...v0.62.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **windows:** install wake listener with Hub ([29e51c6](https://github.com/jhonyralph/jarvis/commit/29e51c6407e292fc265587b070de5c7bc09be3bd))
+
 # [0.62.0](https://github.com/jhonyralph/jarvis/compare/v0.61.2...v0.62.0) (2026-12-07)
 
 
