@@ -1,3 +1,10 @@
+# [0.62.0](https://github.com/jhonyralph/jarvis/compare/v0.61.2...v0.62.0) (2026-12-07)
+
+
+### Features
+
+* **mobile:** add GPT Live voice sessions ([409c407](https://github.com/jhonyralph/jarvis/commit/409c4078116e1db7f671c21aa9dff39fde82818d))
+
 ## [0.61.2](https://github.com/jhonyralph/jarvis/compare/v0.61.1...v0.61.2) (2026-12-07)
 
 
