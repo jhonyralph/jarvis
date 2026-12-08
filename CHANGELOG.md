@@ -1,3 +1,10 @@
+# [0.63.0](https://github.com/jhonyralph/jarvis/compare/v0.62.3...v0.63.0) (2026-12-08)
+
+
+### Features
+
+* **voice:** enforce Jarvis-only wake trigger ([f2e92ec](https://github.com/jhonyralph/jarvis/commit/f2e92ec9a7b81561c2e982eba1c6f5b0ea6c05ea))
+
 ## [0.62.3](https://github.com/jhonyralph/jarvis/compare/v0.62.2...v0.62.3) (2026-12-08)
 
 
