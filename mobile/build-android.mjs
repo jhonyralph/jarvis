@@ -27,6 +27,33 @@ function run(cmd, args, opts = {}) {
 // que vem com o Android Studio — e o usamos para o Gradle. Cobre debug, release e AAB.
 const JAVA_TARGET = 21;
 
+function resolveAndroidVersion() {
+  const configuredName = (process.env.JARVIS_ANDROID_VERSION_NAME || "").trim();
+  const configuredCode = (process.env.JARVIS_ANDROID_VERSION_CODE || "").trim();
+  if (configuredName || configuredCode) {
+    if (!configuredName || !configuredCode) {
+      throw new Error("JARVIS_ANDROID_VERSION_NAME and JARVIS_ANDROID_VERSION_CODE must be provided together");
+    }
+    return { name: configuredName, code: configuredCode, source: "environment" };
+  }
+
+  let version;
+  try {
+    version = String(JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version || "").trim();
+  } catch (error) {
+    throw new Error(`Could not read root package version: ${error.message || error}`);
+  }
+  const match = version.match(/^(\d+)\.(\d+)\.(\d+)$/);
+  if (!match) throw new Error(`Root package version is not a plain semver: ${version || "(empty)"}`);
+  const code = Number(match[1]) * 1_000_000 + Number(match[2]) * 1_000 + Number(match[3]);
+  if (!Number.isSafeInteger(code) || code < 1 || code > 2_147_483_647) {
+    throw new Error(`Derived Android versionCode is out of range for ${version}: ${code}`);
+  }
+  process.env.JARVIS_ANDROID_VERSION_NAME = version;
+  process.env.JARVIS_ANDROID_VERSION_CODE = String(code);
+  return { name: version, code: String(code), source: "root package.json" };
+}
+
 function javaMajorOf(home) {
   try {
     const release = join(home, "release");
@@ -165,6 +192,7 @@ function resolveHubUrl() {
 
 try {
   const { sdk, file } = ensureAndroidSdkLocalProperties();
+  const androidVersion = resolveAndroidVersion();
   const hubUrl = resolveHubUrl();
   if (hubUrl) {
     process.env.JARVIS_APP_HUB_URL = hubUrl;
@@ -172,6 +200,7 @@ try {
   } else {
     console.warn("[android-build] Hub URL not found; APK will use bundled UI only and cannot reach a Hub on the phone via localhost.");
   }
+  console.log(`[android-build] Android version: ${androidVersion.name} (${androidVersion.code}) from ${androidVersion.source}`);
   console.log(`[android-build] SDK: ${sdk}`);
   console.log(`[android-build] local.properties: ${file}`);
   run(node, ["sync-web.mjs"]);

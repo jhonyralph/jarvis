@@ -6963,7 +6963,9 @@
       nativeLiveState=String(value.state||nativeLiveState||'stopped');
       if(previousState!==nativeLiveState){
         const N=window.__jarvisNative;
-        if(N&&N.wakeLog)N.wakeLog('web_live_state','state='+nativeLiveState+(value.errorCode?';error='+String(value.errorCode).slice(0,80):''));
+        const errorCode=value.errorCode?String(value.errorCode).slice(0,80):'';
+        const reason=value.reason?String(value.reason).replace(/[\r\n|]/g,' ').trim().slice(0,120):'';
+        if(N&&N.wakeLog)N.wakeLog('web_live_state','state='+nativeLiveState+(errorCode?';error='+errorCode:'')+(reason?';reason='+reason:''));
       }
       if(nativeLiveState==='stopped'||nativeLiveState==='error')void resumeWakeAfterNativeLive();
       if(typeof settingsApplyContext==='function')settingsApplyContext();

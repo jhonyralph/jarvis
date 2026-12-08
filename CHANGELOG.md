@@ -1,3 +1,10 @@
+## [0.63.1](https://github.com/jhonyralph/jarvis/compare/v0.63.0...v0.63.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **voice:** route Android wake to native Live ([d1877af](https://github.com/jhonyralph/jarvis/commit/d1877afc09d10381dace1eb889d33a987c75312b))
+
 # [0.63.0](https://github.com/jhonyralph/jarvis/compare/v0.62.3...v0.63.0) (2026-12-08)
 
 

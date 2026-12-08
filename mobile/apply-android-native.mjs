@@ -198,6 +198,7 @@ final class JarvisWakeEvents {
         StringBuilder report = new StringBuilder();
         report.append("Jarvis wake diagnostic v1").append(System.lineSeparator());
         report.append("package=").append(context.getPackageName()).append(System.lineSeparator());
+        report.append("app_version=").append(appVersion(context)).append(System.lineSeparator());
         report.append("android_sdk=").append(Build.VERSION.SDK_INT).append(System.lineSeparator());
         report.append("device=").append(clean(Build.MANUFACTURER + " " + Build.MODEL, 100)).append(System.lineSeparator());
         report.append("events (epoch_ms|component|event|detail)").append(System.lineSeparator());
@@ -206,6 +207,17 @@ final class JarvisWakeEvents {
         report.append(events.isEmpty() ? "(no events)" : events);
         report.append(System.lineSeparator());
         return report.toString();
+    }
+
+    private static String appVersion(Context context) {
+        try {
+            android.content.pm.PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            String name = info.versionName == null || info.versionName.trim().isEmpty() ? "unknown" : info.versionName.trim();
+            long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode;
+            return name + " (" + code + ")";
+        } catch (Exception ignored) {
+            return "unknown";
+        }
     }
 
     static synchronized void clearDiagnostics(Context context) {
