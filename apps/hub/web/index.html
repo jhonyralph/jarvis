@@ -3238,7 +3238,7 @@
           </div>
           <div class="sec"><span data-i18n="secWakeListen">Escuta do PC e mobile</span></div>
           <label class="row" id="pcWakeRow"><input type="checkbox" id="setWake"> <span data-i18n="lblWake">Escuta contínua pelo gatilho Jarvis no PC</span> <span class="soon">requer listener</span></label>
-          <label id="wakeTriggerRow"><span data-i18n="lblWakePhrase">Gatilho de escuta</span> <input id="wakeTriggerValue" value="Jarvis" type="text" maxlength="80" autocomplete="off" required aria-describedby="wakePhraseHint"></label>
+          <label id="wakeTriggerRow"><span data-i18n="lblWakePhrase">Gatilho de escuta</span> <input id="wakeTriggerValue" value="Jarvis" type="text" readonly aria-readonly="true" aria-describedby="wakePhraseHint"></label>
           <select id="setWakeMode" hidden aria-hidden="true"><option value="custom_stt">Escuta em português (Jarvis)</option></select>
           <select id="setWakeModel" hidden aria-hidden="true"><option value="jarvis">Jarvis</option></select>
           <input id="setWakePhrase" type="hidden" value="Jarvis">
@@ -3246,9 +3246,9 @@
           <div id="wakeStatus" class="mut" style="font-size:12px;margin:-2px 0 6px 26px"></div>
           <label class="nativeonly"><span>Escuta do APK Android</span> <select id="mobileWakeMode" aria-describedby="mobileWakeHint">
             <option value="disabled">Desativada</option>
-            <option value="foreground">Com o app aberto</option>
+            <option value="foreground">Jarvis (app aberto)</option>
           </select></label>
-          <div id="mobileWakeHint" class="mut nativeonly" style="font-size:12px;margin:-4px 0 6px">No Android, selecione “Com o app aberto” e, em “Teste sua voz” → “Dispositivos da escuta”, autorize este Android, use-o e ative a escuta. O microfone só abre depois que o Hub entregar o lease; ao minimizar ou bloquear, ele para.</div>
+          <div id="mobileWakeHint" class="mut nativeonly" style="font-size:12px;margin:-4px 0 6px">No Android, selecione “Jarvis (app aberto)” e, em “Teste sua voz” → “Dispositivos da escuta”, autorize este Android, use-o e ative a escuta. O microfone só abre depois que o Hub entregar o lease; ao minimizar ou bloquear, ele para.</div>
           <div id="mobileWakeStatus" class="mut nativeonly" style="font-size:12px;margin:-2px 0 6px"></div>
           <button id="mobileWakeGrant" class="ghost nativeonly" type="button" hidden>Permitir microfone e ativar</button>
           <div class="nativeonly" style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px">

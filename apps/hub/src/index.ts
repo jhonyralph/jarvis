@@ -886,8 +886,8 @@ const VOICE_CFG_FILE = join(JARVIS_DIR, "voice-cfg.json");
 // through the Hub STT. Older persisted model values are accepted only as migration aliases; the
 // phrase itself remains user-configurable for the desktop listener.
 // `custom_stt` is the desktop detector: VAD finds a short speech segment and the Hub STT compares
-// its beginning with the configured phrase. The model id is kept as a compatibility key for old
-// clients/config files; the phrase itself is intentionally user-configurable in this mode.
+// its beginning with the fixed Jarvis phrase. The model id remains a compatibility key for old
+// clients/config files; old custom phrases are normalized to Jarvis.
 const WAKE_MODEL_CATALOG = { jarvis: { phrase: "Jarvis", android: true } } as const;
 const WAKE_MODEL_ALIASES: Record<string, string> = { hey_jarvis: "jarvis", jarvis: "jarvis" };
 const WAKE_MODE_CATALOG = { custom_stt: true } as const;
@@ -901,8 +901,8 @@ function normalizeWakeMode(value: unknown, fallback = "custom_stt"): string {
   if (Object.prototype.hasOwnProperty.call(WAKE_MODE_CATALOG, key)) return key;
   return Object.prototype.hasOwnProperty.call(WAKE_MODE_CATALOG, fallback) ? fallback : "custom_stt";
 }
-function normalizeWakePhrase(value: unknown): string {
-  return typeof value === "string" ? value.normalize("NFKC").replace(/\s+/g, " ").trim().slice(0, 80) : "";
+function normalizeWakePhrase(_value: unknown): string {
+  return "Jarvis";
 }
 function wakeModelPhrase(value: unknown): string {
   const key = normalizeWakeModel(value) as keyof typeof WAKE_MODEL_CATALOG;
@@ -1352,7 +1352,7 @@ const liveSocketsBySession = new Map<string, WebSocket>();
 const liveBrowserSockets = new Map<string, Set<WebSocket>>();
 const liveReconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const LIVE_RECONNECT_GRACE_MS = 35_000;
-// machine wake-word listener sockets + whether "Hey Jarvis" is armed.
+// machine wake-word listener sockets + whether Jarvis is armed.
 const wakeClients = new Set<WebSocket>();
 // Voice ingress is deliberately Hub-owned. The browser/Android selection is copied here so the
 // separate local listener cannot accidentally use its own default (`local`) when the user selected a
@@ -1366,7 +1366,7 @@ const wakeLeaseSockets = new WeakMap<WebSocket, { leaseId: string; epoch: number
 const wakeDeviceSockets = new Map<string, WebSocket>();
 const wakeRegisteredSockets = new Set<WebSocket>();
 const wakeHiddenSockets = new Set<WebSocket>();
-// "Hey Jarvis" DESTA máquina (listener Python), persistido. Antes vivia só em memória e todo cliente
+// Jarvis DESTA máquina (listener Python), persistido. Antes vivia só em memória e todo cliente
 // dono, a cada (re)conexão, mandava o próprio `cfg.wake` local — default false — e desarmava o PC para
 // todos: o wake.log de 28/07 a 30/09 tem ~40 mil "armed=False" e só duas detecções. Agora só muda por
 // um toque explícito no ajuste, e sobrevive a restart.
@@ -1971,7 +1971,7 @@ try {
   writeFileSync(WAKE_TOKEN_FILE, WAKE_TOKEN + "\n", { mode: 0o600 });
   try { chmodSync(WAKE_TOKEN_FILE, 0o600); } catch { /* Windows: o ACL do perfil e a protecao real */ }
 } catch (e: any) {
-  console.error(`[hub] nao consegui gravar ${WAKE_TOKEN_FILE}: ${String(e?.message ?? e)} — o "Hey Jarvis" desta maquina nao vai autenticar.`);
+  console.error(`[hub] nao consegui gravar ${WAKE_TOKEN_FILE}: ${String(e?.message ?? e)} — o Jarvis desta maquina nao vai autenticar.`);
 }
 process.env.JARVIS_WAKE_TOKEN = WAKE_TOKEN;
 /** Comparacao em tempo constante; comprimento diferente sai antes porque timingSafeEqual lanca. */
@@ -1987,7 +1987,7 @@ function isWakeListenerFrame(msg: any): boolean {
   // da fala, como no app — antes ele cortava por uma pausa fixa de 0,7 s e num teto de 12 s.
   if (msg.t === "voice_stream_open" || msg.t === "voice_stream_chunk" || msg.t === "voice_stream_close") return true;
   // Fila de fala (VOZ-01 F1, passo 5): o listener avisa "terminei", fecha a janela de resposta sem fala
-  // e interrompe a fala quando ouve "Hey Jarvis" no meio dela.
+  // e interrompe a fala quando ouve Jarvis no meio dela.
   if (msg.t === "speech_caps" || msg.t === "tts_played" || msg.t === "tts_started" || msg.t === "voice_client" || msg.t === "tts_window_closed" || msg.t === "wake_barge_in") return true;
   if (msg.t === "realtime_tool_call") return msg.sessionId === WAKE_SESSION && typeof msg.text === "string" && typeof msg.callId === "string";
   if (msg.t === "realtime_audio") return msg.sessionId === WAKE_SESSION && typeof msg.audioId === "string" && typeof msg.audio === "string";
@@ -4948,7 +4948,7 @@ async function conversationRequest(ws: WebSocket, msg: any, text: string): Promi
     conversationLedger.update(principal, clientId, { status: "failed", error: message });
     send(ws, { t: "conversation_reply", requestId: clientId, text: message, error: true });
     sendConversationInbox(ws);
-    // V0 (2026-12-02): a falha encerrava em SILÊNCIO — quem disse "Hey Jarvis" não ouvia nada e a
+    // V0 (2026-12-02): a falha encerrava em SILÊNCIO — quem disse Jarvis não ouvia nada e a
     // medição só fechava o turno 30 min depois, como "no_audio" (14 de 30 turnos em nov/2026).
     if (msg.t === "voice") voiceTurns.end(voiceKey(rid, origin), "error");
     if (msg.speak === true && !stopped && (conversationSpeechEpoch.get(principal) || 0) === speechEpoch) {
@@ -5363,7 +5363,7 @@ async function joinVoiceContinuation(sid: string, text: string, speaker?: string
   broadcast(sid, { t: "message", message: { sessionId: sid, role: "user", text, ts, agent: "jarvis", speaker } });
   return null;
 }
-/** VOZ-01 RN-O7: resposta por "Hey Jarvis" à sessão que acabou de falar (vale só para esta fala). */
+/** VOZ-01 RN-O7: resposta por Jarvis à sessão que acabou de falar (vale só para esta fala). */
 let voiceFocusOnce = "";
 function voiceOrchestratorCapabilities(runnerId?: string, cwd?: string, catalog: Array<{ kind?: string }> = [], runnerInfo?: Pick<RunnerInfo, "workspace">): string[] {
   const capabilities = ["sessions", "voice_ownership", "news_sources"];
@@ -5532,7 +5532,7 @@ function recentContextOf(sid: string): string {
 /** Fast-model relevance gate: true = dispatch to a session, false = ignore (noise / a conversation
  *  with someone else / off-topic). FAIL-OPEN — any error/unparseable verdict returns true, so a glitch
  *  never swallows a real command. Empty/garbage transcripts are dropped without even a model call. */
-/** Devolve também ONDE e POR QUE decidiu (2026-10-27): um "Hey Jarvis" ouvido e descartado aqui não
+/** Devolve também ONDE e POR QUE decidiu (2026-10-27): um Jarvis ouvido e descartado aqui não
  *  deixava rastro nenhum no log estruturado — só um console.log que nem chegava ao arquivo do serviço. */
 async function relevanceGate(text: string, context: string): Promise<{ relevant: boolean; stage: "regra" | "modelo" | "erro"; reason: string }> {
   const gate = voiceGateDecision({ text, level: voiceGateLevel(), handsFree: true, wakeWord: true, speakerKnown: false, isControl: ABORT_RX.test(text) || CLOSING_RX.test(text) });
@@ -5649,7 +5649,7 @@ const activityBuf = new Map<string, any[]>();
 // Fila POR MÁQUINA + SESSÃO, dona no HUB (não mais só no navegador): toda web vendo a sessão enxerga a MESMA
 // fila, e o flush roda no servidor quando o turno termina — sobrevive mesmo que o dispositivo que
 // enfileirou saia. Cada item guarda texto + anexos (+ model/effort do envio original).
-type QueueItem = { conversation?: boolean; text: string; atts: Array<{ name: string; content: string; image?: boolean; binary?: boolean; mime?: string; size?: number }>; model?: string; effort?: string; fastMode?: boolean; permissionMode?: PermissionMode; auto?: AutoRouteFlags; runnerId?: string; msgId?: string; actor?: ContextActor; queuedAt?: number; /** Contexto mínimo preparado pelo orquestrador para uma fala encaminhada a outro Runner. */ contextPrefix?: string; /** Resposta falada (fala do "Hey Jarvis" para sessão de outra máquina, VOZ-01). */ speak?: boolean; voiceFlowId?: string };
+type QueueItem = { conversation?: boolean; text: string; atts: Array<{ name: string; content: string; image?: boolean; binary?: boolean; mime?: string; size?: number }>; model?: string; effort?: string; fastMode?: boolean; permissionMode?: PermissionMode; auto?: AutoRouteFlags; runnerId?: string; msgId?: string; actor?: ContextActor; queuedAt?: number; /** Contexto mínimo preparado pelo orquestrador para uma fala encaminhada a outro Runner. */ contextPrefix?: string; /** Resposta falada (fala do Jarvis para sessão de outra máquina, VOZ-01). */ speak?: boolean; voiceFlowId?: string };
 const queues = new Map<string, QueueItem[]>();
 // msgIds of queue items the user removed. A dequeue can land WHILE a flush is already mid-air: the
 // flush captures the items and clears the queue, then spends SECONDS in async routing (a CLI spawn)
@@ -7144,7 +7144,7 @@ async function flushQueue(runnerId: string, sid: string): Promise<void> {
         if (!sessionDispatchAuthorized(lease, undefined, rc)) throw new Error("a autorização da sessão mudou durante o contexto pessoal");
         if (abortIfCancelled()) return; // usuário removeu o item durante o preflight — não despacha
         const turnId = (items.find((q) => q.msgId)?.msgId) || randomUUID();
-        // Algum item pediu resposta falada (fala do "Hey Jarvis" na vez desta sessão): a resposta do
+        // Algum item pediu resposta falada (fala do Jarvis na vez desta sessão): a resposta do
         // turno combinado entra na fila de fala, como num envio por voz direto.
         const flowId = items.find((q) => q.voiceFlowId)?.voiceFlowId;
         const speakKey = (items.some((q) => q.speak) || !!flowId) ? rid + "\0" + sid : "";
@@ -8653,7 +8653,7 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFram
     if (((isCurrentWakeOwner(ws) && runnerId === LOCAL_ID) || canUseRunner(ws, runnerId)) && canAccessSession(ws, runnerId, msg.sessionId)) speech.windowClosed(runnerId, msg.sessionId);
     return true;
   }
-  // "Hey Jarvis" no meio de uma fala tocada pelo listener: para a fila já, antes de a fala do dono chegar.
+  // Jarvis no meio de uma fala tocada pelo listener: para a fila já, antes de a fala do dono chegar.
   if (msg.t === "wake_barge_in") { if (isCurrentWakeOwner(ws)) speech.bargeIn(ws, "wake"); return true; }
   if (msg.t === "wake_hello") {
     const voicePrincipal = voicePrincipalOf(ws);
@@ -8747,7 +8747,7 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFram
     broadcastWakeState(); return true;
   }
   if (msg.t === "wake_verify") {
-    // 2ª camada do "Hey Jarvis" (2026-12-02): 45 de 61 disparos de nov/2026 vieram sem ninguém falando
+    // 2ª camada do Jarvis (2026-12-02): 45 de 61 disparos de nov/2026 vieram sem ninguém falando
     // (som ambiente no microfone da webcam), e a nota do detector não separava acerto de erro. Como a
     // verificação da Alexa, o listener manda os ~2 s em volta do disparo e só toca o bipe se a
     // transcrição ouvir "Jarvis". Sem glossário (ele puxaria a própria palavra). O texto volta só para
@@ -8764,7 +8764,7 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFram
   }
   if (msg.t === "wake_event") {
     // Monitoramento do fluxo (2026-10-27): o listener manda cada etapa (detecção, captura, continuação)
-    // com o id do "Hey Jarvis" (`flow`). Só campos curtos conhecidos — nunca texto falado.
+    // com o id do Jarvis (`flow`). Só campos curtos conhecidos — nunca texto falado.
     const flowFields: Record<string, unknown> = {};
     for (const k of ["flow", "flowId", "score", "device", "streamId", "followUp", "secs", "end", "hubOk", "hubFailed", "spoke", "readyMs", "follows", "reason", "why", "sttMs", "chars", "errorCode", "configured", "mode"]) {
       const v = msg[k];
@@ -11656,7 +11656,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         send(ws, { t: "message", runnerId: activeRunner(ws), message: { sessionId: sid, role: "user", text, ts: Date.now(), agent: "jarvis", speaker } });
         return;
       }
-      // "Hey Jarvis" logo depois de uma sessão falar responde a ELA, não à voice (RN-O7).
+      // Jarvis logo depois de uma sessão falar responde a ELA, não à voice (RN-O7).
       if (heardByWake && sid === WAKE_SESSION && heard.target.runnerId === LOCAL_ID && heard.target.sessionId !== WAKE_SESSION) wakeFocus = heard.target.sessionId;
       // Mesma regra para sessão de OUTRA máquina (antes a fala caía na voice): vai pela fila de turnos.
       if (heardByWake && sid === WAKE_SESSION && heard.target.runnerId !== LOCAL_ID) wakeRemoteFocus = heard.target;
@@ -11743,7 +11743,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       clearPendingInboundTurn(inboundKey);
       if (queueSelectedRemoteVoice(ws, msg, text)) return;
       if (wakeRemoteFocus) {
-        // "Hey Jarvis" na vez de uma sessão de outra máquina (RN-O7): o pedido vai para ELA. Pela fila de
+        // Jarvis na vez de uma sessão de outra máquina (RN-O7): o pedido vai para ELA. Pela fila de
         // turnos, que já cuida de dono, permissão, roteamento e máquina ocupada/offline; a resposta é
         // falada (remoteSpeak) e o turno de voz passa a responder pela sessão de lá. A continuação de
         // fala (gole d'água) não se aplica aqui: o turno de outra máquina não é cancelável daqui.
@@ -12351,7 +12351,7 @@ server.once("error", (e: any) => {
 // Já tentamos o contrário: um `await` aqui, para o Hub nunca abrir a porta sem saber o próprio
 // commit. Custa caro demais. `git rev-parse` + `git status` levam ~0,5 s num Mac Intel em repouso,
 // mas sob carga chegam a 8 s (medido: o boot do Hub na suíte completa saltou de <1 s para 8,0 s, e
-// o parity.e2e.test.ts passou de 25 s para 35 s). Num assistente de voz isso é o "Hey Jarvis" caindo
+// o parity.e2e.test.ts passou de 25 s para 35 s). Num assistente de voz isso é o "Jarvis" caindo
 // no vazio por oito segundos — e o que se ganhava valia só para a janela entre o listen e a
 // primeira reconexão de runner, que é exatamente o que o await localizado resolve sem atrasar nada.
 server.listen(PORT, () => {

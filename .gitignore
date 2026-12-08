@@ -25,6 +25,10 @@ jarvis-dist.tgz
 *.bin
 models/
 data/
+# The mobile wake detector is a reviewed, hashed release input rather than runtime data.
+!mobile/wake-models/
+!mobile/wake-models/jarvis.onnx
+!mobile/wake-models/jarvis-training.json
 
 # env / secrets
 .env

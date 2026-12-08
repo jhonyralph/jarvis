@@ -117,7 +117,7 @@ test("aparelho de saída desconectado: cai para quem vê a sessão", () => {
   bridge.dispose();
 });
 
-test("\"Hey Jarvis\" logo depois de uma sessão falar responde a ela, não à voice", () => {
+test("\"Jarvis\" logo depois de uma sessão falar responde a ela, não à voice", () => {
   const listener = new Device("pc");
   const { bridge } = setup([listener]);
   bridge.useDevice(listener);
@@ -193,12 +193,12 @@ test("falar por cima no app (refino) para a voz no aparelho", () => {
   bridge.dispose();
 });
 
-test("listener que entende a fila (passo 5): recebe a janela de resposta e o \"Hey Jarvis\" no meio da fala responde à sessão de outra máquina", () => {
+test("listener que entende a fila (passo 5): recebe a janela de resposta e o \"Jarvis\" no meio da fala responde à sessão de outra máquina", () => {
   const listener = new Device("pc");
   const { bridge } = setup([listener]);
   bridge.markCapable(listener);
   bridge.enqueue("pc2", "s9", { audio: wav(300), text: "build pronto" }, []);
-  // "Hey Jarvis" no meio da fala: para a voz e segura a vez desta sessão.
+  // "Jarvis" no meio da fala: para a voz e segura a vez desta sessão.
   bridge.bargeIn(listener, "wake");
   assert.equal(listener.last("tts_stop")?.t, "tts_stop");
   const heard = bridge.heard(listener, "local", "voice", "e os testes?", true);

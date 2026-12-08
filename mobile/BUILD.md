@@ -68,7 +68,7 @@ runs `pod install`, so that final dependency step requires macOS; an SPM tree ne
   `RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS`; iOS `ios/App/App/Info.plist` →
   `NSMicrophoneUsageDescription`.
 - **Wake-word foreground:** Android uses local OpenWakeWord + `AudioRecord` for the app-open
-  **Hey Jarvis** trigger and keeps `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MICROPHONE` for the
+  **Jarvis** trigger and keeps `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MICROPHONE` for the
   Android service lifecycle. The detector keeps one audio stream open, releases it only for the
   WebView command capture, and does not send pre-trigger audio to the Hub. iOS still needs
   `UIBackgroundModes` = audio plus native implementation.

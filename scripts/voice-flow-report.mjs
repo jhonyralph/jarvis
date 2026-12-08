@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Relatório do fluxo de voz (2026-10-27): lê o log estruturado do Hub (~/.jarvis/logs/jarvis-AAAAMMDD.jsonl)
- * e resume cada etapa — "Hey Jarvis", fim de fala, continuação, roteamento, filtro, fila de fala e o
+ * e resume cada etapa — "Jarvis", fim de fala, continuação, roteamento, filtro, fila de fala e o
  * turno de voz — para calibrar os números com dados, não com impressão.
  *
  * Uso:

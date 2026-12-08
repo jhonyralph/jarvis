@@ -1,7 +1,7 @@
 # jarvis-wake (custom Capacitor plugin) — Android foreground trigger
 
 This plugin is active in the Android app for **foreground-only** wake. While the APK is visible, the
-local OpenWakeWord engine detects the **"Hey Jarvis"** trigger through a continuous `AudioRecord`
+local OpenWakeWord engine detects the **"Jarvis"** trigger through a continuous `AudioRecord`
 stream. The WebView then captures the following request and sends the normal voice frame to the Hub, which remains the voice gateway,
 Runner selector and execution coordinator.
 
@@ -26,18 +26,18 @@ and these native controls remain available on the Hub without being injected int
    ```
 
 2. Open the APK, authenticate against the Hub, and keep the app visible.
-3. In **Configuração → Voz**, select **Com o app aberto**. Then open **Teste sua voz → Dispositivos da escuta**,
+3. In **Configuração → Voz**, select **Jarvis (app aberto)**. Then open **Teste sua voz → Dispositivos da escuta**,
    select the Android device, tap **Autorizar dispositivo**, **Usar este listener**, and **Ativar escuta**.
    The Hub sends a lease only after this explicit ownership step; only then does the APK request microphone
-   permission. Grant it when Android asks. Say **"Hey Jarvis"**, wait for the visual listening indicator, and speak the request. The APK does not
+   permission. Grant it when Android asks. Say **"Jarvis"**, wait for the visual listening indicator, and speak the request. The APK does not
    intentionally play a cue while the wake listener stays armed; the request is routed through the
    Hub to the currently selected Runner.
 4. Minimize or lock the phone to stop the listener. Reopen the app to start it again when the mode is
    still enabled. The microphone button remains available as explicit push-to-talk.
 
-The phrase configured for the PC listener is independent from this APK. The current Android asset is
-the native **Hey Jarvis** ONNX model; if the shared PC phrase is changed to another value, the APK
-reports that it cannot arm that phrase instead of silently treating the custom text as Hey Jarvis.
+The PC and Android use the same canonical trigger, **Jarvis**. The current Android asset is the native
+`jarvis.onnx` model; old saved phrases are migrated to Jarvis instead of being treated as another
+supported trigger.
 
 ## Sending a listening diagnostic
 
@@ -56,7 +56,7 @@ only the latest 240 events. Share the resulting text here so the failing transit
 
 The Android implementation uses a foreground service (`FOREGROUND_SERVICE` +
 `FOREGROUND_SERVICE_MICROPHONE`) and `RECORD_AUDIO` so the local OpenWakeWord engine can keep one
-continuous `AudioRecord` stream while the app is visible. It loads the `hey_jarvis.onnx` model and
+continuous `AudioRecord` stream while the app is visible. It loads the `jarvis.onnx` model and
 does not send pre-trigger audio to the Hub or OpenAI. The web client starts it with
 `mode: "foreground"` after authentication and stops it on the Capacitor `appStateChange` event when
 the app is no longer active. Android may show the service notification while the listener is active;

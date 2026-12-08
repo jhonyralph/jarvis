@@ -1,0 +1,37 @@
+{
+  "model": "jarvis.onnx",
+  "sha256": "80ca570825dff517b7c7784522beae0cb17fa9262191f4f0d356a80d89cf023d",
+  "trainingDate": "2026-12-08",
+  "featureContract": {
+    "input": "openwakeword embeddings",
+    "shape": ["batch", 16, 96],
+    "sampleRate": 16000,
+    "frameMs": 80
+  },
+  "threshold": 0.3,
+  "voices": [
+    "pt_BR-cadu-medium",
+    "pt_BR-edresson-low",
+    "pt_BR-faber-medium",
+    "pt_BR-jeff-medium"
+  ],
+  "negativeSources": [
+    "Portuguese Piper near-miss phrases and unrelated speech",
+    "official openWakeWord validation_set_features.npy"
+  ],
+  "officialValidation": {
+    "frames": 481345,
+    "hours": 10.696556,
+    "maxScore": 0.184656,
+    "eventsAtThreshold": 0,
+    "eventsPerHour": 0
+  },
+  "syntheticHoldout": {
+    "positiveSamples": 300,
+    "negativeSamples": 600,
+    "positiveRecallAtThreshold": 0.9567,
+    "negativeFalseAcceptRateAtThreshold": 0.0617
+  },
+  "physicalValidation": "pending",
+  "note": "This is a real Jarvis classifier trained for the openWakeWord embedding contract. The official validation set is not a substitute for Brazilian-accent, distance, noise and device testing; no physical Android/ADB validation was available when this artifact was produced."
+}

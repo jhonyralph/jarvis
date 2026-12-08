@@ -72,14 +72,14 @@ class HeardWakeWordTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertFalse(wl.heard_wake_word(text, mode="custom_stt", phrase="Jarvis"))
 
-    def test_a_frase_configurada_e_o_gatilho_canonico(self):
+    def test_frase_antiga_e_normalizada_para_o_gatilho_canonico(self):
         original = (wl.WAKE_MODE, wl.WAKE_PHRASE)
         try:
             wl.WAKE_MODE, wl.WAKE_PHRASE = "custom_stt", "José"
-            self.assertTrue(wl.heard_wake_word("José", mode="custom_stt", phrase="José"))
-            self.assertTrue(wl.heard_wake_word("José, abra a agenda", mode="custom_stt", phrase="José"))
+            self.assertEqual(wl.wake_phrase(mode="custom_stt", phrase="José"), "Jarvis")
+            self.assertTrue(wl.heard_wake_word("Jarvis, abra a agenda", mode="custom_stt", phrase="José"))
+            self.assertFalse(wl.heard_wake_word("José, abra a agenda", mode="custom_stt", phrase="José"))
             self.assertFalse(wl.heard_wake_word("Maria, abra a agenda", mode="custom_stt", phrase="José"))
-            self.assertTrue(wl.heard_wake_word("Bom dia Jarvis", mode="custom_stt", phrase="Bom dia Jarvis"))
         finally:
             wl.WAKE_MODE, wl.WAKE_PHRASE = original
 

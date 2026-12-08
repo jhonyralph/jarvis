@@ -139,7 +139,7 @@ paths. Order below is by value/risk.
 - Pause, retome e pare estão disponíveis no botão, na notificação Android e nos controles de mídia do
   iOS. Queda transitória usa até cinco retomadas com backoff; o Hub mantém a sessão por uma janela
   curta e encerra explicitamente se ela não voltar.
-- O wake “Hey Jarvis” continua separado: não é ativado com tela bloqueada e não inicia Live sozinho.
+- O wake “Jarvis” continua separado: só funciona com o app aberto, não é ativado com tela bloqueada e não inicia Live sozinho.
   Ditado continua sendo o caminho explícito quando o usuário escolhe preencher texto.
 - Ainda não há validação física versionada neste checkout. Android precisa ser testado bloqueado,
   com notificação, rota Bluetooth, perda/retorno de rede e force-stop; iOS precisa de Mac/Xcode,

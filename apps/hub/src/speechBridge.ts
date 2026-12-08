@@ -18,7 +18,7 @@ export interface SpeechSocket { readyState: number; readonly OPEN: number }
 export interface SpeechBridgeDeps<W extends SpeechSocket> {
   send(ws: W, frame: Record<string, unknown>): void;
   synthesize(text: string): Promise<Buffer>;
-  /** Listeners "Hey Jarvis" conectados (o do PC hoje). */
+  /** Listeners "Jarvis" conectados (o do PC hoje). */
   wakeClients(): Iterable<W>;
   /** Mostra uma fala da própria fila como mensagem na sessão (quem a estiver vendo). */
   postMessage(runnerId: string, sessionId: string, text: string): void;
@@ -29,7 +29,7 @@ export interface SpeechBridgeDeps<W extends SpeechSocket> {
 }
 
 export interface SpeechBridgeOptions extends SpeechQueueOptions {
-  /** Aparelho sem janela própria (listener do PC): por quanto tempo o "Hey Jarvis" seguinte ainda
+  /** Aparelho sem janela própria (listener do PC): por quanto tempo o "Jarvis" seguinte ainda
    *  responde à sessão que falou. */
   deviceWindowMs?: number;
   localId?: string;
@@ -108,7 +108,7 @@ export class SpeechBridge<W extends SpeechSocket> {
     this.deps.log("speech_window_closed", { sessionId, by: "aparelho" });
     this.run(this.queue.windowClosed(this.key(runnerId, sessionId), this.now()));
   }
-  /** Falou por cima do agente no app (refino), ou "Hey Jarvis" no meio da fala do listener: para a voz
+  /** Falou por cima do agente no app (refino), ou "Jarvis" no meio da fala do listener: para a voz
    *  e espera a resposta desta sessão. */
   bargeIn(ws: W, via: "app" | "wake" = "app"): void {
     const focus = this.queue.focus();
@@ -120,7 +120,7 @@ export class SpeechBridge<W extends SpeechSocket> {
   }
 
   /**
-   * O dono FALOU (app ou "Hey Jarvis"). Vira o aparelho de saída; comando da fila ("espere",
+   * O dono FALOU (app ou "Jarvis"). Vira o aparelho de saída; comando da fila ("espere",
    * "próxima", "encerrar a voz"…) é atendido aqui e devolve `handled`. Senão a fala conta como
    * resposta à sessão que tem a vez. `followFocus` (listener do PC): a fala vai para a sessão que tem
    * a vez, não para a voice. Devolve a sessão-alvo final.
@@ -230,7 +230,7 @@ export class SpeechBridge<W extends SpeechSocket> {
         this.deps.log("speech_window", { sessionId, mode: out && this.capable.has(out) ? "aparelho" : "tempo" });
         if (out && this.capable.has(out)) this.deps.send(out, { t: "voice_window", runnerId, sessionId });
         else {
-          // Aparelho sem janela (listener do PC): segura a vez um tempo curto para o "Hey Jarvis" de
+          // Aparelho sem janela (listener do PC): segura a vez um tempo curto para o "Jarvis" de
           // resposta cair nesta sessão; depois a fila segue.
           if (this.windowTimer) clearTimeout(this.windowTimer);
           this.windowTimer = setTimeout(() => {

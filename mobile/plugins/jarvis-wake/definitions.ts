@@ -1,7 +1,7 @@
 import type { PluginListenerHandle } from "@capacitor/core";
 
 /**
- * Custom Capacitor plugin contract: an on-device "Hey Jarvis" trigger while the app is open.
+ * Custom Capacitor plugin contract: an on-device "Jarvis" trigger while the app is open.
  * The Android implementation uses a foreground service only as the microphone host; the app
  * lifecycle stops it when the activity is hidden, so the phone cannot silently become a second
  * always-on listener.
@@ -11,9 +11,9 @@ import type { PluginListenerHandle } from "@capacitor/core";
  */
 export interface JarvisWakePlugin {
   /** True only where a native wake engine is built and configured for this platform. */
-  isSupported(): Promise<{ supported: boolean; running?: boolean; reason?: string; error?: string }>;
+  isSupported(): Promise<{ supported: boolean; running?: boolean; keyword?: "jarvis"; phrase?: "Jarvis"; model?: "jarvis.onnx"; errorCode?: string; reason?: string; error?: string }>;
   /** Runtime diagnostics for settings screens / support. */
-  status(): Promise<{ supported: boolean; running: boolean; keyword?: string; phrase?: string; mode?: string; engine?: string; reason?: string; error?: string }>;
+  status(): Promise<{ supported: boolean; running: boolean; keyword?: "jarvis"; phrase?: "Jarvis"; model?: "jarvis.onnx"; errorCode?: string; mode?: string; engine?: string; reason?: string; error?: string }>;
   /** Return a bounded, text-only event log for sharing with support. It never contains audio or hypotheses. */
   diagnostics(): Promise<{ text: string }>;
   /** Clear the bounded event log before reproducing a problem. */
@@ -22,8 +22,8 @@ export interface JarvisWakePlugin {
   recordDiagnostic(options: { event: string; detail?: string }): Promise<void>;
   /** Remember the selected Hub origin so the generic Android shell can restore Capacitor on it. */
   setHubOrigin(options: { url: string }): Promise<void>;
-  /** Start the "Hey Jarvis" trigger while the app is visible. */
-  start(options?: { keyword?: "hey_jarvis" | string; mode?: "disabled" | "foreground" }): Promise<void>;
+  /** Start the "Jarvis" trigger while the app is visible. */
+  start(options?: { keyword?: "jarvis"; mode?: "disabled" | "foreground" }): Promise<void>;
   /** Stop listening and release the mic. */
   stop(): Promise<void>;
   /** Fired when the wake word is detected — the JS side then starts a normal Jarvis voice capture. */
@@ -33,7 +33,7 @@ export interface JarvisWakePlugin {
   ): Promise<PluginListenerHandle> & PluginListenerHandle;
   addListener(
     eventName: "status",
-    listenerFunc: (data: { supported: boolean; running: boolean; permission?: string; permissionGranted?: boolean; mode?: string; error?: string }) => void,
+    listenerFunc: (data: { supported: boolean; running: boolean; keyword?: "jarvis"; phrase?: "Jarvis"; model?: "jarvis.onnx"; errorCode?: string; permission?: string; permissionGranted?: boolean; mode?: string; error?: string }) => void,
   ): Promise<PluginListenerHandle> & PluginListenerHandle;
   removeAllListeners(): Promise<void>;
 }

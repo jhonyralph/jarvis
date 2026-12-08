@@ -324,9 +324,9 @@ test("native Live uses the page Hub origin before the injected WebView origin", 
   assert.equal(client.nativeLiveHubUrl(), "https://jarvis.example");
 });
 
-test("configured PC wake phrase survives client bootstrap", () => {
+test("legacy PC wake phrase is normalized during client bootstrap", () => {
   const client = loadClient({ wakePhrase: "José" });
-  assert.deepEqual(client.wakeConfiguration(), { mode: "custom_stt", model: "jarvis", phrase: "José" });
+  assert.deepEqual(client.wakeConfiguration(), { mode: "custom_stt", model: "jarvis", phrase: "Jarvis" });
 });
 
 test("settings registry applies owner, platform and Live context without persistence", () => {

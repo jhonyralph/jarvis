@@ -228,7 +228,7 @@ test("wake_hello sem o segredo local cai no portão de auth; com ele, passa", { 
       }
     }
 
-    // Microfone que abre mas entrega silêncio digital (2026-10-26: headset mudo, "Hey Jarvis" surdo por
+    // Microfone que abre mas entrega silêncio digital (2026-10-26: headset mudo, "Jarvis" surdo por
     // 15 h com o listener dizendo "ok"). O listener agora reporta "silent", e o Hub tem que repassar esse
     // estado aos Ajustes — antes ele reduzia qualquer status desconhecido a "unknown".
     {

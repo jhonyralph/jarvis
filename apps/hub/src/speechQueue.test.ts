@@ -135,7 +135,7 @@ test("progresso velho nunca toca depois do término; nem depois de vencer (RN-O6
   assert.deepEqual(q.tick(60), [{ type: "dropped", ids: [late.id], reason: "expired" }]);
 });
 
-test("\"Hey Jarvis\" no meio da fala para a voz, descarta o resto daquela resposta e foca a sessão (RN-O7, I-3)", () => {
+test("\"Jarvis\" no meio da fala para a voz, descarta o resto daquela resposta e foca a sessão (RN-O7, I-3)", () => {
   const q = new SpeechQueue(opts);
   const c1 = item("s1", "reply", { rid: "r", more: true }), c2 = item("s1", "reply", { rid: "r" }), outra = item("s1", "done", { rid: "z" });
   q.enqueue(c1, 0);
@@ -148,7 +148,7 @@ test("\"Hey Jarvis\" no meio da fala para a voz, descarta o resto daquela respos
   assert.deepEqual(plays(q.tick(3 + opts.replyGraceMs)), [outra.id], "outra resposta da sessão não é perdida");
 });
 
-test("\"Hey Jarvis\" sem ninguém falando vai para a voice (sem foco)", () => {
+test("\"Jarvis\" sem ninguém falando vai para a voice (sem foco)", () => {
   const q = new SpeechQueue(opts);
   assert.deepEqual(q.bargeIn(0), { session: null, commands: [] });
 });

@@ -176,7 +176,7 @@ export async function openTranscriptionStream(sid: string, opts: { lang?: string
 }
 
 /** Como `transcribe`, mas com idioma usado e confiança — e aceitando um CONJUNTO de idiomas. */
-/** `hotwords: false` transcreve SEM o glossário. A confirmação do "Hey Jarvis" precisa disso: o glossário
+/** `hotwords: false` transcreve SEM o glossário. A confirmação do "Jarvis" precisa disso: o glossário
  *  começa com "Jarvis" e puxaria o Whisper a escrever exatamente a palavra que se quer verificar. */
 export async function transcribeDetailed(audio: Buffer, opts: { lang?: string; langs?: string[]; ext?: string; hotwords?: boolean } = {}): Promise<Transcription> {
   const lang = opts.lang, ext = opts.ext || "webm";

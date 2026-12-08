@@ -104,7 +104,7 @@ browser, active only inside the Capacitor shell), so the PWA keeps working uncha
    to the Hub; the Hub delivers via APNs/FCM. Needs Firebase (Android) + an Apple Push key (iOS) — a
    server-side integration distinct from the browser's web-push/VAPID. **Status: to wire + test.**
 2. **Foreground voice + wake trigger.** With the app visible, Android uses local OpenWakeWord +
-   `AudioRecord` to detect **Hey Jarvis** continuously. The native detector releases the mic after
+   `AudioRecord` to detect **Jarvis** continuously. The native detector releases the mic after
    detection; the WebView captures the request and sends its audio through the Hub with STT pinned to
    Portuguese. The APK does not receive an OpenAI key or open a direct Realtime session. Configuração
    → Voz offers **desativado** or **app aberto**. Minimizing or locking the app stops the listener;

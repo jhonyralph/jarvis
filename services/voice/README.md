@@ -103,12 +103,12 @@ npm run install:voice                     # local VAD/STT + sounddevice + Hub/Re
 python wake_listener.py                   # Hub must be running (ws://127.0.0.1:4577)
 ```
 
-By default, say **"Jarvis"** followed by the request. In **Configuração → Voz**, the owner can change
-the PC phrase; the listener uses `custom_stt` (VAD + Hub STT), so a custom phrase changes the PC
-listener immediately after it receives the updated `voice_cfg`. For the default one-word phrase,
+By default, say **"Jarvis"** followed by the request. In **Configuração → Voz**, the owner can
+enable or disable the fixed Jarvis trigger; the listener uses `custom_stt` (VAD + Hub STT). For the
+one-word phrase,
 common Portuguese STT variants — `Javis`, `Jervis`, `Djarvis`, `Charvis` and `Jarves` — remain accepted.
-The Android APK is a separate native path and its current ONNX model only detects **"Hey Jarvis"**;
-changing the PC phrase does not train or replace that model. The chat microphone is a separate
+The Android APK is a separate native path and its bundled `jarvis.onnx` model also detects **"Jarvis"**;
+the PC and Android settings do not train or replace the model at runtime. The chat microphone is a separate
 foreground action: clicking it starts/stops the same manual voice path in the browser or APK; it does
 not create another always-on listener.
 

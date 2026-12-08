@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -7,6 +8,7 @@ const android = join(here, "android");
 const app = join(android, "app");
 const main = join(app, "src", "main");
 const assetsDir = join(main, "assets");
+const wakeModelSource = join(here, "wake-models", "jarvis.onnx");
 const javaDir = join(main, "java", "chat", "jarvis", "app");
 const androidVersionCode = process.env.JARVIS_ANDROID_VERSION_CODE?.trim() || "";
 const androidVersionName = process.env.JARVIS_ANDROID_VERSION_NAME?.trim() || "";
@@ -29,8 +31,9 @@ if (androidSigningRequired && (Object.values(androidSigningEnv).some((value) => 
 }
 
 // Keep wake detection local and continuous. The Android library owns AudioRecord and runs the
-// OpenWakeWord model without sending pre-trigger audio to the network. The model is intentionally
-// the two-word phrase because the bare one-word model had unacceptable false activations on phones.
+// reviewed Jarvis model without sending pre-trigger audio to the network. The model is a tracked
+// build input, not a runtime download or a renamed model for another phrase.
+const JARVIS_MODEL_SHA256 = "80ca570825dff517b7c7784522beae0cb17fa9262191f4f0d356a80d89cf023d";
 const wakeAssets = [
   {
     name: "melspectrogram.onnx",
@@ -41,10 +44,15 @@ const wakeAssets = [
     url: "https://huggingface.co/Soulcreek2/speechkit-wakeword-models/resolve/main/embedding_model.onnx",
   },
   {
-    name: "hey_jarvis.onnx",
-    url: "https://huggingface.co/Soulcreek2/speechkit-wakeword-models/resolve/main/hey_jarvis.onnx",
+    name: "jarvis.onnx",
+    source: wakeModelSource,
+    sha256: JARVIS_MODEL_SHA256,
   },
 ];
+
+function sha256(buffer) {
+  return createHash("sha256").update(buffer).digest("hex");
+}
 
 function write(path, text) {
   mkdirSync(dirname(path), { recursive: true });
@@ -81,22 +89,39 @@ function removeLineContaining(text, needle) {
 
 async function downloadWakeAssets() {
   mkdirSync(assetsDir, { recursive: true });
+  // Never leave the retired model in the generated APK tree: its presence could hide a
+  // stale build and make a future regression look like a working Jarvis detector.
+  remove(join(assetsDir, "hey_jarvis.onnx"));
   for (const asset of wakeAssets) {
     const target = join(assetsDir, asset.name);
-    if (existsSync(target)) continue;
-
-    console.log(`[android-native] downloading ${asset.name}`);
-    const response = await fetch(asset.url, {
-      headers: { "User-Agent": "jarvis-android-build" },
-    });
-    if (!response.ok) {
-      throw new Error(`Failed to download ${asset.name}: HTTP ${response.status}`);
+    let buffer;
+    if (asset.source) {
+      if (!existsSync(asset.source)) {
+        throw new Error(`Missing reviewed wake model: ${asset.source}`);
+      }
+      buffer = readFileSync(asset.source);
+      const actual = sha256(buffer);
+      if (asset.sha256 && actual !== asset.sha256) {
+        throw new Error(`Wake model hash mismatch for ${asset.name}: expected ${asset.sha256}, got ${actual}`);
+      }
+      console.log(`[android-native] copying ${asset.name} (${actual})`);
+    } else {
+      if (existsSync(target)) continue;
+      console.log(`[android-native] downloading ${asset.name}`);
+      const response = await fetch(asset.url, {
+        headers: { "User-Agent": "jarvis-android-build" },
+      });
+      if (!response.ok) {
+        throw new Error(`Failed to download ${asset.name}: HTTP ${response.status}`);
+      }
+      buffer = Buffer.from(await response.arrayBuffer());
     }
-    const buffer = Buffer.from(await response.arrayBuffer());
     if (buffer.length < 1024) {
       throw new Error(`Downloaded ${asset.name} is unexpectedly small (${buffer.length} bytes)`);
     }
-    writeFileSync(target, buffer);
+    if (!existsSync(target) || sha256(readFileSync(target)) !== (asset.sha256 || sha256(buffer))) {
+      writeFileSync(target, buffer);
+    }
   }
 }
 
@@ -129,6 +154,7 @@ final class JarvisWakeEvents {
     static final String EXTRA_COMMAND = "command";
     static final String EXTRA_RUNNING = "running";
     static final String EXTRA_ERROR = "error";
+    static final String EXTRA_ERROR_CODE = "errorCode";
     static final String EXTRA_MODE = "mode";
 
     private static final String TAG = "JarvisWakeDiag";
@@ -235,10 +261,10 @@ class JarvisWakeService : Service() {
 
         private const val NOTIFICATION_ID = 4217
         private const val CHANNEL_ID = "jarvis_wake_silent_v3"
-        private const val DEFAULT_MODEL = "hey_jarvis.onnx"
-        private const val DEFAULT_KEYWORD = "Hey Jarvis"
+        private const val DEFAULT_MODEL = "jarvis.onnx"
+        private const val DEFAULT_KEYWORD = "Jarvis"
         private const val DEFAULT_MODE = "foreground"
-        private const val DEFAULT_THRESHOLD = 0.45f
+        private const val DEFAULT_THRESHOLD = 0.30f
         private const val DETECTION_COOLDOWN_MS = 2_000L
     }
 
@@ -253,6 +279,7 @@ class JarvisWakeService : Service() {
     private var detectionJob: Job? = null
     private var mode = DEFAULT_MODE
     private var lastError = ""
+    private var lastErrorCode: String? = null
 
     private fun diag(event: String, detail: String = "") {
         JarvisWakeEvents.record(this, "service", event, detail)
@@ -311,19 +338,25 @@ class JarvisWakeService : Service() {
         val requestedKeyword = intent?.getStringExtra(EXTRA_KEYWORD)?.trim().orEmpty()
         if (requestedKeyword.isNotEmpty()
             && !requestedKeyword.equals("jarvis", ignoreCase = true)
-            && !requestedKeyword.equals("hey_jarvis", ignoreCase = true)
         ) {
-            throw IllegalArgumentException("O único gatilho do APK é Hey Jarvis")
+            throw IllegalArgumentException("O único gatilho do APK é Jarvis")
         }
 
+        verifyModelAsset()
         val model = WakeWordModel(DEFAULT_KEYWORD, DEFAULT_MODEL, DEFAULT_THRESHOLD)
-        val engine = WakeWordEngine(
-            context = applicationContext,
-            models = listOf(model),
-            detectionMode = DetectionMode.SINGLE_BEST,
-            detectionCooldownMs = DETECTION_COOLDOWN_MS,
-            scope = scope
-        )
+        val engine = try {
+            WakeWordEngine(
+                context = applicationContext,
+                models = listOf(model),
+                detectionMode = DetectionMode.SINGLE_BEST,
+                detectionCooldownMs = DETECTION_COOLDOWN_MS,
+                scope = scope
+            )
+        } catch (error: Exception) {
+            lastErrorCode = "MODEL_INVALID"
+            diag("model_error", "code=MODEL_INVALID;model=" + DEFAULT_MODEL)
+            throw IllegalStateException("MODEL_INVALID: não foi possível carregar o modelo Jarvis", error)
+        }
 
         detectionJob = scope.launch {
             engine.detections.collect {
@@ -332,9 +365,23 @@ class JarvisWakeService : Service() {
         }
         wakeWordEngine = engine
         lastError = ""
-        diag("listener_armed", "mode=" + mode + ";engine=openwakeword;model=" + DEFAULT_MODEL)
+        lastErrorCode = null
+        diag("listener_armed", "mode=" + mode + ";engine=openwakeword;model=" + DEFAULT_MODEL + ";keyword=" + DEFAULT_KEYWORD)
         engine.start()
         broadcastStatus(true, "")
+    }
+
+    private fun verifyModelAsset() {
+        diag("model_load_started", "model=" + DEFAULT_MODEL)
+        try {
+            applicationContext.assets.open(DEFAULT_MODEL).use { input ->
+                if (input.available() <= 0) throw IllegalStateException("empty asset")
+            }
+        } catch (error: Exception) {
+            lastErrorCode = if (error is java.io.FileNotFoundException) "MODEL_MISSING" else "MODEL_INVALID"
+            diag("model_error", "code=" + lastErrorCode + ";model=" + DEFAULT_MODEL)
+            throw IllegalStateException(lastErrorCode + ": modelo Jarvis não está instalado ou é inválido", error)
+        }
     }
 
     private fun onWakeDetected() {
@@ -378,6 +425,7 @@ class JarvisWakeService : Service() {
         val status = Intent(JarvisWakeEvents.ACTION_STATUS).setPackage(packageName)
         status.putExtra(JarvisWakeEvents.EXTRA_RUNNING, running)
         status.putExtra(JarvisWakeEvents.EXTRA_ERROR, error ?: "")
+        status.putExtra(JarvisWakeEvents.EXTRA_ERROR_CODE, lastErrorCode ?: "")
         status.putExtra(JarvisWakeEvents.EXTRA_MODE, mode)
         sendBroadcast(status)
     }
@@ -434,7 +482,7 @@ class JarvisWakeService : Service() {
             "Jarvis wake word",
             NotificationManager.IMPORTANCE_LOW
         )
-        channel.description = "Mantém o microfone escutando Hey Jarvis."
+        channel.description = "Mantém o microfone escutando Jarvis."
         channel.setSound(null, null)
         channel.enableVibration(false)
         channel.setShowBadge(false)
@@ -473,6 +521,7 @@ public class JarvisWakePlugin extends Plugin {
     private BroadcastReceiver receiver;
     private boolean running = false;
     private String lastError = "";
+    private String lastErrorCode = "";
     private String mode = "foreground";
 
     @Override
@@ -496,6 +545,10 @@ public class JarvisWakePlugin extends Plugin {
                     lastError = intent.getStringExtra(JarvisWakeEvents.EXTRA_ERROR);
                     if (lastError == null) {
                         lastError = "";
+                    }
+                    lastErrorCode = intent.getStringExtra(JarvisWakeEvents.EXTRA_ERROR_CODE);
+                    if (lastErrorCode == null) {
+                        lastErrorCode = "";
                     }
                     String nextMode = intent.getStringExtra(JarvisWakeEvents.EXTRA_MODE);
                     if (nextMode != null && !nextMode.isEmpty()) {
@@ -615,17 +668,17 @@ public class JarvisWakePlugin extends Plugin {
         getContext().startService(intent);
         running = false;
         lastError = "";
+        lastErrorCode = "";
         call.resolve(baseStatus());
         notifyWakeStatus();
     }
 
     private void startService(PluginCall call) {
-        String keyword = call.getString("keyword", "hey_jarvis");
+        String keyword = call.getString("keyword", "jarvis");
         JarvisWakeEvents.record(getContext(), "plugin", "start_service", "mode=" + call.getString("mode", "foreground"));
         if (keyword != null && !keyword.trim().isEmpty()
-                && !"jarvis".equalsIgnoreCase(keyword.trim())
-                && !"hey_jarvis".equalsIgnoreCase(keyword.trim())) {
-            call.reject("O único gatilho do APK é Hey Jarvis.");
+                && !"jarvis".equalsIgnoreCase(keyword.trim())) {
+            call.reject("O único gatilho do APK é Jarvis.");
             return;
         }
         String requestedMode = call.getString("mode", "foreground");
@@ -641,6 +694,7 @@ public class JarvisWakePlugin extends Plugin {
             ContextCompat.startForegroundService(getContext(), intent);
             running = true;
             lastError = "";
+            lastErrorCode = "";
             call.resolve(baseStatus());
             notifyWakeStatus();
         } catch (Exception error) {
@@ -659,12 +713,16 @@ public class JarvisWakePlugin extends Plugin {
         PermissionState permission = getPermissionState("microphone");
         result.put("permission", permission == PermissionState.GRANTED ? "granted" : "not_granted");
         result.put("permissionGranted", permission == PermissionState.GRANTED);
-        result.put("keyword", "hey_jarvis");
-        result.put("phrase", "Hey Jarvis");
+        result.put("keyword", "jarvis");
+        result.put("phrase", "Jarvis");
+        result.put("model", "jarvis.onnx");
         result.put("mode", mode);
         result.put("engine", "openwakeword");
         if (lastError != null && !lastError.isEmpty()) {
             result.put("error", lastError);
+        }
+        if (lastErrorCode != null && !lastErrorCode.isEmpty()) {
+            result.put("errorCode", lastErrorCode);
         }
         return result;
     }
@@ -1001,7 +1059,7 @@ def jarvisSigningEnabled = jarvisKeystorePath && jarvisKeystorePassword && jarvi
 });
 
 console.log(
-  `[android-native] applied JarvisWake Android native plugin with local openWakeWord Hey Jarvis trigger` +
+  `[android-native] applied JarvisWake Android native plugin with local openWakeWord Jarvis trigger` +
     (androidSigningEnv.path ? " and stable release signing" : "") +
     (androidVersionName ? ` (${androidVersionName}, code ${androidVersionCode})` : "")
 );

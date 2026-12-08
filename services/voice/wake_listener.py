@@ -73,9 +73,7 @@ def _valid_wake_mode(value: object, fallback: str = "custom_stt") -> str:
 
 
 def _normalize_wake_phrase(value: object) -> str:
-    if not isinstance(value, str):
-        return ""
-    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", value)).strip()[:80]
+    return "Jarvis"
 
 
 def _persisted_wake_config() -> dict:

@@ -2,7 +2,7 @@
  * Fila única de fala (VOZ-01 F1, RN-O1…RN-O13).
  *
  * Antes cada aparelho tocava o que chegava, na hora: duas sessões respondendo juntas falavam uma por
- * cima da outra, e o "Hey Jarvis" do PC tocava em paralelo ao app. Aqui o Hub decide UMA fala por vez,
+ * cima da outra, e o "Jarvis" do PC tocava em paralelo ao app. Aqui o Hub decide UMA fala por vez,
  * para o conjunto de aparelhos do dono.
  *
  * Puro de propósito: sem timers, sem rede, relógio injetado. Quem usa chama os eventos (`enqueue`,
@@ -167,7 +167,7 @@ export class SpeechQueue {
     return [];
   }
 
-  /** "Hey Jarvis" no meio da fala (RN-O7): para a voz; o resto da resposta interrompida não volta (I-3).
+  /** "Jarvis" no meio da fala (RN-O7): para a voz; o resto da resposta interrompida não volta (I-3).
    *  Devolve a sessão para onde vai o que o dono disser (null = nenhuma com a vez → a voice). */
   bargeIn(now: number): { session: string | null; commands: SpeechCommand[] } {
     const session = this.focus();
