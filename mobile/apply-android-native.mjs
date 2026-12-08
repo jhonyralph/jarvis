@@ -1058,14 +1058,14 @@ def jarvisSigningEnabled = jarvisKeystorePath && jarvisKeystorePassword && jarvi
     "            if (jarvisSigningEnabled) signingConfig signingConfigs.jarvisRelease"
   );
   if (androidVersionCode) {
-    const replaced = out.replace(/versionCode\s+\d+/, `versionCode ${androidVersionCode}`);
-    if (replaced === out) throw new Error("Could not locate Android versionCode in generated build.gradle");
-    out = replaced;
+    const versionCodePattern = /versionCode\s+\d+/;
+    if (!versionCodePattern.test(out)) throw new Error("Could not locate Android versionCode in generated build.gradle");
+    out = out.replace(versionCodePattern, `versionCode ${androidVersionCode}`);
   }
   if (androidVersionName) {
-    const replaced = out.replace(/versionName\s+["'][^"']*["']/, `versionName "${androidVersionName}"`);
-    if (replaced === out) throw new Error("Could not locate Android versionName in generated build.gradle");
-    out = replaced;
+    const versionNamePattern = /versionName\s+["'][^"']*["']/;
+    if (!versionNamePattern.test(out)) throw new Error("Could not locate Android versionName in generated build.gradle");
+    out = out.replace(versionNamePattern, `versionName "${androidVersionName}"`);
   }
   return out;
 });

@@ -116,6 +116,20 @@ test("terminal workspace uses the selected machine tab for a new terminal", asyn
   })).toBe("");
 });
 
+test("mobile terminal action takes precedence over the folder explorer", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) > 760, "mobile-only regression");
+
+  await page.locator("#treeBtn").click();
+  await expect(page.locator("#treePanel")).toBeVisible();
+
+  // The Explorer is intentionally above the header on mobile, so exercise the
+  // same button handler without depending on an impossible pointer path.
+  await page.evaluate(() => (document.getElementById("termMenuBtn") as HTMLButtonElement).click());
+
+  await expect(page.locator("#treePanel")).toBeHidden();
+  await expect(page.locator("#termPanel")).toBeVisible();
+});
+
 test("cockpit keeps the session surface usable on narrow screens", async ({ page }) => {
   await page.evaluate(() => {
     (window as any).__jarvisTest.emit({

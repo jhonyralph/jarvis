@@ -1377,6 +1377,8 @@
       setTimeout(()=>termFit(rec),50); return rec;
     }
     function openTermPanel(){
+      closePop();
+      if(E.treePanel&&!E.treePanel.classList.contains('hidden'))closeTree();
       if(!E.termPanel)return; E.termPanel.classList.remove('hidden'); E.termPanel.setAttribute('aria-hidden','false');
       if(!termMachineChoice(termRunnerActive)) termRunnerActive=termMachineChoice(selectedRunner())?.id||termMachines()[0]?.id||selectedRunner();
       termActive=termOrder.find(k=>termMap[k]&&termMap[k].runnerId===termRunnerActive)||'';
