@@ -42,6 +42,46 @@ test("opening twice for an owner is idempotent only for the same request", () =>
   if (!different.ok) assert.equal(different.errorCode, "live_already_active");
 });
 
+test("only one Live session may hold the global audio focus", () => {
+  const controller = new LiveSessionController();
+  const first = open(controller);
+  assert.equal(controller.authenticate(first.ticket, "native").ok, true);
+  assert.equal(controller.markActive(first.liveSessionId, "native").ok, true);
+  const second = controller.open(fixture({ requestId: "req_654321", ownerId: "another-owner", deviceId: "ios:phone", platform: "ios" }));
+  assert.equal(second.ok, false);
+  if (!second.ok) assert.equal(second.errorCode, "live_already_active");
+});
+
+test("browser Live can bind its authenticated connection and report activity", () => {
+  let now = 1000;
+  const controller = new LiveSessionController({ now: () => now });
+  const created = open(controller, fixture({ platform: "browser", connectionId: "browser-1" }));
+  const stolen = controller.authenticate(created.ticket, "unexpected-native");
+  assert.equal(stolen.ok, false);
+  if (!stolen.ok) assert.equal(stolen.errorCode, "live_ticket_used");
+  assert.equal(controller.markActive(created.liveSessionId, "browser-1").ok, true);
+  now += 5000;
+  const active = controller.activity(created.liveSessionId, "browser-1");
+  assert.equal(active.ok, true);
+  assert.equal(active.value.lastActivityAt, now);
+});
+
+test("graceful shutdown is visible and can be finalized idempotently", () => {
+  const controller = new LiveSessionController();
+  const created = open(controller);
+  assert.equal(controller.authenticate(created.ticket, "native").ok, true);
+  assert.equal(controller.markActive(created.liveSessionId, "native").ok, true);
+  const stopping = controller.beginShutdown(created.liveSessionId, "native");
+  assert.equal(stopping.ok, true);
+  assert.equal(stopping.value.state, "stopping");
+  const stopped = controller.control(created.liveSessionId, "stop", "native");
+  assert.equal(stopped.ok, true);
+  assert.equal(stopped.value.state, "stopped");
+  const repeated = controller.control(created.liveSessionId, "stop", "native");
+  assert.equal(repeated.ok, true);
+  if (repeated.ok) assert.equal(repeated.changed, false);
+});
+
 test("lifecycle commands are idempotent and control audio focus", () => {
   const controller = new LiveSessionController();
   const created = open(controller);
@@ -70,7 +110,7 @@ test("tool results are deduplicated by Live session and requestId", () => {
   const created = open(controller);
   assert.equal(controller.authenticate(created.ticket, "native").ok, true);
   assert.equal(controller.markActive(created.liveSessionId, "native").ok, true);
-  const call = { liveSessionId: created.liveSessionId, requestId: "tool_123456", callId: "call-1", text: "faça algo seguro" };
+  const call = { liveSessionId: created.liveSessionId, requestId: "tool_123456", callId: "call-1", delegationId: "delegation-1", text: "faça algo seguro" };
   const accepted = controller.beginToolCall(call, "native");
   assert.equal(accepted.ok, true);
   assert.equal(accepted.value.duplicate, false);
@@ -80,6 +120,7 @@ test("tool results are deduplicated by Live session and requestId", () => {
   assert.equal(duplicate.ok, true);
   assert.equal(duplicate.value.duplicate, true);
   assert.equal(duplicate.value.result?.callId, "call-1");
+  assert.equal(duplicate.value.result?.delegationId, "delegation-1");
 });
 
 test("resume token replaces a lost native connection without reopening the session", () => {

@@ -110,16 +110,20 @@ common Portuguese STT variants — `Javis`, `Jervis`, `Djarvis`, `Charvis` and `
 The Android APK is a separate native path and its bundled `jarvis.onnx` model also detects **"Jarvis"**;
 the PC and Android settings do not train or replace the model at runtime. After the Android wake edge,
 the WebView requests a one-shot Hub ticket and `JarvisLive` owns the following microphone/WebRTC
-conversation; it does not fall back to the legacy WebView recorder. Explicit **Ditado · preencher texto**
+conversation; it does not fall back to the legacy WebView recorder. The Electron/WebView path now
+negotiates GPT-Live through the Hub; this Python listener remains the separate legacy desktop wake
+transport. Explicit **Ditado · preencher texto**
 is the separate foreground recorder action and does not create another always-on listener.
 
 O destino não é inferido pelo listener. O Hub envia a seleção atual em `voice_cfg` e o fluxo usa
 `selected_runner_only`; se nenhum Runner estiver selecionado, ou se ele ficar offline, a tarefa falha
 explicitamente e não cai no Runner local.
 
-The listener launcher reads `~/.jarvis/hub.env`, so configure `OPENAI_API_KEY` there and restart the
-Hub/listener. For the Hub host, the launcher can use the per-boot `~/.jarvis/wake-token`. For a
-remote computer, set the one-time token printed by `jarvis voice-token`:
+The Hub process reads `~/.jarvis/hub.env`, so configure `OPENAI_API_KEY` there and restart the Hub.
+That key is used only by the Hub to create GPT-Live sessions and must not be copied to Electron,
+WebView, Android, iOS or a Runner. The wake listener needs its one-time voice token, not the OpenAI
+key. For the Hub host, the launcher can use the per-boot `~/.jarvis/wake-token`. For a remote
+computer, set the one-time token printed by `jarvis voice-token`:
 
 ```bash
 export JARVIS_VOICE_TOKEN='token-impresso-uma-vez'
@@ -134,7 +138,10 @@ registration uses the same ownership contract; the APK does not receive an API k
 listen while minimized or locked. Physical Android acceptance remains a release check.
 
 Relevant environment: `JARVIS_HUB_WS`, `JARVIS_WAKE_SESSION` (=voice), `OPENAI_API_KEY` or
-`JARVIS_OPENAI_API_KEY`, `JARVIS_REALTIME` (=1), `JARVIS_REALTIME_MODEL` (=gpt-realtime-2.1),
+`JARVIS_OPENAI_API_KEY`, `JARVIS_LIVE_MODEL` (=gpt-live-1.1), `JARVIS_LIVE_VOICE` (=marin),
+`JARVIS_LIVE_PROVIDER_IDLE_TIMEOUT_S` (=30), `JARVIS_LIVE_IDLE_TIMEOUT_MS` (=120000),
+`JARVIS_LIVE_IDLE_WARNING_MS` (=15000) and `JARVIS_LIVE_SHUTDOWN_GRACE_MS` (=10000) for the
+Hub's browser/native GPT-Live path, plus `JARVIS_REALTIME` (=1), `JARVIS_REALTIME_MODEL` (=gpt-realtime-2.1),
 `JARVIS_REALTIME_VOICE` (=marin), `JARVIS_REALTIME_TIMEOUT` (=75),
 `JARVIS_REALTIME_TOOL_TIMEOUT` (=90), `JARVIS_WAKE_CUSTOM_VERIFY_TIMEOUT` (=4),
 `JARVIS_WAKE_CUSTOM_END_SILENCE` (=0.65), `JARVIS_WAKE_VAD` (=0.5), and

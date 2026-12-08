@@ -19,6 +19,7 @@ export type LiveErrorCode =
   | "live_ticket_used"
   | "live_invalid_offer"
   | "live_realtime_unavailable"
+  | "live_provider_unavailable"
   | "live_native_unavailable"
   | "live_permission_required"
   | "live_network"

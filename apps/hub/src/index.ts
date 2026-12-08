@@ -76,6 +76,7 @@ import type { BrowserAgentActionInfo, BrowserAgentGrantInfo } from "@jarvis/prot
 import { BrowserProfilePages, BrowserRelay, browserAccess, browserToolsForTurn, parseBrowserClientMessage, runnerHasBrowser, runnerHasBrowserAgent, runnerHasBrowserGrab } from "./browserRelay.js";
 import { BackgroundJobStore, planJobContinuation, parseBackgroundRunDirectives, canContinueOriginSession, DEFAULT_MAX_AUTO_CONTINUE_DEPTH, isTerminalJobStatus, type BackgroundJob, jobPaths, spawnDetachedJob, readJobPid, readJobCompletion, readJobLogTail } from "@jarvis/core";
 import { createRealtimeCall, createRealtimeClientSecret, realtimeConfigured, REALTIME_INSTRUCTIONS, REALTIME_MODEL, REALTIME_VOICE } from "./realtime.js";
+import { createGPTLiveCall, gptLiveConfigured, GPT_LIVE_INSTRUCTIONS, GPT_LIVE_MODEL, GPT_LIVE_VOICE } from "./liveApi.js";
 import { PersonalAssistantService } from "./personalAssistant.js";
 import { createBuiltInPersonalSources, createPersonalSourceFactory } from "./personalSources.js";
 import { createPersonalProactiveScheduler } from "./personalProactiveIntegration.js";
@@ -1339,12 +1340,13 @@ type LiveConnection = {
   liveSessionId: string;
   connectionId: string;
   ownerId: string;
-  calls: Map<string, string>;
+  calls: Map<string, { callId: string; delegationId?: string }>;
 };
 // A native Live socket is ticket-authenticated, not browser-authenticated. It is deliberately
 // kept separate from the wake listener maps: Live has direct WebRTC media and may run while the
 // WebView is hidden, whereas wake is an owner-local ingress with a different lease protocol.
 const liveConnections = new WeakMap<WebSocket, LiveConnection>();
+const liveBrowserConnections = new WeakMap<WebSocket, LiveConnection>();
 // Keep an in-flight call map reachable after the native socket drops. Replies still target only
 // the current socket in liveSocketsBySession; this is not a way to keep the old connection alive.
 const liveConnectionHistory = new WeakMap<WebSocket, LiveConnection>();
@@ -1352,6 +1354,16 @@ const liveSocketsBySession = new Map<string, WebSocket>();
 const liveBrowserSockets = new Map<string, Set<WebSocket>>();
 const liveReconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const LIVE_RECONNECT_GRACE_MS = 35_000;
+const LIVE_IDLE_TIMEOUT_MS = Math.max(15_000, Math.floor(Number(process.env.JARVIS_LIVE_IDLE_TIMEOUT_MS) || 120_000));
+const LIVE_IDLE_WARNING_MS = Math.min(
+  Math.max(1_000, Math.floor(Number(process.env.JARVIS_LIVE_IDLE_WARNING_MS) || 15_000)),
+  Math.max(1_000, LIVE_IDLE_TIMEOUT_MS - 5_000),
+);
+const LIVE_SHUTDOWN_GRACE_MS = Math.min(30_000, Math.max(2_000, Math.floor(Number(process.env.JARVIS_LIVE_SHUTDOWN_GRACE_MS) || 10_000)));
+const liveShutdownTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const liveIdleWarnings = new Set<string>();
+let liveWakeSuppression: { restoreEnabled: boolean } | undefined;
+const liveWakeDrainWaiters = new Set<{ resolve: () => void; timer: ReturnType<typeof setTimeout> }>();
 // machine wake-word listener sockets + whether Jarvis is armed.
 const wakeClients = new Set<WebSocket>();
 // Voice ingress is deliberately Hub-owned. The browser/Android selection is copied here so the
@@ -1371,6 +1383,76 @@ const wakeHiddenSockets = new Set<WebSocket>();
 // todos: o wake.log de 28/07 a 30/09 tem ~40 mil "armed=False" e só duas detecções. Agora só muda por
 // um toque explícito no ajuste, e sobrevive a restart.
 let wakeEnabled = typeof voiceCfg.wake === "boolean" ? voiceCfg.wake : process.env.JARVIS_WAKE !== "0";
+
+function liveAudioActive(): boolean {
+  return !!liveSessions.active();
+}
+
+function notifyLiveWakeDrain(): void {
+  if (voiceOwnership.snapshot().activeLease) return;
+  for (const waiter of liveWakeDrainWaiters) {
+    clearTimeout(waiter.timer);
+    waiter.resolve();
+  }
+  liveWakeDrainWaiters.clear();
+}
+
+function waitForLiveWakeDrain(timeoutMs = 5_000): Promise<void> {
+  if (!voiceOwnership.snapshot().activeLease) return Promise.resolve();
+  return new Promise((resolve) => {
+    const waiter = { resolve, timer: setTimeout(() => { liveWakeDrainWaiters.delete(waiter); resolve(); }, timeoutMs) };
+    liveWakeDrainWaiters.add(waiter);
+  });
+}
+
+function forceReleaseVoiceLease(reason: string): void {
+  const current = voiceOwnership.snapshot().activeLease;
+  if (!current) { notifyLiveWakeDrain(); return; }
+  const ws = wakeDeviceSockets.get(current.deviceId);
+  if (ws) {
+    releaseWakeIngress(ws);
+    wakeLeaseSockets.delete(ws);
+    if (wakeDeviceSockets.get(current.deviceId) === ws) wakeDeviceSockets.delete(current.deviceId);
+    wakeRegisteredSockets.delete(ws);
+    if (ws.readyState === WebSocket.OPEN) {
+      send(ws, { t: "voice_error", errorCode: "voice_lease_expired", message: `captura interrompida: ${reason}` });
+      try { ws.close(1012, "live audio focus"); } catch { /* best effort */ }
+    }
+  }
+  const disabling = current.state === "active" ? voiceOwnership.requestDisable() : { ok: true as const, value: current };
+  const lease = voiceOwnership.snapshot().activeLease;
+  if (disabling.ok && lease?.state === "draining") voiceOwnership.acknowledgeStop(lease.leaseId, lease.epoch);
+  broadcastVoiceOwnershipState();
+  broadcastWakeState();
+  notifyLiveWakeDrain();
+}
+
+async function suppressWakeForLive(): Promise<void> {
+  if (!liveWakeSuppression) liveWakeSuppression = { restoreEnabled: wakeEnabled };
+  wakeEnabled = false;
+  const current = voiceOwnership.snapshot().activeLease;
+  if (current) {
+    const stopping = voiceOwnership.requestDisable();
+    if (stopping.ok && stopping.value.previousLease) beginVoiceDrain(stopping.value.previousLease, "foco de áudio do GPT-Live");
+  }
+  broadcastVoiceOwnershipState();
+  broadcastWakeState();
+  await waitForLiveWakeDrain();
+  if (voiceOwnership.snapshot().activeLease) forceReleaseVoiceLease("o listener não confirmou a parada");
+}
+
+function releaseLiveWakeFocus(): void {
+  if (liveAudioActive() || !liveWakeSuppression) return;
+  const restoreEnabled = liveWakeSuppression.restoreEnabled;
+  liveWakeSuppression = undefined;
+  wakeEnabled = restoreEnabled;
+  broadcastVoiceOwnershipState();
+  broadcastWakeState();
+  if (wakeEnabled) {
+    activateDesiredVoiceDevice();
+    maybeFailoverVoiceDevice();
+  }
+}
 // O que o listener reporta de si (wake_status): sem isto não havia como saber, pela UI, se ele estava
 // conectado, com microfone aberto ou caído — de 25/09 a 28/09 ele reiniciou ~900 vezes sem microfone.
 const wakeListener: { mic: "ok" | "error" | "silent" | "unknown"; micError?: string; device?: string; lastDetectAt?: number; wakeModel?: string; wakeMode?: string; wakePhrase?: string; wakeRestarting?: boolean; output?: { status: string; error?: string }; devices?: Array<{ id?: string; name: string; input: boolean; output: boolean }>; delivery?: { pending: number; failed: number; error?: string } } = { mic: "unknown" };
@@ -1456,7 +1538,15 @@ function sendLeaseOffer(deviceId: string): boolean {
 
 function beginVoiceDrain(lease: { leaseId: string; epoch: number; deviceId: string }, reason: string): void {
   const ws = wakeDeviceSockets.get(lease.deviceId);
-  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    const stopped = voiceOwnership.acknowledgeStop(lease.leaseId, lease.epoch);
+    if (stopped.ok) {
+      broadcastVoiceOwnershipState();
+      broadcastWakeState();
+      notifyLiveWakeDrain();
+    }
+    return;
+  }
   releaseWakeIngress(ws);
   send(ws, { t: "voice_lease_revoke", leaseId: lease.leaseId, epoch: lease.epoch, reason });
   send(ws, { t: "wake_state", enabled: false, ownership: voiceOwnership.snapshot(), ownershipDevices: voiceOwnership.devicesSnapshot(), listener: { online: wakeRegisteredSockets.has(ws) ? 1 : 0, active: 0, connected: 0 } });
@@ -1467,7 +1557,7 @@ function activateDesiredVoiceDevice(): void {
   // The selected device is intentionally retained while listening is off, but it must not be
   // reactivated by a late stop/expiry ACK. `wakeEnabled` is the Hub-level circuit breaker; the
   // ownership state only answers which device may listen.
-  if (!wakeEnabled) return;
+  if (!wakeEnabled || liveAudioActive()) return;
   const state = voiceOwnership.snapshot();
   if (state.activeLease) return;
   const desired = state.desiredDeviceId;
@@ -1491,7 +1581,7 @@ function activateDesiredVoiceDevice(): void {
 }
 
 function maybeFailoverVoiceDevice(): void {
-  if (!wakeEnabled) return;
+  if (!wakeEnabled || liveAudioActive()) return;
   const state = voiceOwnership.snapshot();
   if (state.activeLease || !state.failoverEnabled) return;
   const candidate = voiceOwnership.nextFailoverCandidate();
@@ -1577,13 +1667,22 @@ function applyVoiceOwnershipCommand(command: VoiceOwnershipCommand, source: stri
     ok = result.ok; reply = result.ok ? `Dispositivo ${command.deviceId} revogado${result.value.action === "drain" ? "; aguardando parada segura" : ""}.` : result.message; errorCode = result.ok ? undefined : result.errorCode;
     broadcastVoiceOwnershipState(); broadcastWakeState();
   } else if (command.kind === "off") {
+    if (liveWakeSuppression) liveWakeSuppression.restoreEnabled = false;
     wakeEnabled = false; voiceCfg.wake = false; saveVoiceCfg();
     const result = voiceOwnership.requestDisable();
     if (result.ok && result.value.previousLease) beginVoiceDrain(result.value.previousLease, "escuta desativada por comando");
     ok = result.ok; reply = result.ok ? "Escuta desativada. Nenhum dispositivo continuará como listener." : result.message; errorCode = result.ok ? undefined : result.errorCode;
     broadcastVoiceOwnershipState(); broadcastWakeState();
   } else if (command.kind === "on") {
-    wakeEnabled = true; voiceCfg.wake = true; saveVoiceCfg();
+    if (liveWakeSuppression) liveWakeSuppression.restoreEnabled = true;
+    voiceCfg.wake = true; saveVoiceCfg();
+    if (liveWakeSuppression) {
+      wakeEnabled = false;
+      broadcastVoiceOwnershipState(); broadcastWakeState();
+      auth.audit("voice_ownership_command", { userId: auditActor?.userId, deviceId: auditActor?.deviceId, detail: `${source}:${command.kind}` });
+      return { ok: true, text: "Escuta habilitada para reativação quando o GPT-Live terminar." };
+    }
+    wakeEnabled = true;
     const state = voiceOwnership.snapshot();
     const candidate = state.desiredDeviceId || state.failoverOrder[0] || state.authorizedDeviceIds[0];
     if (!candidate) { ok = false; reply = "A escuta foi habilitada, mas ainda não há um dispositivo autorizado. Use /voice allow <deviceId>."; errorCode = "voice_device_not_authorized"; }
@@ -1643,6 +1742,7 @@ function finishVoiceStop(ws: WebSocket, reason: string): void {
   broadcastWakeState();
   activateDesiredVoiceDevice();
   maybeFailoverVoiceDevice();
+  notifyLiveWakeDrain();
 }
 
 // Lease expiry is the safety net for a crashed or partitioned listener. It never promotes an
@@ -1668,6 +1768,7 @@ setInterval(() => {
   broadcastWakeState();
   activateDesiredVoiceDevice();
   maybeFailoverVoiceDevice();
+  notifyLiveWakeDrain();
 }, 1_000).unref?.();
 // speaker-id: label voice messages with the enrolled speaker; optionally reject
 // unknown voices (gate). Off by default so an un-enrolled user is never locked out.
@@ -1723,18 +1824,41 @@ function sendRaw(ws: WebSocket, obj: unknown): void {
 function sendLiveToolReply(ws: WebSocket, live: LiveConnection, frame: { t?: unknown; requestId?: unknown; text?: unknown; message?: unknown; error?: unknown }): void {
   const explicitRequestId = typeof frame.requestId === "string" ? frame.requestId : "";
   const requestId = explicitRequestId || [...live.calls.keys()].at(-1) || "";
-  const callId = live.calls.get(requestId) || "";
-  if (!requestId || !callId) return;
+  const call = live.calls.get(requestId);
+  const callId = call?.callId || "";
+  if (!requestId || !call) return;
+  const maxText = call.delegationId ? 1_800 : 20_000;
   const result = liveSessions.completeToolCall({
     liveSessionId: live.liveSessionId,
     requestId,
     callId,
-    text: (typeof frame.text === "string" ? frame.text : typeof frame.message === "string" ? frame.message : "").slice(0, 20_000),
+    ...(call.delegationId ? { delegationId: call.delegationId } : {}),
+    text: (typeof frame.text === "string" ? frame.text : typeof frame.message === "string" ? frame.message : "").slice(0, maxText),
     error: frame.error === true || (frame as { t?: unknown }).t === "conversation_busy",
   });
   live.calls.delete(requestId);
   if (result.ok) sendRaw(ws, { t: "live_reply", ...result.value });
-  else sendRaw(ws, { t: "live_reply", liveSessionId: live.liveSessionId, requestId, callId, text: result.message, error: true });
+  else sendRaw(ws, { t: "live_reply", liveSessionId: live.liveSessionId, requestId, callId, ...(call.delegationId ? { delegationId: call.delegationId } : {}), text: result.message, error: true });
+}
+function sendBrowserLiveToolReply(ws: WebSocket, live: LiveConnection, frame: { t?: unknown; requestId?: unknown; text?: unknown; message?: unknown; error?: unknown }): boolean {
+  const requestId = typeof frame.requestId === "string" ? frame.requestId : "";
+  const call = live.calls.get(requestId);
+  // The browser socket also carries ordinary Jarvis UI traffic. Only consume a reply when it
+  // correlates to a Live delegation; otherwise the normal conversation route must still deliver it.
+  if (!requestId || !call) return false;
+  const maxText = call.delegationId ? 1_800 : 20_000;
+  const result = liveSessions.completeToolCall({
+    liveSessionId: live.liveSessionId,
+    requestId,
+    callId: call.callId,
+    ...(call.delegationId ? { delegationId: call.delegationId } : {}),
+    text: (typeof frame.text === "string" ? frame.text : typeof frame.message === "string" ? frame.message : "").slice(0, maxText),
+    error: frame.error === true || (frame as { t?: unknown }).t === "conversation_busy",
+  });
+  live.calls.delete(requestId);
+  if (result.ok) sendRaw(ws, { t: "conversation_reply", requestId, text: result.value.text, error: result.value.error, liveSessionId: live.liveSessionId, ...(call.delegationId ? { liveDelegationId: call.delegationId } : {}) });
+  else sendRaw(ws, { t: "conversation_reply", requestId, text: result.message, error: true, liveSessionId: live.liveSessionId });
+  return true;
 }
 function send(ws: WebSocket, obj: unknown): void {
   const live = liveConnections.get(ws) || liveConnectionHistory.get(ws);
@@ -1749,10 +1873,17 @@ function send(ws: WebSocket, obj: unknown): void {
     const frame = obj as { t?: unknown; requestId?: unknown; text?: unknown; error?: unknown } | null;
     if (frame?.t === "conversation_reply" || frame?.t === "conversation_busy") {
       sendLiveToolReply(current, live, frame);
-    } else if (frame?.t === "live_auth_ok" || frame?.t === "live_answer" || frame?.t === "live_answer_error" || frame?.t === "live_error" || frame?.t === "live_state" || frame?.t === "live_reply" || frame?.t === "live_control_ack" || frame?.t === "live_pong") {
+    } else if (frame?.t === "live_auth_ok" || frame?.t === "live_answer" || frame?.t === "live_answer_error" || frame?.t === "live_error" || frame?.t === "live_state" || frame?.t === "live_reply" || frame?.t === "live_control_ack" || frame?.t === "live_pong" || frame?.t === "live_close_request" || frame?.t === "live_idle_warning" || frame?.t === "live_idle_timeout") {
       sendRaw(current, obj);
     }
     return;
+  }
+  const browserLive = liveBrowserConnections.get(ws);
+  if (browserLive) {
+    const frame = obj as { t?: unknown; requestId?: unknown; text?: unknown; error?: unknown; message?: unknown } | null;
+    if (frame?.t === "conversation_reply" || frame?.t === "conversation_busy") {
+      if (sendBrowserLiveToolReply(ws, browserLive, frame)) return;
+    }
   }
   if (ws.readyState !== ws.OPEN) return;
   const runnerId = typeof (obj as { runnerId?: unknown } | null)?.runnerId === "string" ? (obj as { runnerId: string }).runnerId : LOCAL_ID;
@@ -8180,17 +8311,80 @@ function clearLiveReconnectTimer(liveSessionId: string): void {
   liveReconnectTimers.delete(liveSessionId);
 }
 
+function clearLiveShutdownTimer(liveSessionId: string): void {
+  const timer = liveShutdownTimers.get(liveSessionId);
+  if (!timer) return;
+  clearTimeout(timer);
+  liveShutdownTimers.delete(liveSessionId);
+}
+
+function sendLiveControlFrame(record: LiveSessionRecord, frame: Record<string, unknown>): void {
+  if (record.platform === "browser") {
+    for (const browser of liveBrowserSockets.get(record.liveSessionId) || []) sendRaw(browser, frame);
+    return;
+  }
+  const native = liveSocketsBySession.get(record.liveSessionId);
+  if (native) sendRaw(native, frame);
+}
+
+function finalizeLiveStop(liveSessionId: string, reason: string): LiveSessionRecord | undefined {
+  clearLiveShutdownTimer(liveSessionId);
+  clearLiveReconnectTimer(liveSessionId);
+  liveIdleWarnings.delete(liveSessionId);
+  const current = liveSessions.get(liveSessionId);
+  if (!current) return undefined;
+  const stopped = liveSessions.control(liveSessionId, "stop");
+  if (!stopped.ok) return undefined;
+  broadcastLive(stopped.value, liveStateFrame(stopped.value, reason));
+  if (current.platform !== "browser") {
+    const native = liveSocketsBySession.get(liveSessionId);
+    if (native) {
+      liveConnections.delete(native);
+      liveSocketsBySession.delete(liveSessionId);
+      try { native.close(1000, "live stopped"); } catch { /* best effort */ }
+    }
+    liveBrowserSockets.delete(liveSessionId);
+  } else {
+    const browsers = liveBrowserSockets.get(liveSessionId) || [];
+    for (const browser of browsers) liveBrowserConnections.delete(browser);
+    liveBrowserSockets.delete(liveSessionId);
+  }
+  releaseLiveWakeFocus();
+  log.info("live_stopped", { liveSessionId, ownerId: stopped.value.ownerId, reason });
+  return stopped.value;
+}
+
+function requestLiveShutdown(record: LiveSessionRecord, reason: string, message?: string): LiveSessionRecord | undefined {
+  const stopping = liveSessions.beginShutdown(record.liveSessionId);
+  if (!stopping.ok) return undefined;
+  const next = stopping.value;
+  broadcastLive(next, liveStateFrame(next, reason));
+  sendLiveControlFrame(next, {
+    t: next.platform === "browser" ? "gpt_live_close_request" : "live_close_request",
+    liveSessionId: next.liveSessionId,
+    reason,
+    ...(message ? { message } : {}),
+  });
+  clearLiveShutdownTimer(next.liveSessionId);
+  const timer = setTimeout(() => {
+    const current = liveSessions.get(next.liveSessionId);
+    if (current && (current.state === "stopping" || current.state === "active" || current.state === "paused" || current.state === "reconnecting")) {
+      finalizeLiveStop(next.liveSessionId, `${reason}_unconfirmed`);
+    }
+  }, LIVE_SHUTDOWN_GRACE_MS);
+  timer.unref?.();
+  liveShutdownTimers.set(next.liveSessionId, timer);
+  return next;
+}
+
 function scheduleLiveReconnect(record: LiveSessionRecord, connectionId: string): void {
   clearLiveReconnectTimer(record.liveSessionId);
   const timer = setTimeout(() => {
     liveReconnectTimers.delete(record.liveSessionId);
     const current = liveSessions.get(record.liveSessionId);
-    if (!current || current.nativeConnectionId !== connectionId || current.state !== "reconnecting") return;
-    const stopped = liveSessions.control(record.liveSessionId, "stop");
-    if (stopped.ok) {
-      broadcastLive(stopped.value, liveStateFrame(stopped.value, "reconnect_timeout"));
-      log.info("live_reconnect_timeout", { liveSessionId: stopped.value.liveSessionId, ownerId: stopped.value.ownerId });
-    }
+    if (!current || current.connectionId !== connectionId || current.state !== "reconnecting") return;
+    const stopped = finalizeLiveStop(record.liveSessionId, "reconnect_timeout");
+    if (stopped) log.info("live_reconnect_timeout", { liveSessionId: stopped.liveSessionId, ownerId: stopped.ownerId });
   }, LIVE_RECONNECT_GRACE_MS);
   timer.unref?.();
   liveReconnectTimers.set(record.liveSessionId, timer);
@@ -8207,13 +8401,49 @@ function liveRecordForSocket(ws: WebSocket, liveSessionId: unknown): LiveSession
   if (typeof liveSessionId !== "string" || !liveSessionId) return undefined;
   const record = liveSessions.get(liveSessionId);
   if (!record || record.ownerId !== socketPrincipalId(ws)) return undefined;
-  const connection = liveConnections.get(ws);
+  const connection = liveConnections.get(ws) || liveBrowserConnections.get(ws);
   if (connection && connection.liveSessionId !== liveSessionId) return undefined;
   return record;
 }
 
-function sendLiveToolFailure(ws: WebSocket, liveSessionId: string, requestId: string, callId: string, text: string): void {
-  send(ws, { t: "live_reply", liveSessionId, requestId, callId, text: text.slice(0, 20_000), error: true });
+setInterval(() => {
+  const now = Date.now();
+  const active = liveSessions.activeSessions();
+  const activeIds = new Set(active.map((record) => record.liveSessionId));
+  for (const liveSessionId of liveIdleWarnings) if (!activeIds.has(liveSessionId)) liveIdleWarnings.delete(liveSessionId);
+  for (const record of active) {
+    if (record.state === "stopping" || record.state === "reconnecting") continue;
+    const idleForMs = Math.max(0, now - record.lastActivityAt);
+    const remainingMs = Math.max(0, LIVE_IDLE_TIMEOUT_MS - idleForMs);
+    if (idleForMs >= LIVE_IDLE_TIMEOUT_MS) {
+      if (!liveIdleWarnings.has(record.liveSessionId)) {
+        liveIdleWarnings.add(record.liveSessionId);
+        broadcastLive(record, {
+          t: record.platform === "browser" ? "gpt_live_idle_timeout" : "live_idle_timeout",
+          liveSessionId: record.liveSessionId,
+          idleForMs,
+          message: "GPT-Live será encerrado por inatividade. Diga Jarvis ou toque no botão para iniciar uma nova conversa.",
+          reactivation: "say_jarvis_or_press_button",
+        });
+      }
+      requestLiveShutdown(record, "idle_timeout", "GPT-Live será encerrado por inatividade. Diga Jarvis ou toque no botão para iniciar novamente.");
+      continue;
+    }
+    if (idleForMs >= LIVE_IDLE_TIMEOUT_MS - LIVE_IDLE_WARNING_MS && !liveIdleWarnings.has(record.liveSessionId)) {
+      liveIdleWarnings.add(record.liveSessionId);
+      broadcastLive(record, {
+        t: record.platform === "browser" ? "gpt_live_idle_warning" : "live_idle_warning",
+        liveSessionId: record.liveSessionId,
+        idleForMs,
+        remainingMs,
+        message: `GPT-Live será encerrado em aproximadamente ${Math.ceil(remainingMs / 1000)} s se não houver atividade.`,
+      });
+    }
+  }
+}, 1_000).unref?.();
+
+function sendLiveToolFailure(ws: WebSocket, liveSessionId: string, requestId: string, callId: string, text: string, delegationId?: string): void {
+  send(ws, { t: "live_reply", liveSessionId, requestId, callId, ...(delegationId ? { delegationId } : {}), text: text.slice(0, delegationId ? 1_800 : 20_000), error: true });
 }
 
 /** Hub control plane for the mobile native Live host. Media never crosses this socket: only the
@@ -8277,7 +8507,7 @@ async function handleLiveMsg(ws: WebSocket, msg: any): Promise<boolean> {
     if (process.env.JARVIS_MOBILE_LIVE === "0") { liveError(ws, "live_disabled", "Live móvel está desabilitado neste Hub", typeof msg.requestId === "string" ? msg.requestId : undefined); return true; }
     const principal = principalOf(ws);
     if (auth.AUTH_ENABLED && principal?.role !== "owner") { liveError(ws, "live_owner_required", "Live móvel exige uma conexão do proprietário", typeof msg.requestId === "string" ? msg.requestId : undefined); return true; }
-    if (!realtimeConfigured()) { liveError(ws, "live_realtime_unavailable", "OPENAI_API_KEY não está configurada no Hub", typeof msg.requestId === "string" ? msg.requestId : undefined); return true; }
+    if (!gptLiveConfigured()) { liveError(ws, "live_provider_unavailable", "OPENAI_API_KEY não está configurada no Hub", typeof msg.requestId === "string" ? msg.requestId : undefined); return true; }
     const requestId = typeof msg.requestId === "string" ? msg.requestId : "";
     const deviceId = typeof msg.deviceId === "string" ? msg.deviceId : "";
     const platform = msg.platform;
@@ -8293,11 +8523,16 @@ async function handleLiveMsg(ws: WebSocket, msg: any): Promise<boolean> {
     const ownerId = socketPrincipalId(ws);
     const opened = liveSessions.open({ requestId, ownerId, deviceId, platform, sessionId, runnerId });
     if (!opened.ok) { liveError(ws, opened.errorCode, opened.message, requestId); return true; }
-    attachLiveBrowserSocket(ws, opened.value.liveSessionId);
+    await suppressWakeForLive();
     log.info("live_open_requested", { liveSessionId: opened.value.liveSessionId, ownerId, deviceId, platform, sessionId, runnerId, retry: !opened.changed });
     send(ws, { t: "live_opened", ...opened.value });
     const record = liveSessions.get(opened.value.liveSessionId);
-    if (record) send(ws, liveStateFrame(record));
+    if (!record) {
+      releaseLiveWakeFocus();
+      liveError(ws, "live_provider_unavailable", "a sessão Live desapareceu durante a abertura", requestId);
+      return true;
+    }
+    send(ws, liveStateFrame(record));
     return true;
   }
 
@@ -8332,6 +8567,18 @@ async function handleLiveMsg(ws: WebSocket, msg: any): Promise<boolean> {
     return true;
   }
 
+  if (connection && msg.t === "live_activity") {
+    const record = liveRecordForSocket(ws, msg.liveSessionId || connection.liveSessionId);
+    if (record) liveSessions.activity(record.liveSessionId, connection.connectionId);
+    return true;
+  }
+
+  if (connection && msg.t === "live_close_ack") {
+    const record = liveRecordForSocket(ws, msg.liveSessionId || connection.liveSessionId);
+    if (record) finalizeLiveStop(record.liveSessionId, typeof msg.reason === "string" ? msg.reason : "client_closed");
+    return true;
+  }
+
   if (msg.t === "live_offer") {
     if (!connection) { liveError(ws, "live_native_unavailable", "a oferta Live precisa vir do socket nativo"); return true; }
     const record = liveRecordForSocket(ws, msg.liveSessionId);
@@ -8341,21 +8588,24 @@ async function handleLiveMsg(ws: WebSocket, msg: any): Promise<boolean> {
     if (record.state !== "starting" && record.state !== "reconnecting") { liveError(ws, "live_invalid_offer", "a sessão Live não aceita nova oferta neste estado"); return true; }
     log.info("live_offer_received", { liveSessionId: record.liveSessionId, ownerId: record.ownerId, sdpBytes: Buffer.byteLength(sdp, "utf8") });
     try {
-      const answer = await createRealtimeCall(sdp, { model: REALTIME_MODEL, voice: REALTIME_VOICE, instructions: REALTIME_INSTRUCTIONS });
+      const answer = await createGPTLiveCall(sdp, { model: GPT_LIVE_MODEL, voice: GPT_LIVE_VOICE, instructions: GPT_LIVE_INSTRUCTIONS });
       // The SDP request can outlive the native socket. Do not let a late answer from the old
       // connection reactivate the session or overwrite a newer resumed connection.
       if (liveConnections.get(ws) !== connection) return true;
       const active = liveSessions.markActive(record.liveSessionId, connection.connectionId);
       if (!active.ok) { liveError(ws, active.errorCode, active.message); return true; }
       clearLiveReconnectTimer(record.liveSessionId);
-      send(ws, { t: "live_answer", liveSessionId: record.liveSessionId, sdp: answer, voice: REALTIME_VOICE });
+      send(ws, { t: "live_answer", liveSessionId: record.liveSessionId, sdp: answer.sdp, voice: answer.voice, ...(answer.sessionId ? { providerSessionId: answer.sessionId } : {}) });
       broadcastLive(active.value, liveStateFrame(active.value));
       log.info("live_active", { liveSessionId: record.liveSessionId, ownerId: record.ownerId });
     } catch (error) {
       if (liveConnections.get(ws) !== connection) return true;
       const failed = liveSessions.markError(record.liveSessionId, connection.connectionId);
-      liveError(ws, "live_realtime_unavailable", String((error as Error)?.message || error).slice(0, 300));
-      if (failed.ok) broadcastLive(failed.value, liveStateFrame(failed.value, "realtime_unavailable"));
+      liveError(ws, "live_provider_unavailable", String((error as Error)?.message || error).slice(0, 300));
+      if (failed.ok) {
+        broadcastLive(failed.value, liveStateFrame(failed.value, "live_provider_unavailable"));
+        releaseLiveWakeFocus();
+      }
     }
     return true;
   }
@@ -8374,7 +8624,7 @@ async function handleLiveMsg(ws: WebSocket, msg: any): Promise<boolean> {
       if (unavailable.ok) send(ws, { t: "live_reply", ...unavailable.value });
       return true;
     }
-    connection.calls.set(requestId, callId);
+    connection.calls.set(requestId, { callId });
     log.info("live_tool_call_started", { liveSessionId: record.liveSessionId, ownerId: record.ownerId, requestId, callId });
     try {
       await conversationRequest(ws, { ...msg, t: "conversation_request", vtid: requestId, msgId: requestId, speak: false, voiceMode: "live", liveSessionId: record.liveSessionId, liveCallId: callId, sessionId: record.sessionId, runnerId: record.runnerId }, String(msg.text || "").trim().slice(0, 20_000));
@@ -8386,23 +8636,54 @@ async function handleLiveMsg(ws: WebSocket, msg: any): Promise<boolean> {
     return true;
   }
 
+  if (msg.t === "live_delegation") {
+    if (!connection) { liveError(ws, "live_native_unavailable", "uma delegação Live precisa vir do socket nativo"); return true; }
+    const record = liveRecordForSocket(ws, msg.liveSessionId);
+    const requestId = typeof msg.requestId === "string" ? msg.requestId : "";
+    const delegationId = typeof msg.delegationId === "string" ? msg.delegationId : "";
+    const text = typeof msg.text === "string" ? msg.text.trim().slice(0, 20_000) : "";
+    if (!record) { liveError(ws, "live_owner_required", "sessão Live não pertence a esta conexão", requestId || undefined); return true; }
+    if (!/^[A-Za-z0-9_-]{6,64}$/.test(requestId) || !/^[A-Za-z0-9_.:-]{1,200}$/.test(delegationId) || !text) {
+      sendLiveToolFailure(ws, record.liveSessionId, requestId || "live_invalid", delegationId || "delegation", "A delegação Live não trouxe uma transcrição válida.", delegationId || undefined);
+      return true;
+    }
+    const accepted = liveSessions.beginToolCall({ liveSessionId: record.liveSessionId, requestId, callId: delegationId, delegationId, text }, connection.connectionId);
+    if (!accepted.ok) { sendLiveToolFailure(ws, record.liveSessionId, requestId, delegationId, accepted.message, delegationId); return true; }
+    if (accepted.value.duplicate && accepted.value.result) { send(ws, { t: "live_reply", ...accepted.value.result, delegationId }); return true; }
+    if (!liveRunnerOnline(record.runnerId)) {
+      const unavailable = liveSessions.completeToolCall({ liveSessionId: record.liveSessionId, requestId, callId: delegationId, delegationId, text: "O Runner selecionado ficou offline. A sessão Live continua disponível, mas não consegui enviar esse pedido.", error: true });
+      if (unavailable.ok) send(ws, { t: "live_reply", ...unavailable.value });
+      return true;
+    }
+    connection.calls.set(requestId, { callId: delegationId, delegationId });
+    log.info("live_delegation_started", { liveSessionId: record.liveSessionId, ownerId: record.ownerId, requestId, delegationId });
+    try {
+      await conversationRequest(ws, { ...msg, t: "conversation_request", vtid: requestId, msgId: requestId, speak: false, voiceMode: "live", liveSessionId: record.liveSessionId, liveCallId: delegationId, liveDelegationId: delegationId, sessionId: record.sessionId, runnerId: record.runnerId }, text);
+    } catch (error) {
+      connection.calls.delete(requestId);
+      const failed = liveSessions.completeToolCall({ liveSessionId: record.liveSessionId, requestId, callId: delegationId, delegationId, text: String((error as Error)?.message || error).slice(0, 1_800), error: true });
+      if (failed.ok) send(ws, { t: "live_reply", ...failed.value });
+    }
+    return true;
+  }
+
   if (msg.t === "live_control") {
     const record = liveRecordForSocket(ws, msg.liveSessionId);
     if (!record) { liveError(ws, "live_owner_required", "sessão Live não pertence a esta conexão"); return true; }
     const command: LiveCommand = msg.command;
     if (!isLiveCommand(command)) { liveError(ws, "live_invalid_command", "comando de Live inválido"); return true; }
+    if (command === "stop") {
+      const requested = requestLiveShutdown(record, "user", "GPT-Live está sendo encerrado com segurança.");
+      if (!requested) { liveError(ws, "live_invalid_command", "não consegui iniciar o encerramento do Live"); return true; }
+      send(ws, { t: "live_control_ack", liveSessionId: requested.liveSessionId, command, state: requested.state });
+      log.info("live_stop_requested", { liveSessionId: requested.liveSessionId, ownerId: requested.ownerId });
+      return true;
+    }
     const result = liveSessions.control(record.liveSessionId, command, connection?.connectionId);
     if (!result.ok) { liveError(ws, result.errorCode, result.message); return true; }
     send(ws, { t: "live_control_ack", liveSessionId: result.value.liveSessionId, command, state: result.value.state });
     broadcastLive(result.value, liveStateFrame(result.value, command));
-    log.info(`live_${command === "stop" ? "stopped" : command === "pause" ? "paused" : "resumed"}`, { liveSessionId: result.value.liveSessionId, ownerId: result.value.ownerId });
-    if (command === "stop") {
-      clearLiveReconnectTimer(result.value.liveSessionId);
-      for (const client of wss.clients) {
-        const native = liveConnections.get(client as WebSocket);
-        if (native?.liveSessionId === result.value.liveSessionId) setTimeout(() => { try { (client as WebSocket).close(1000, "live stopped"); } catch { /* ignore */ } }, 50).unref?.();
-      }
-    }
+    log.info(`live_${command === "pause" ? "paused" : "resumed"}`, { liveSessionId: result.value.liveSessionId, ownerId: result.value.ownerId });
     return true;
   }
 
@@ -8416,9 +8697,149 @@ async function handleLiveMsg(ws: WebSocket, msg: any): Promise<boolean> {
 /** Wake-word control + speaker-identification / voice-gate messages, lifted from the router VERBATIM.
  *  Returns true if it handled `msg`. Behavior-preserving (same relative order at the call site). */
 async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFrame = false): Promise<boolean> {
+  if (msg.t === "gpt_live_open") {
+    if (!requireOwner(ws)) return true;
+    const requestId = typeof msg.requestId === "string" ? msg.requestId.slice(0, 64) : "";
+    const deviceId = typeof msg.deviceId === "string" && msg.deviceId ? msg.deviceId.slice(0, 160) : `browser:${socketPrincipalId(ws)}`;
+    const sessionId = typeof msg.sessionId === "string" ? msg.sessionId : "";
+    const runnerId = typeof msg.runnerId === "string" ? msg.runnerId : activeRunner(ws);
+    if (!gptLiveConfigured()) { send(ws, { t: "gpt_live_open_error", requestId, message: "OPENAI_API_KEY não está configurada no Hub" }); return true; }
+    if (!/^[A-Za-z0-9_-]{6,64}$/.test(requestId) || !sessionId || !runnerId) {
+      send(ws, { t: "gpt_live_open_error", requestId, message: "pedido de abertura do GPT-Live inválido" });
+      return true;
+    }
+    if (liveBrowserConnections.has(ws)) {
+      send(ws, { t: "gpt_live_open_error", requestId, message: "esta conexão já possui uma sessão GPT-Live" });
+      return true;
+    }
+    if (!canUseRunner(ws, runnerId) || !liveRunnerOnline(runnerId) || !liveSessionKnown(runnerId, sessionId) || !canAccessSession(ws, runnerId, sessionId)) {
+      send(ws, { t: "gpt_live_open_error", requestId, message: "não tenho acesso à máquina ou à sessão selecionada" });
+      return true;
+    }
+    const ownerId = socketPrincipalId(ws);
+    const connectionId = `live-browser-${requestId}`;
+    const opened = liveSessions.open({ requestId, ownerId, deviceId, platform: "browser", sessionId, runnerId, connectionId });
+    if (!opened.ok) { send(ws, { t: "gpt_live_open_error", requestId, code: opened.errorCode, message: opened.message }); return true; }
+    const existingBrowser = [...(liveBrowserSockets.get(opened.value.liveSessionId) || [])]
+      .find((candidate) => candidate !== ws && liveBrowserConnections.get(candidate)?.liveSessionId === opened.value.liveSessionId && candidate.readyState === WebSocket.OPEN);
+    if (existingBrowser) {
+      send(ws, { t: "gpt_live_open_error", requestId, code: "live_already_active", message: "esta sessão GPT-Live já está conectada em outra janela" });
+      return true;
+    }
+    const connection: LiveConnection = { liveSessionId: opened.value.liveSessionId, connectionId, ownerId, calls: new Map() };
+    liveBrowserConnections.set(ws, connection);
+    attachLiveBrowserSocket(ws, opened.value.liveSessionId);
+    await suppressWakeForLive();
+    const record = liveSessions.get(opened.value.liveSessionId);
+    if (!record) {
+      liveBrowserConnections.delete(ws);
+      detachLiveBrowserSocket(ws);
+      releaseLiveWakeFocus();
+      send(ws, { t: "gpt_live_open_error", requestId, message: "sessão GPT-Live não encontrada após abertura" });
+      return true;
+    }
+    send(ws, { t: "gpt_live_opened", ...opened.value, state: record.state });
+    send(ws, liveStateFrame(record));
+    log.info("gpt_live_browser_opened", { liveSessionId: record.liveSessionId, ownerId, deviceId, sessionId, runnerId, retry: !opened.changed });
+    return true;
+  }
+  if (msg.t === "gpt_live_offer") {
+    if (!requireOwner(ws)) return true;
+    const connection = liveBrowserConnections.get(ws);
+    const record = connection ? liveRecordForSocket(ws, msg.liveSessionId || connection.liveSessionId) : undefined;
+    const requestId = typeof msg.requestId === "string" && msg.requestId ? msg.requestId.slice(0, 120) : randomUUID();
+    const sdp = typeof msg.sdp === "string" ? msg.sdp : "";
+    if (!connection || !record) { send(ws, { t: "gpt_live_answer_error", requestId, message: "abra uma sessão GPT-Live antes de negociar o áudio" }); return true; }
+    if (!gptLiveConfigured()) {
+      send(ws, { t: "gpt_live_answer_error", requestId, message: "OPENAI_API_KEY não está configurada no Hub" });
+      return true;
+    }
+    if (!sdp || sdp.length > 128 * 1024) {
+      send(ws, { t: "gpt_live_answer_error", requestId, message: "A oferta SDP do GPT-Live é inválida ou grande demais" });
+      return true;
+    }
+    try {
+      if (record.state !== "starting" && record.state !== "reconnecting") throw new Error("a sessão GPT-Live não aceita nova oferta neste estado");
+      const answer = await createGPTLiveCall(sdp, { model: GPT_LIVE_MODEL, voice: GPT_LIVE_VOICE, instructions: GPT_LIVE_INSTRUCTIONS });
+      if (liveBrowserConnections.get(ws) !== connection) return true;
+      const active = liveSessions.markActive(record.liveSessionId, connection.connectionId);
+      if (!active.ok) throw new Error(active.message);
+      send(ws, { t: "gpt_live_answer", requestId, liveSessionId: record.liveSessionId, sdp: answer.sdp, voice: answer.voice, ...(answer.sessionId ? { providerSessionId: answer.sessionId } : {}) });
+      broadcastLive(active.value, liveStateFrame(active.value));
+    } catch (error) {
+      send(ws, { t: "gpt_live_answer_error", requestId, message: String((error as Error)?.message || error).slice(0, 300) });
+      const failed = liveSessions.markError(record.liveSessionId, connection.connectionId);
+      if (failed.ok) {
+        broadcastLive(failed.value, liveStateFrame(failed.value, "live_provider_unavailable"));
+        // Negotiation failed before the browser obtained a provider session. Finalize now so the
+        // browser can retry without waiting for a close acknowledgement that cannot arrive.
+        finalizeLiveStop(record.liveSessionId, "live_provider_unavailable");
+      }
+    }
+    return true;
+  }
+  if (msg.t === "gpt_live_activity") {
+    if (!requireOwner(ws)) return true;
+    const connection = liveBrowserConnections.get(ws);
+    const record = connection ? liveRecordForSocket(ws, msg.liveSessionId || connection.liveSessionId) : undefined;
+    if (record && connection) liveSessions.activity(record.liveSessionId, connection.connectionId);
+    return true;
+  }
+  if (msg.t === "gpt_live_close_ack") {
+    if (!requireOwner(ws)) return true;
+    const connection = liveBrowserConnections.get(ws);
+    const record = connection ? liveRecordForSocket(ws, msg.liveSessionId || connection.liveSessionId) : undefined;
+    if (record) finalizeLiveStop(record.liveSessionId, typeof msg.reason === "string" ? msg.reason : "client_closed");
+    return true;
+  }
+  if (msg.t === "gpt_live_close") {
+    if (!requireOwner(ws)) return true;
+    const connection = liveBrowserConnections.get(ws);
+    const record = connection ? liveRecordForSocket(ws, msg.liveSessionId || connection.liveSessionId) : undefined;
+    if (!record) { send(ws, { t: "gpt_live_close_ack", liveSessionId: msg.liveSessionId, state: "stopped", reason: "not_found" }); return true; }
+    if (msg.providerClosed === true) {
+      const stopped = finalizeLiveStop(record.liveSessionId, typeof msg.reason === "string" ? msg.reason : "provider_closed");
+      send(ws, { t: "gpt_live_close_ack", liveSessionId: record.liveSessionId, state: stopped?.state || "stopped", reason: msg.reason });
+    } else {
+      const stopping = requestLiveShutdown(record, typeof msg.reason === "string" ? msg.reason : "client_close", "GPT-Live está sendo encerrado com segurança.");
+      send(ws, { t: "gpt_live_close_ack", liveSessionId: record.liveSessionId, state: stopping?.state || "stopping", reason: msg.reason });
+    }
+    return true;
+  }
+  if (msg.t === "gpt_live_delegation") {
+    if (!requireOwner(ws)) return true;
+    const connection = liveBrowserConnections.get(ws);
+    const requestId = typeof msg.requestId === "string" ? msg.requestId : "";
+    const delegationId = typeof msg.delegationId === "string" ? msg.delegationId : "";
+    const text = typeof msg.text === "string" ? msg.text.trim().slice(0, 20_000) : "";
+    const record = connection ? liveRecordForSocket(ws, msg.liveSessionId || connection.liveSessionId) : undefined;
+    const runnerId = record?.runnerId || (typeof msg.runnerId === "string" ? msg.runnerId : activeRunner(ws));
+    const sessionId = record?.sessionId || (typeof msg.sessionId === "string" ? msg.sessionId : subs.get(ws) || WAKE_SESSION);
+    if (!/^[A-Za-z0-9_-]{6,64}$/.test(requestId) || !/^[A-Za-z0-9_.:-]{1,200}$/.test(delegationId) || !text) {
+      sendRaw(ws, { t: "conversation_reply", requestId: requestId || `live_${randomUUID().replace(/-/g, "").slice(0, 28)}`, text: "Não consegui entender o pedido de voz.", error: true });
+      return true;
+    }
+    if (!connection || !record || !canUseRunner(ws, runnerId) || !liveRunnerOnline(runnerId) || !liveSessionKnown(runnerId, sessionId) || !canAccessSession(ws, runnerId, sessionId)) {
+      sendRaw(ws, { t: "conversation_reply", requestId, text: "Não tenho acesso à máquina ou à sessão selecionada.", error: true });
+      return true;
+    }
+    const accepted = liveSessions.beginToolCall({ liveSessionId: record.liveSessionId, requestId, callId: delegationId, delegationId, text }, connection.connectionId);
+    if (!accepted.ok) { sendRaw(ws, { t: "conversation_reply", requestId, text: accepted.message, error: true }); return true; }
+    if (accepted.value.duplicate && accepted.value.result) { sendRaw(ws, { t: "conversation_reply", requestId, text: accepted.value.result.text, error: accepted.value.result.error }); return true; }
+    connection.calls.set(requestId, { callId: delegationId, delegationId });
+    try {
+      await conversationRequest(ws, { ...msg, t: "conversation_request", vtid: requestId, msgId: requestId, speak: false, voiceMode: "live", liveSessionId: record.liveSessionId, liveCallId: delegationId, liveDelegationId: delegationId, sessionId, runnerId }, text);
+    } catch (error) {
+      connection.calls.delete(requestId);
+      const failed = liveSessions.completeToolCall({ liveSessionId: record.liveSessionId, requestId, callId: delegationId, delegationId, text: String((error as Error)?.message || error).slice(0, 1_800), error: true });
+      if (failed.ok) sendRaw(ws, { t: "conversation_reply", requestId, text: failed.value.text, error: true, liveSessionId: record.liveSessionId, liveDelegationId: delegationId });
+    }
+    return true;
+  }
   if (msg.t === "realtime_offer") {
     if (!requireOwner(ws)) return true;
     const requestId = typeof msg.requestId === "string" && msg.requestId ? msg.requestId.slice(0, 120) : randomUUID();
+    if (liveAudioActive()) { send(ws, { t: "realtime_answer_error", requestId, message: "outra escuta GPT-Live já está ativa; encerre-a antes de abrir Realtime" }); return true; }
     const sdp = typeof msg.sdp === "string" ? msg.sdp : "";
     if (!sdp || sdp.length > 128 * 1024) {
       send(ws, { t: "realtime_answer_error", requestId, message: "A oferta SDP do Realtime é inválida ou grande demais" });
@@ -8434,6 +8855,7 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFram
   }
   if (msg.t === "realtime_token") {
     if (!requireOwner(ws)) return true;
+    if (liveAudioActive()) { send(ws, { t: "realtime_token_error", message: "outra escuta GPT-Live já está ativa; encerre-a antes de abrir Realtime" }); return true; }
     try {
       const token = await createRealtimeClientSecret({
         model: REALTIME_MODEL,
@@ -8447,6 +8869,7 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFram
     return true;
   }
   if (msg.t === "realtime_audio") {
+    if (liveAudioActive()) { failVoiceIngressFlow(msg, "dispatch_rejected", "outra escuta GPT-Live já está ativa"); return true; }
     const audioId = typeof msg.audioId === "string" ? msg.audioId.slice(0, 160) : "";
     const audio = typeof msg.audio === "string" ? msg.audio : "";
     const ack = (accepted: boolean, errorCode?: VoiceFlowErrorCode, message?: string, duplicate = false): void => {
@@ -8578,6 +9001,7 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFram
       broadcastWakeState();
       activateDesiredVoiceDevice();
       maybeFailoverVoiceDevice();
+      notifyLiveWakeDrain();
       return true;
     }
     sendVoiceOwnershipError(ws, { errorCode: "voice_invalid_command", message: "estado de ACK incompatível com o lease" });
@@ -8711,6 +9135,14 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFram
   if (msg.t === "wake") {
     if (!requireOwner(ws)) return true;
     const next = !!msg.enabled;
+    if (liveWakeSuppression) {
+      liveWakeSuppression.restoreEnabled = next;
+      voiceCfg.wake = next;
+      saveVoiceCfg();
+      wakeEnabled = false;
+      broadcastWakeState();
+      return true;
+    }
     if (next !== wakeEnabled) {
       wakeEnabled = next; voiceCfg.wake = next; saveVoiceCfg(); log.info("wake_toggle", { enabled: next });
       if (!next) {
@@ -8912,6 +9344,13 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       clientRunner.delete(ws);
       log.info("live_native_disconnected", { liveSessionId: liveConnection.liveSessionId, ownerId: liveConnection.ownerId });
     }
+    const browserLiveConnection = liveBrowserConnections.get(ws);
+    if (browserLiveConnection) {
+      const record = liveSessions.get(browserLiveConnection.liveSessionId);
+      liveBrowserConnections.delete(ws);
+      if (record && record.state !== "stopped" && record.state !== "error") finalizeLiveStop(record.liveSessionId, "browser_socket_closed");
+      log.info("live_browser_disconnected", { liveSessionId: browserLiveConnection.liveSessionId, ownerId: browserLiveConnection.ownerId });
+    }
     detachLiveBrowserSocket(ws);
     subs.delete(ws);
     const voicePrincipal = voicePrincipalOf(ws);
@@ -9017,9 +9456,9 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     // e só completa um turno aberto por ESTE mesmo socket — o rastreador recusa o resto.
     // VOZ-00 F4/F5: gravação em andamento (abrir, pedaços de áudio, fechar). Só transcreve para
     // decidir o fim da fala — nada é despachado daqui; o turno segue pela fala completa (`voice`).
-    if (msg.t === "voice_stream_open") { if (listenerFrameHasCurrentLease(ws, msg)) void voiceStreams.start(ws, msg.streamId, { lang: typeof msg.lang === "string" ? msg.lang : undefined }); return; }
-    if (msg.t === "voice_stream_chunk") { if (listenerFrameHasCurrentLease(ws, msg)) voiceStreams.push(ws, msg.streamId, msg.pcm); return; }
-    if (msg.t === "voice_stream_close") { if (listenerFrameHasCurrentLease(ws, msg)) voiceStreams.stop(ws, msg.streamId); return; }
+    if (msg.t === "voice_stream_open") { if (!liveAudioActive() && listenerFrameHasCurrentLease(ws, msg)) void voiceStreams.start(ws, msg.streamId, { lang: typeof msg.lang === "string" ? msg.lang : undefined }); return; }
+    if (msg.t === "voice_stream_chunk") { if (!liveAudioActive() && listenerFrameHasCurrentLease(ws, msg)) voiceStreams.push(ws, msg.streamId, msg.pcm); return; }
+    if (msg.t === "voice_stream_close") { if (!liveAudioActive() && listenerFrameHasCurrentLease(ws, msg)) voiceStreams.stop(ws, msg.streamId); return; }
     if (msg.t === "voice_client") {
       voiceTurns.client(msg.vtid, ws, { recMs: msg.recMs, endpointMs: msg.endpointMs, encodeMs: msg.encodeMs, stopToFirstAudioMs: msg.stopToFirstAudioMs });
       return;

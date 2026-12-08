@@ -34,10 +34,20 @@ final class JarvisLiveRuntime: NSObject {
     private var remoteAudio: RTCAudioTrack?
     private var paused = false
     private var closed = false
+    private var closing = false
+    private var providerClosed = false
+    private var closeReason = "user"
+    private var closeWorkItem: DispatchWorkItem?
+    private var lastActivityAt: TimeInterval = 0
     private var reconnecting = false
     private var reconnectAttempts = 0
     private var reconnectWorkItem: DispatchWorkItem?
     private var pendingCalls: [String: String] = [:]
+    private var pendingDelegations: [String: String] = [:]
+    private var delegationWorkItems: [String: DispatchWorkItem] = [:]
+    private var inputTranscript = ""
+    private var pendingOfferSocket: URLSessionWebSocketTask?
+    private var pendingOfferSdp: String?
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     private var remoteCommandTokens: [Any] = []
     private var audioObserverTokens: [NSObjectProtocol] = []
@@ -51,8 +61,20 @@ final class JarvisLiveRuntime: NSObject {
     func start() {
         closed = false
         paused = false
+        closing = false
+        providerClosed = false
+        closeReason = "user"
+        closeWorkItem?.cancel()
+        closeWorkItem = nil
+        lastActivityAt = 0
         reconnecting = false
         reconnectAttempts = 0
+        inputTranscript = ""
+        pendingOfferSocket = nil
+        pendingOfferSdp = nil
+        pendingDelegations.removeAll()
+        delegationWorkItems.values.forEach { $0.cancel() }
+        delegationWorkItems.removeAll()
         emit(JarvisLiveStatus(state: "starting", liveSessionId: options.liveSessionId, sessionId: options.sessionId, runnerId: options.runnerId))
         do {
             try configureAudio()
@@ -87,7 +109,32 @@ final class JarvisLiveRuntime: NSObject {
     func stop() {
         guard !closed else { return }
         send(["t": "live_control", "liveSessionId": options.liveSessionId, "command": "stop"])
-        close(reason: "user", announceStopped: true)
+        requestGracefulClose(reason: "user")
+    }
+
+    private func requestGracefulClose(reason: String) {
+        guard !closed else { return }
+        if !closing {
+            closing = true
+            closeReason = reason
+            emit(JarvisLiveStatus(state: "stopping", liveSessionId: options.liveSessionId, sessionId: options.sessionId, runnerId: options.runnerId, reason: reason))
+            sendData(["type": "session.close", "event_id": "jarvis_close_(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"])
+        }
+        closeWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.finishGracefulClose(reason: self?.closeReason ?? reason, providerWasClosed: self?.providerClosed ?? false)
+        }
+        closeWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: work)
+    }
+
+    private func finishGracefulClose(reason: String, providerWasClosed: Bool) {
+        guard !closed else { return }
+        closeWorkItem?.cancel()
+        closeWorkItem = nil
+        send(["t": "live_close_ack", "liveSessionId": options.liveSessionId, "reason": reason, "providerClosed": providerWasClosed])
+        emit(JarvisLiveStatus(state: "stopped", liveSessionId: options.liveSessionId, sessionId: options.sessionId, runnerId: options.runnerId, reason: reason))
+        close(reason: reason, announceStopped: false)
     }
 
     private func connect(ticket: String?, url: URL? = nil) {
@@ -120,11 +167,18 @@ final class JarvisLiveRuntime: NSObject {
 
     private func connectionLost(_ reason: String, task: URLSessionWebSocketTask? = nil) {
         guard !closed, !reconnecting, task == nil || webSocket === task else { return }
+        if closing {
+            finishGracefulClose(reason: reason, providerWasClosed: providerClosed)
+            return
+        }
         reconnecting = true
         webSocket?.cancel(with: .goingAway, reason: reason.data(using: .utf8))
         webSocket = nil
         disposePeer()
         pendingCalls.removeAll()
+        pendingDelegations.removeAll()
+        delegationWorkItems.values.forEach { $0.cancel() }
+        delegationWorkItems.removeAll()
         emit(JarvisLiveStatus(state: "reconnecting", liveSessionId: options.liveSessionId, sessionId: options.sessionId, runnerId: options.runnerId, reason: reason))
         if reconnectAttempts >= 5 {
             fail(code: "live_network", reason: "não consegui reconectar o Live após cinco tentativas")
@@ -175,6 +229,8 @@ final class JarvisLiveRuntime: NSObject {
             } else if state == "active" {
                 microphone?.isEnabled = !paused
                 remoteAudio?.isEnabled = !paused
+            } else if state == "stopping" {
+                requestGracefulClose(reason: message["reason"] as? String ?? "hub_request")
             } else if state == "stopped" || state == "error" {
                 if state == "error" {
                     emit(JarvisLiveStatus(
@@ -197,6 +253,16 @@ final class JarvisLiveRuntime: NSObject {
                 ))
             }
         case "live_reply":
+            if let delegationId = message["delegationId"] as? String, !delegationId.isEmpty {
+                pendingDelegations = pendingDelegations.filter { $0.value != delegationId }
+                sendData([
+                    "type": "session.commentary.append",
+                    "event_id": "jarvis_result_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))",
+                    "delegation_id": delegationId,
+                    "content": String((message["text"] as? String ?? "").prefix(1_800)),
+                ])
+                return
+            }
             guard let requestId = message["requestId"] as? String else { return }
             guard let callId = pendingCalls.removeValue(forKey: requestId), !callId.isEmpty else { return }
             let output: [String: Any] = [
@@ -216,6 +282,12 @@ final class JarvisLiveRuntime: NSObject {
             let code = message["code"] as? String ?? "live_network"
             if code == "live_network" { connectionLost(message["message"] as? String ?? "Live indisponível", task: task) }
             else { fail(code: code, reason: message["message"] as? String ?? "Live indisponível") }
+        case "live_close_request":
+            requestGracefulClose(reason: message["reason"] as? String ?? "hub_request")
+        case "live_idle_warning":
+            emit(JarvisLiveStatus(state: paused ? "paused" : "active", liveSessionId: options.liveSessionId, sessionId: options.sessionId, runnerId: options.runnerId, reason: message["message"] as? String ?? "Live será encerrado por inatividade"))
+        case "live_idle_timeout":
+            requestGracefulClose(reason: "idle_timeout")
         case "live_pong":
             break
         default:
@@ -257,7 +329,9 @@ final class JarvisLiveRuntime: NSObject {
                     guard let self, !self.closed else { return }
                     if let localError { self.fail(code: "live_invalid_offer", reason: localError.localizedDescription); return }
                     guard self.webSocket === currentTask else { return }
-                    self.send(["t": "live_offer", "liveSessionId": self.options.liveSessionId, "sdp": description.sdp])
+                    self.pendingOfferSocket = currentTask
+                    self.pendingOfferSdp = description.sdp
+                    self.sendPendingOfferIfReady()
                 }
             }
         } catch {
@@ -265,61 +339,93 @@ final class JarvisLiveRuntime: NSObject {
         }
     }
 
-    private func sendSessionUpdate() {
-        let parameters: [String: Any] = [
-            "type": "object",
-            "properties": [
-                "text": ["type": "string", "description": "O pedido completo do usuário em português do Brasil."],
-            ],
-            "required": ["text"],
-            "additionalProperties": false,
-        ]
-        let tool: [String: Any] = [
-            "type": "function",
-            "name": "jarvis_request",
-            "description": "Encaminha qualquer pergunta, consulta ou pedido do usuário ao Jarvis.",
-            "parameters": parameters,
-        ]
-        let session: [String: Any] = [
-            "type": "realtime",
-            "instructions": "Você é o Jarvis. Converse em português do Brasil, seja direto e útil. Para qualquer pergunta, consulta ou ação, use sempre a ferramenta jarvis_request e aguarde o resultado.",
-            "output_modalities": ["audio"],
-            "audio": [
-                "input": ["turn_detection": [
-                    "type": "server_vad", "threshold": 0.5, "prefix_padding_ms": 300,
-                    "silence_duration_ms": 650, "create_response": true, "interrupt_response": true,
-                ]],
-                "output": ["voice": "marin"],
-            ],
-            "tools": [tool],
-            "tool_choice": "auto",
-        ]
-        sendData(["type": "session.update", "session": session])
+    private func sendPendingOfferIfReady() {
+        guard let socket = pendingOfferSocket,
+              let offeredSdp = pendingOfferSdp,
+              socket === webSocket,
+              !closed,
+              peerConnection?.iceGatheringState == .complete else { return }
+        pendingOfferSocket = nil
+        pendingOfferSdp = nil
+        send(["t": "live_offer", "liveSessionId": options.liveSessionId, "sdp": peerConnection?.localDescription?.sdp ?? offeredSdp])
     }
 
-    private func handleRealtimeEvent(_ data: Data) {
+    private func handleLiveEvent(_ data: Data) {
         guard let event = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
         if event["type"] as? String == "error" {
             let error = event["error"] as? [String: Any]
-            fail(code: "live_realtime_unavailable", reason: error?["message"] as? String ?? "Realtime retornou um erro")
+            fail(code: "live_provider_unavailable", reason: error?["message"] as? String ?? "GPT-Live retornou um erro")
             return
         }
-        guard event["type"] as? String == "response.function_call_arguments.done", event["name"] as? String == "jarvis_request" else { return }
-        let arguments = (event["arguments"] as? String).flatMap { $0.data(using: .utf8) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
-        let text = (arguments["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let callId = event["call_id"] as? String ?? ""
-        guard !text.isEmpty, !callId.isEmpty else { return }
-        let requestId = "live_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"
-        pendingCalls[requestId] = callId
-        send([
-            "t": "live_tool_call", "liveSessionId": options.liveSessionId,
-            "requestId": requestId, "callId": callId, "text": String(text.prefix(20_000)),
+        if event["type"] as? String == "session.closed" {
+            providerClosed = true
+            finishGracefulClose(reason: "provider_closed", providerWasClosed: true)
+            return
+        }
+        switch event["type"] as? String {
+        case "input_audio_buffer.speech_started":
+            inputTranscript = ""
+            notifyActivity()
+        case "session.input_transcript.delta":
+            inputTranscript += event["delta"] as? String ?? ""
+            if inputTranscript.count > 12_000 { inputTranscript = String(inputTranscript.suffix(12_000)) }
+            notifyActivity()
+        case "session.output_transcript.delta", "response.output_audio_transcript.delta", "response.audio_transcript.delta", "response.done":
+            notifyActivity()
+        case "session.delegation.created":
+            notifyActivity()
+            guard let delegation = event["delegation"] as? [String: Any],
+                  (delegation["target"] as? String ?? "client") == "client",
+                  let delegationId = delegation["id"] as? String, !delegationId.isEmpty else { return }
+            scheduleDelegation(delegationId)
+        default:
+            break
+        }
+    }
+
+    private func scheduleDelegation(_ delegationId: String) {
+        guard delegationWorkItems[delegationId] == nil else { return }
+        sendData([
+            "type": "session.thinking.append",
+            "event_id": "jarvis_thinking_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))",
+            "delegation_id": delegationId,
+            "content": "",
         ])
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, !self.closed else { return }
+            self.delegationWorkItems.removeValue(forKey: delegationId)
+            let text = self.inputTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+            self.inputTranscript = ""
+            guard !text.isEmpty else {
+                self.sendData([
+                    "type": "session.commentary.append",
+                    "event_id": "jarvis_result_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))",
+                    "delegation_id": delegationId,
+                    "content": "Não consegui entender o pedido. Pode repetir?",
+                ])
+                return
+            }
+            let requestId = "live_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"
+            self.pendingDelegations[requestId] = delegationId
+            self.send([
+                "t": "live_delegation", "liveSessionId": self.options.liveSessionId,
+                "requestId": requestId, "delegationId": delegationId, "text": String(text.prefix(20_000)),
+            ])
+        }
+        delegationWorkItems[delegationId] = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
     }
 
     private func sendData(_ object: [String: Any]) {
         guard let channel = dataChannel, channel.readyState == .open else { return }
         channel.sendData(RTCDataBuffer(data: jsonData(object), isBinary: false))
+    }
+
+    private func notifyActivity() {
+        let now = Date().timeIntervalSince1970
+        if now - lastActivityAt < 0.75 { return }
+        lastActivityAt = now
+        send(["t": "live_activity", "liveSessionId": options.liveSessionId])
     }
 
     private func send(_ object: [String: Any]) {
@@ -420,6 +526,8 @@ final class JarvisLiveRuntime: NSObject {
     }
 
     private func disposePeer() {
+        pendingOfferSocket = nil
+        pendingOfferSdp = nil
         dataChannel?.delegate = nil
         dataChannel?.close()
         peerConnection?.close()
@@ -432,9 +540,15 @@ final class JarvisLiveRuntime: NSObject {
     func close(reason: String, announceStopped: Bool) {
         guard !closed else { return }
         closed = true
+        closeWorkItem?.cancel()
+        closeWorkItem = nil
         reconnectWorkItem?.cancel()
         reconnectWorkItem = nil
         pendingCalls.removeAll()
+        pendingDelegations.removeAll()
+        delegationWorkItems.values.forEach { $0.cancel() }
+        delegationWorkItems.removeAll()
+        inputTranscript = ""
         disposePeer()
         webSocket?.cancel(with: .normalClosure, reason: reason.data(using: .utf8))
         webSocket = nil
@@ -442,6 +556,7 @@ final class JarvisLiveRuntime: NSObject {
         removeRemoteCommands()
         restoreAudio()
         endBackgroundAudio()
+        closing = false
         if announceStopped {
             emit(JarvisLiveStatus(state: "stopped", liveSessionId: options.liveSessionId, sessionId: options.sessionId, runnerId: options.runnerId, reason: reason))
         }
@@ -449,6 +564,9 @@ final class JarvisLiveRuntime: NSObject {
 
     private func fail(code: String, reason: String) {
         guard !closed else { return }
+        if !options.liveSessionId.isEmpty {
+            send(["t": "live_close_ack", "liveSessionId": options.liveSessionId, "reason": "error", "providerClosed": providerClosed])
+        }
         emit(JarvisLiveStatus(state: "error", liveSessionId: options.liveSessionId, sessionId: options.sessionId, runnerId: options.runnerId, errorCode: code, reason: String(reason.prefix(240))))
         close(reason: "error", announceStopped: false)
     }
@@ -520,7 +638,9 @@ extension JarvisLiveRuntime: RTCPeerConnectionDelegate {
             connectionLost("ice_\(newState)")
         }
     }
-    func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCIceGatheringState) {}
+    func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCIceGatheringState) {
+        if newState == .complete { sendPendingOfferIfReady() }
+    }
     func peerConnection(_ peerConnection: RTCPeerConnection, didGenerate candidate: RTCIceCandidate) {}
     func peerConnection(_ peerConnection: RTCPeerConnection, didRemove candidates: [RTCIceCandidate]) {}
     func peerConnection(_ peerConnection: RTCPeerConnection, didOpen dataChannel: RTCDataChannel) {
@@ -530,10 +650,8 @@ extension JarvisLiveRuntime: RTCPeerConnectionDelegate {
 }
 
 extension JarvisLiveRuntime: RTCDataChannelDelegate {
-    func dataChannelDidChangeState(_ dataChannel: RTCDataChannel) {
-        if dataChannel.readyState == .open { sendSessionUpdate() }
-    }
+    func dataChannelDidChangeState(_ dataChannel: RTCDataChannel) {}
     func dataChannel(_ dataChannel: RTCDataChannel, didReceiveMessageWith buffer: RTCDataBuffer) {
-        handleRealtimeEvent(buffer.data)
+        handleLiveEvent(buffer.data)
     }
 }

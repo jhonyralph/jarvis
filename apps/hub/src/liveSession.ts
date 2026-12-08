@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
-export type LivePlatform = "android" | "ios";
+export type LivePlatform = "browser" | "android" | "ios";
 export type LiveState = "starting" | "active" | "paused" | "reconnecting" | "stopping" | "stopped" | "error";
 export type LiveCommand = "pause" | "resume" | "stop";
 export type LiveErrorCode =
@@ -14,6 +14,7 @@ export type LiveErrorCode =
   | "live_resume_invalid"
   | "live_invalid_offer"
   | "live_realtime_unavailable"
+  | "live_provider_unavailable"
   | "live_native_unavailable"
   | "live_permission_required"
   | "live_network"
@@ -27,6 +28,8 @@ export interface LiveOpenInput {
   platform: LivePlatform;
   sessionId: string;
   runnerId: string;
+  /** Browser Live is already bound to the authenticated Hub socket. Native Live binds later with its ticket. */
+  connectionId?: string;
 }
 
 export interface LiveSessionRecord {
@@ -44,7 +47,8 @@ export interface LiveSessionRecord {
   ticketUsed: boolean;
   resumeToken: string;
   audioFocus: boolean;
-  nativeConnectionId?: string;
+  connectionId?: string;
+  lastActivityAt: number;
 }
 
 export interface LiveOpened {
@@ -61,6 +65,7 @@ export interface LiveToolCall {
   liveSessionId: string;
   requestId: string;
   callId: string;
+  delegationId?: string;
   text: string;
 }
 
@@ -68,6 +73,7 @@ export interface LiveToolResult {
   liveSessionId: string;
   requestId: string;
   callId: string;
+  delegationId?: string;
   text: string;
   error: boolean;
 }
@@ -149,7 +155,8 @@ export class LiveSessionController {
     if (!validId(input.ownerId) || !validId(input.deviceId, 160) || !validId(input.sessionId) || !validId(input.runnerId, 160)) {
       return failure("live_invalid_command", "identificador de Live inválido");
     }
-    if (input.platform !== "android" && input.platform !== "ios") return failure("live_invalid_command", "plataforma de Live inválida");
+    if (input.platform !== "browser" && input.platform !== "android" && input.platform !== "ios") return failure("live_invalid_command", "plataforma de Live inválida");
+    if (input.connectionId !== undefined && !validId(input.connectionId, 160)) return failure("live_invalid_command", "conexão de Live inválida");
 
     const requestKey = `${input.ownerId}\u0000${input.requestId}`;
     const previous = this.opens.get(requestKey);
@@ -158,8 +165,8 @@ export class LiveSessionController {
       return same ? success({ ...previous.opened }, false) : failure("live_invalid_command", "requestId já foi usado com outro destino");
     }
 
-    const existing = [...this.sessions.values()].find((session) => session.ownerId === input.ownerId && activeState(session.state));
-    if (existing) return failure("live_already_active", "já existe uma sessão Live ativa para este proprietário");
+    const existing = [...this.sessions.values()].find((session) => activeState(session.state));
+    if (existing) return failure("live_already_active", "já existe uma sessão Live ativa; encerre-a antes de abrir outra");
 
     const now = this.now();
     const liveSessionId = this.idFactory();
@@ -181,10 +188,15 @@ export class LiveSessionController {
       ticketUsed: false,
       resumeToken,
       audioFocus: true,
+      connectionId: input.connectionId,
+      lastActivityAt: now,
     };
+    if (input.connectionId) record.ticketUsed = true;
     const opened = { requestId: input.requestId, liveSessionId, ticket, resumeToken, ticketExpiresAt, sessionId: input.sessionId, runnerId: input.runnerId };
     this.sessions.set(liveSessionId, record);
-    this.tickets.set(ticket, { liveSessionId, expiresAt: ticketExpiresAt, used: false });
+    // Browser sessions are already bound to the authenticated Hub socket; never leave their
+    // bootstrap ticket usable as an alternate native connection path.
+    this.tickets.set(ticket, { liveSessionId, expiresAt: ticketExpiresAt, used: !!input.connectionId });
     this.opens.set(requestKey, { input: { ...input }, opened: { ...opened } });
     return success({ ...opened });
   }
@@ -201,7 +213,7 @@ export class LiveSessionController {
     if (!record || record.ticketExpiresAt <= this.now()) return failure("live_ticket_expired", "ticket do Live expirou");
     found.used = true;
     record.ticketUsed = true;
-    record.nativeConnectionId = connectionId;
+    record.connectionId = connectionId;
     record.lastSeenAt = this.now();
     return success(copyRecord(record));
   }
@@ -215,7 +227,7 @@ export class LiveSessionController {
     if (!record || record.resumeToken !== resumeToken || !activeState(record.state) || record.state === "stopping") {
       return failure("live_resume_invalid", "a sessão Live não pode ser retomada");
     }
-    record.nativeConnectionId = connectionId;
+    record.connectionId = connectionId;
     record.state = "reconnecting";
     record.audioFocus = false;
     record.lastSeenAt = this.now();
@@ -225,19 +237,20 @@ export class LiveSessionController {
   markActive(liveSessionId: string, connectionId?: string): LiveResult<LiveSessionRecord> {
     const record = this.sessions.get(liveSessionId);
     if (!record) return failure("live_invalid_command", "sessão Live não encontrada");
-    if (connectionId && record.nativeConnectionId !== connectionId) return failure("live_owner_required", "conexão não pertence à sessão Live");
+    if (connectionId && record.connectionId !== connectionId) return failure("live_owner_required", "conexão não pertence à sessão Live");
     if (!record.ticketUsed) return failure("live_invalid_command", "sessão Live ainda não foi autenticada");
     if (record.state === "active") return success(copyRecord(record), false);
     if (record.state !== "starting" && record.state !== "reconnecting") return failure("live_invalid_command", "sessão Live não pode ficar ativa nesse estado");
     record.state = "active";
     record.lastSeenAt = this.now();
+    record.lastActivityAt = record.lastSeenAt;
     return success(copyRecord(record));
   }
 
   markReconnecting(liveSessionId: string, connectionId?: string): LiveResult<LiveSessionRecord> {
     const record = this.sessions.get(liveSessionId);
     if (!record) return failure("live_invalid_command", "sessão Live não encontrada");
-    if (connectionId && record.nativeConnectionId !== connectionId) return failure("live_owner_required", "conexão não pertence à sessão Live");
+    if (connectionId && record.connectionId !== connectionId) return failure("live_owner_required", "conexão não pertence à sessão Live");
     if (record.state === "reconnecting") return success(copyRecord(record), false);
     if (!activeState(record.state) || record.state === "stopping") return failure("live_invalid_command", "sessão Live não pode reconectar nesse estado");
     record.state = "reconnecting";
@@ -249,7 +262,7 @@ export class LiveSessionController {
   heartbeat(liveSessionId: string, connectionId?: string): LiveResult<LiveSessionRecord> {
     const record = this.sessions.get(liveSessionId);
     if (!record) return failure("live_invalid_command", "sessão Live não encontrada");
-    if (connectionId && record.nativeConnectionId !== connectionId) return failure("live_owner_required", "conexão não pertence à sessão Live");
+    if (connectionId && record.connectionId !== connectionId) return failure("live_owner_required", "conexão não pertence à sessão Live");
     if (!activeState(record.state)) return failure("live_invalid_command", "sessão Live não está ativa");
     record.lastSeenAt = this.now();
     return success(copyRecord(record), false);
@@ -258,7 +271,7 @@ export class LiveSessionController {
   markError(liveSessionId: string, connectionId?: string): LiveResult<LiveSessionRecord> {
     const record = this.sessions.get(liveSessionId);
     if (!record) return failure("live_invalid_command", "sessão Live não encontrada");
-    if (connectionId && record.nativeConnectionId !== connectionId) return failure("live_owner_required", "conexão não pertence à sessão Live");
+    if (connectionId && record.connectionId !== connectionId) return failure("live_owner_required", "conexão não pertence à sessão Live");
     record.state = "error";
     record.audioFocus = false;
     record.lastSeenAt = this.now();
@@ -268,7 +281,7 @@ export class LiveSessionController {
   control(liveSessionId: string, command: LiveCommand, connectionId?: string): LiveResult<LiveSessionRecord> {
     const record = this.sessions.get(liveSessionId);
     if (!record) return failure("live_invalid_command", "sessão Live não encontrada");
-    if (connectionId && record.nativeConnectionId !== connectionId) return failure("live_owner_required", "conexão não pertence à sessão Live");
+    if (connectionId && record.connectionId !== connectionId) return failure("live_owner_required", "conexão não pertence à sessão Live");
     const current = record.state;
     if (command === "pause") {
       if (current === "paused") return success(copyRecord(record), false);
@@ -282,7 +295,6 @@ export class LiveSessionController {
       record.audioFocus = true;
     } else if (command === "stop") {
       if (current === "stopped") return success(copyRecord(record), false);
-      if (current === "stopping") return success(copyRecord(record), false);
       record.state = "stopped";
       record.audioFocus = false;
     } else {
@@ -292,10 +304,36 @@ export class LiveSessionController {
     return success(copyRecord(record));
   }
 
+  /** Marks an intentional, graceful shutdown while the provider/client closes its media session. */
+  beginShutdown(liveSessionId: string, connectionId?: string): LiveResult<LiveSessionRecord> {
+    const record = this.sessions.get(liveSessionId);
+    if (!record) return failure("live_invalid_command", "sessão Live não encontrada");
+    if (connectionId && record.connectionId !== connectionId) return failure("live_owner_required", "conexão não pertence à sessão Live");
+    if (record.state === "stopped" || record.state === "error") return success(copyRecord(record), false);
+    if (record.state === "stopping") return success(copyRecord(record), false);
+    if (!activeState(record.state)) return failure("live_invalid_command", "sessão Live não pode ser encerrada nesse estado");
+    record.state = "stopping";
+    record.audioFocus = false;
+    record.lastSeenAt = this.now();
+    return success(copyRecord(record));
+  }
+
+  /** User/provider activity, intentionally separate from transport heartbeat. */
+  activity(liveSessionId: string, connectionId?: string): LiveResult<LiveSessionRecord> {
+    const record = this.sessions.get(liveSessionId);
+    if (!record) return failure("live_invalid_command", "sessão Live não encontrada");
+    if (connectionId && record.connectionId !== connectionId) return failure("live_owner_required", "conexão não pertence à sessão Live");
+    if (!activeState(record.state) || record.state === "stopping") return failure("live_invalid_command", "sessão Live não está disponível");
+    const now = this.now();
+    record.lastSeenAt = now;
+    record.lastActivityAt = now;
+    return success(copyRecord(record), false);
+  }
+
   beginToolCall(call: LiveToolCall, connectionId?: string): LiveResult<{ duplicate: boolean; result?: LiveToolResult }> {
     const record = this.sessions.get(call.liveSessionId);
     if (!record) return failure("live_invalid_command", "sessão Live não encontrada");
-    if (connectionId && record.nativeConnectionId !== connectionId) return failure("live_owner_required", "conexão não pertence à sessão Live");
+    if (connectionId && record.connectionId !== connectionId) return failure("live_owner_required", "conexão não pertence à sessão Live");
     if (!activeState(record.state) || record.state === "paused" || record.state === "stopping") return failure("live_invalid_command", "sessão Live não aceita ferramentas nesse estado");
     if (!REQUEST_RE.test(call.requestId) || !validId(call.callId, 160) || typeof call.text !== "string" || !call.text.trim() || call.text.length > MAX_TOOL_TEXT) {
       return failure("live_invalid_command", "chamada de ferramenta Live inválida");
@@ -304,6 +342,7 @@ export class LiveSessionController {
     const prior = this.toolResults.get(key);
     if (prior) return success({ duplicate: true, result: { ...prior } }, false);
     record.lastSeenAt = this.now();
+    record.lastActivityAt = record.lastSeenAt;
     return success({ duplicate: false });
   }
 
@@ -318,6 +357,8 @@ export class LiveSessionController {
     if (existing) return success({ ...existing }, false);
     const bounded = { ...result, text: result.text.slice(0, MAX_TOOL_TEXT) };
     this.toolResults.set(key, bounded);
+    record.lastActivityAt = this.now();
+    record.lastSeenAt = record.lastActivityAt;
     while (this.toolResults.size > 1024) this.toolResults.delete(this.toolResults.keys().next().value as string);
     return success({ ...bounded });
   }
@@ -329,6 +370,15 @@ export class LiveSessionController {
 
   forOwner(ownerId: string): LiveSessionRecord | undefined {
     const record = [...this.sessions.values()].find((item) => item.ownerId === ownerId && activeState(item.state));
+    return record ? copyRecord(record) : undefined;
+  }
+
+  activeSessions(): LiveSessionRecord[] {
+    return [...this.sessions.values()].filter((record) => activeState(record.state)).map(copyRecord);
+  }
+
+  active(): LiveSessionRecord | undefined {
+    const record = [...this.sessions.values()].find((item) => activeState(item.state));
     return record ? copyRecord(record) : undefined;
   }
 
