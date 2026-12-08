@@ -1,3 +1,10 @@
+## [0.62.3](https://github.com/jhonyralph/jarvis/compare/v0.62.2...v0.62.3) (2026-12-08)
+
+
+### Bug Fixes
+
+* **voice:** honor configured wake phrase and repair mobile live ([4427fa0](https://github.com/jhonyralph/jarvis/commit/4427fa04fcdd1cc39161a873579be6826ac38105))
+
 ## [0.62.2](https://github.com/jhonyralph/jarvis/compare/v0.62.1...v0.62.2) (2026-12-07)
 
 
