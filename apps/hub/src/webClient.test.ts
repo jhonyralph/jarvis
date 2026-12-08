@@ -90,6 +90,7 @@ interface ClientHandle {
   treeNode(path: string): any;
   // Cartões de decisão: o estado do cartão aberto (para escolher e enviar como o usuário faria).
   askCard(): any;
+  nativeWakeAction(liveState: string, isNative: boolean): string;
   wakeListenerState(listener: any, enabled: boolean | null): { kind: string; online: number; active: number; mic: string };
   nativeLiveHubUrl(): string;
   wakeConfiguration(): { mode: string; model: string; phrase: string };
@@ -251,6 +252,7 @@ function loadClient(opts: { machine?: string; origin?: string; webviewServerUrl?
   get browsePath(){ return browsePath; },
   treeNode: (path)=>{ const n=makeFolderNode(path,'raiz',0); toggleFolder(n); return n; },
   askCard: ()=>askActive,
+  nativeWakeAction: (liveState,isNative)=>nativeWakeAction(liveState,isNative),
   wakeListenerState: (listener,enabled)=>wakeListenerState(listener,enabled),
   nativeLiveHubUrl: ()=>nativeLiveHubUrl(),
   wakeConfiguration: ()=>({mode:cfg.wakeMode,model:cfg.wakeModel,phrase:cfg.wakePhrase}),
@@ -322,6 +324,16 @@ test("wake status distinguishes listener presence from active capture", () => {
 test("native Live uses the page Hub origin before the injected WebView origin", () => {
   const client = loadClient({ origin: "https://jarvis.example", webviewServerUrl: "http://localhost" });
   assert.equal(client.nativeLiveHubUrl(), "https://jarvis.example");
+});
+
+test("Android wake enters native Live and never falls back to the legacy recorder", () => {
+  const client = loadClient();
+  assert.equal(client.nativeWakeAction("stopped", true), "native-live");
+  assert.equal(client.nativeWakeAction("error", true), "native-live");
+  assert.equal(client.nativeWakeAction("starting", true), "ignore-live");
+  assert.equal(client.nativeWakeAction("active", true), "ignore-live");
+  assert.equal(client.nativeWakeAction("paused", true), "ignore-live");
+  assert.equal(client.nativeWakeAction("stopped", false), "legacy-recorder");
 });
 
 test("legacy PC wake phrase is normalized during client bootstrap", () => {

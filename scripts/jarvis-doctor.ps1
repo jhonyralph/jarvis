@@ -19,6 +19,30 @@ $jdir = Join-Path $jhome '.jarvis'
 $port = if ($env:JARVIS_PORT) { [int]$env:JARVIS_PORT } else { 4577 }
 $adminPort = if ($env:JARVIS_ADMIN_PORT) { [int]$env:JARVIS_ADMIN_PORT } else { 4578 }
 
+# Tarefas agendadas não herdam o PATH do terminal. Leia o mesmo hub.env usado pelo launcher para que
+# o doctor teste o Python real da instalação, não um `python` diferente que por acaso esteja no PATH.
+$hubEnv = Join-Path $env:USERPROFILE '.jarvis\hub.env'
+if (Test-Path $hubEnv) {
+  Get-Content $hubEnv | ForEach-Object {
+    if ($_ -match '^\s*([A-Z_]+)\s*=\s*(.*)$') {
+      [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2].Trim().Trim('"'), 'Process')
+    }
+  }
+}
+function Resolve-JarvisPython {
+  $configured = [string]$env:JARVIS_PYTHON
+  $candidates = @()
+  if ($configured) { $candidates += $configured }
+  else { $candidates += @('python.exe', 'python3.exe', 'py.exe') }
+  foreach ($candidate in $candidates) {
+    try {
+      $command = Get-Command $candidate -CommandType Application -ErrorAction Stop | Select-Object -First 1
+      if ($command -and $command.Path) { return $command.Path }
+    } catch { }
+  }
+  return $null
+}
+
 $script:ok = 0; $script:warn = 0; $script:fail = 0
 function Pass($m) { Write-Host "  [OK]   $m" -ForegroundColor Green; $script:ok++ }
 function Warn($m, $fix) { Write-Host "  [WARN] $m" -ForegroundColor Yellow; if ($fix) { Write-Host "         → $fix" -ForegroundColor DarkGray }; $script:warn++ }
@@ -123,22 +147,58 @@ if ($Role -eq 'hub') {
     } elseif ($wakeTask.State -eq 'Disabled') {
       Warn "Tarefa 'JarvisWake' está desabilitada." 'Rode scripts\install-wake.ps1 para reativar e iniciar o listener.'
     } else {
+      $wakeScript = Join-Path $repo 'scripts\start-wake.ps1'
+      $actionText = ($wakeTask.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ' '
+      if ($actionText -notmatch 'conhost\.exe' -or $actionText -notmatch [regex]::Escape($wakeScript)) {
+        Warn "Tarefa 'JarvisWake' aponta para uma instalação antiga." 'Rode scripts\install-wake.ps1 para corrigir a ação da tarefa.'
+      }
       $wakeProc = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
         Where-Object { $_.CommandLine -and $_.CommandLine -match 'wake_listener\.py' })
-      if ($wakeProc.Count -gt 0) { Pass "Tarefa 'JarvisWake' registrada e listener em execução" }
-      else { Warn "Tarefa 'JarvisWake' registrada, mas o listener não está em execução." 'Rode scripts\install-wake.ps1 e veja ~/.jarvis/wake.log.' }
+      $wakeLog = Join-Path $jdir 'wake.log'
+      # Windows PowerShell 5.1 grava a saída de comandos nativos redirecionada como UTF-16LE,
+      # enquanto o launcher escreve as próprias linhas em UTF-8. O log histórico pode, portanto,
+      # conter NULs entre cada caractere; normalize antes de procurar estados de saúde.
+      $recentLines = if (Test-Path $wakeLog) {
+        @(Get-Content -LiteralPath $wakeLog -Tail 120 -ErrorAction SilentlyContinue | ForEach-Object { ([string]$_) -replace "`0", '' })
+      } else { @() }
+      $lastStartIndex = -1
+      for ($i = 0; $i -lt $recentLines.Count; $i++) { if ($recentLines[$i] -match 'iniciando wake listener') { $lastStartIndex = $i } }
+      $sessionLines = if ($lastStartIndex -ge 0) { @($recentLines[$lastStartIndex..($recentLines.Count - 1)]) } else { @($recentLines) }
+      $lastMic = @($sessionLines | Where-Object { $_ -match 'microfone:\s+(ok|error|silent)' } | Select-Object -Last 1)
+      $lastRegistration = @($sessionLines | Where-Object { $_ -match 'listener registrado no Hub|dedicated listener authenticated' } | Select-Object -Last 1)
+      $lastRejection = @($sessionLines | Where-Object { $_ -match 'listener rejeitado|Hub rejeitou|authentication failed|unauth' } | Select-Object -Last 1)
+      $lastRegistrationIndex = -1; $lastRejectionIndex = -1
+      for ($i = 0; $i -lt $sessionLines.Count; $i++) {
+        if ($sessionLines[$i] -match 'listener registrado no Hub|dedicated listener authenticated') { $lastRegistrationIndex = $i }
+        if ($sessionLines[$i] -match 'listener rejeitado|Hub rejeitou|authentication failed|unauth') { $lastRejectionIndex = $i }
+      }
+      if ($wakeProc.Count -eq 0) {
+        $info = Get-ScheduledTaskInfo -TaskName 'JarvisWake' -ErrorAction SilentlyContinue
+        $result = if ($info) { ' (ultimo resultado 0x{0:X8})' -f ([uint32]$info.LastTaskResult) } else { '' }
+        Warn "Tarefa 'JarvisWake' registrada, mas o processo do listener não está em execução$result." 'Rode scripts\install-wake.ps1 e veja ~/.jarvis/wake.log.'
+      } elseif ($lastMic -match 'error|silent') {
+        Warn "Listener em execução, mas o microfone está em estado de erro/silêncio: $lastMic" 'Selecione um microfone válido em Configurações > Voz ou ajuste JARVIS_WAKE_DEVICE no hub.env.'
+      } elseif ($lastRejection -and $lastRejectionIndex -gt $lastRegistrationIndex) {
+        Warn "Listener em execução, mas o Hub rejeitou o registro: $lastRejection" 'Confira o wake-token/token do listener e rode scripts\install-wake.ps1 no host do Hub.'
+      } elseif ($lastRegistration) {
+        Pass "Tarefa 'JarvisWake' registrada, listener conectado ao Hub e processo em execução"
+      } else {
+        Warn "Processo do listener em execução, mas ainda não há confirmação de registro/microfone no log." 'Aguarde alguns segundos e rode o doctor novamente; veja ~/.jarvis/wake.log.'
+      }
     }
   } catch { Warn 'Não consegui checar o listener JarvisWake.' 'Rode scripts\install-wake.ps1 manualmente.' }
 }
 
 # 9) Voz (opcional; só no Hub)
 if ($Role -eq 'hub') {
-  $py = if ($env:JARVIS_PYTHON) { $env:JARVIS_PYTHON } else { 'python' }
-  if (Have $py) {
-    $mods = & $py -c "import importlib.util as u; print(','.join(m for m in ['piper','faster_whisper','openwakeword'] if u.find_spec(m)))" 2>$null
-    if ($mods) { Pass "Voz: Python + módulos [$mods]" }
+  $py = Resolve-JarvisPython
+  if ($py) {
+    $mods = & $py -c "import importlib.util as u; print(','.join(m for m in ['piper','faster_whisper','openwakeword','sounddevice','websocket'] if u.find_spec(m)))" 2>$null
+    $listenerMods = & $py -c "import numpy, sounddevice, websocket, openwakeword" 2>$null
+    if ($LASTEXITCODE -eq 0) { Pass "Voz: Python do listener + módulos [$mods]" }
+    elseif ($mods) { Warn "Voz: Python presente, mas faltam dependências do listener (numpy/sounddevice/websocket/openwakeword). Módulos encontrados: [$mods]." 'Rode scripts\install-voice.ps1 e depois scripts\install-wake.ps1.' }
     else { Warn 'Voz: Python presente, mas piper/faster_whisper/openwakeword ausentes.' 'Opcional — para voz: npm run install:voice' }
-  } else { Warn 'Voz: Python não encontrado.' 'Opcional — o Hub roda em modo texto sem voz.' }
+  } else { Warn 'Voz: Python não encontrado.' 'Opcional — o Hub roda em modo texto sem voz; para instalar o listener, rode scripts\install-voice.ps1.' }
 }
 
 Write-Host ''

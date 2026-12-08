@@ -77,7 +77,7 @@ de cada vez.
 | Janela de resposta | Depois de uma fala no app, o microfone reabre sozinho (hands-free) por `continueSec` (mínimo 6 s) na sessão aberta (`playTTS` → `startRec(true)` em `app.js`) | Só no aparelho e na sessão que estão na tela; outra sessão que fala no meio disputa o mesmo microfone |
 | Notificações | Push global por evento (`done`/`error`), "cada uma" ou "agrupado a cada N min" | Nada por sessão, nada por voz, nada de "progresso a cada N min" nem "algo importante" |
 | Troca de assunto | G21: `looksLikeTopicShift` abre sessão nova com a fala no compositor | Não há "falar SOBRE outra sessão" a partir da voice |
-| Celular | `JarvisWakePlugin` + `JarvisWakeService.kt` (Android): **foreground-only** enquanto o app está visível, com OpenWakeWord/AudioRecord para “Hey Jarvis”; libera o microfone para a captura da fala e para ao minimizar/bloquear | Wake com o app fechado ou a tela bloqueada continua fora do escopo (bateria/privacidade) |
+| Celular | `JarvisWakePlugin` + `JarvisWakeService.kt` (Android): **foreground-only** enquanto o app está visível, com OpenWakeWord/AudioRecord para “Jarvis”; depois do wake, o Hub entrega um ticket ao `JarvisLive`, que assume o microfone/WebRTC da conversa, e o detector para ao minimizar/bloquear | Wake com o app fechado ou a tela bloqueada continua fora do escopo (bateria/privacidade) |
 | Agente prometendo aviso | Regra do repo: o agente NÃO deve prometer "te aviso quando terminar" — ele não tem como | Com acompanhamento no Hub, o aviso passa a ser real |
 
 ## 3) Casos de uso

@@ -108,9 +108,10 @@ enable or disable the fixed Jarvis trigger; the listener uses `custom_stt` (VAD 
 one-word phrase,
 common Portuguese STT variants — `Javis`, `Jervis`, `Djarvis`, `Charvis` and `Jarves` — remain accepted.
 The Android APK is a separate native path and its bundled `jarvis.onnx` model also detects **"Jarvis"**;
-the PC and Android settings do not train or replace the model at runtime. The chat microphone is a separate
-foreground action: clicking it starts/stops the same manual voice path in the browser or APK; it does
-not create another always-on listener.
+the PC and Android settings do not train or replace the model at runtime. After the Android wake edge,
+the WebView requests a one-shot Hub ticket and `JarvisLive` owns the following microphone/WebRTC
+conversation; it does not fall back to the legacy WebView recorder. Explicit **Ditado · preencher texto**
+is the separate foreground recorder action and does not create another always-on listener.
 
 O destino não é inferido pelo listener. O Hub envia a seleção atual em `voice_cfg` e o fluxo usa
 `selected_runner_only`; se nenhum Runner estiver selecionado, ou se ele ficar offline, a tarefa falha

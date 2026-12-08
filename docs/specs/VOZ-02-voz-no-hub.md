@@ -15,7 +15,7 @@ links:
   design: "Hub como gateway único; Android com wake somente no app aberto; Runners headless"
   adr: "N/A — decisões desta fatia ficam nas seções 0, 2 e 5"
 approval_evidence: "Na decisão original de 2026-12-05, o dono confirmou o Hub como único ingresso backend, Android manual, Runners sem microfone e Runner selecionado como destino; em 2026-12-06, a restrição de Android manual foi revisada para foreground-only com o app aberto."
-revision_note: "Em 2026-12-06, o dono esclareceu que o Android deve detectar Jarvis e permitir voz quando o app estiver aberto; isso substitui apenas a restrição de cliente manual, mantendo Hub como gateway, sem API key/Realtime direto no APK e sem wake em segundo plano."
+revision_note: "Em 2026-12-06, o dono esclareceu que o Android deve detectar Jarvis e permitir voz quando o app estiver aberto; a implementação corrente usa o wake nativo apenas como gatilho e entrega a conversa ao GPT Live nativo por ticket do Hub, mantendo Hub como gateway, sem API key no APK e sem wake em segundo plano."
 ---
 
 # Executable spec
@@ -28,9 +28,11 @@ a verificação inicial continuam locais em cada superfície autorizada; uma ses
 o fluxo cai para o caminho local do Hub com uma razão observável. A tarefa é enviada somente ao Runner
 selecionado no Hub; não existe fallback silencioso para outro Runner.
 
-Com o app Android aberto, o APK pode detectar localmente o gatilho **Hey Jarvis**, capturar a fala seguinte no WebView
-e encaminhá-la como voz normal ao Hub. O APK não recebe chave de API, não abre Realtime próprio e para
-o listener ao ser minimizado ou bloqueado. Os Runners continuam headless e não capturam áudio.
+Com o app Android aberto, o APK pode detectar localmente o gatilho **Jarvis**. Depois do wake, o WebView
+pede um ticket de uso único ao Hub e inicia o GPT Live nativo; `JarvisLive` passa a ser dono do microfone
+e do WebRTC da conversa. O APK não recebe chave de API e não cai silenciosamente no gravador WebView;
+o modo explícito **Ditado · preencher texto** continua sendo a exceção legada. Ao ser minimizado ou
+bloqueado, o listener de wake para. Os Runners continuam headless e não capturam áudio.
 
 ## 1) Contexto e objetivo
 
@@ -56,7 +58,7 @@ Entregar uma porta de voz única e previsível no Hub, sem aumentar o número de
 - fallback local determinístico;
 - seleção explícita do Runner atual;
 - resposta falada pela fila central do Hub;
-- cliente Android opcional com wake somente no app aberto e captura encaminhada ao Hub;
+- cliente Android opcional com wake somente no app aberto e conversa GPT Live encaminhada pelo Hub;
 - diagnóstico por etapa e recuperação após falhas transitórias.
 
 ### 1.3 Relação com outras especificações
@@ -270,9 +272,9 @@ E nenhum áudio é enviado ao Realtime antes da captura
 ```gherkin
 Dado que o APK está autenticado, visível e configurado para "app aberto"
 Quando o detector nativo reconhece "Jarvis"
-Então o APK pausa o detector e captura a fala seguinte no WebView
-E envia a captura pelo frame de voz normal ao Hub
-E o APK não abre Realtime próprio nem expõe uma chave de API
+Então o APK pausa o detector e pede um ticket Live de uso único ao Hub
+E inicia o GPT Live nativo, que assume o microfone e o WebRTC da conversa
+E o APK não expõe uma chave de API nem cai no gravador WebView legado
 Quando o app é minimizado ou bloqueado
 Então o detector nativo para e libera o microfone
 ```

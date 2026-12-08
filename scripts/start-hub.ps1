@@ -199,7 +199,16 @@ function Ensure-WakeListenerTask {
     $task = Get-ScheduledTask -TaskName 'JarvisWake' -ErrorAction SilentlyContinue
     $actionText = if ($task) { ($task.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ' ' } else { '' }
     $expected = [regex]::Escape($wakeScript)
-    $valid = $task -and $task.State -ne 'Disabled' -and $actionText -match 'conhost\.exe' -and $actionText -match $expected
+    $wakeProc = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+      Where-Object { $_.CommandLine -and $_.CommandLine -match 'wake_listener\.py' })
+    $scriptChanged = $false
+    if ($wakeProc.Count -gt 0) {
+      try {
+        $startedAt = [Management.ManagementDateTimeConverter]::ToDateTime($wakeProc[0].CreationDate)
+        $scriptChanged = (Get-Item -LiteralPath $wakeScript).LastWriteTime -gt $startedAt.AddSeconds(1)
+      } catch { $scriptChanged = $false }
+    }
+    $valid = $task -and $task.State -ne 'Disabled' -and $actionText -match 'conhost\.exe' -and $actionText -match $expected -and -not $scriptChanged
     if ($valid) {
       if ($task.State -ne 'Running') {
         try {
@@ -212,7 +221,8 @@ function Ensure-WakeListenerTask {
       return
     }
 
-    Log 'JarvisWake ausente ou desatualizada — executando install-wake.ps1'
+    if ($scriptChanged) { Log 'JarvisWake ainda executava codigo anterior — reiniciando para carregar a versao atual' }
+    else { Log 'JarvisWake ausente ou desatualizada — executando install-wake.ps1' }
     $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
     & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $wakeInstaller
     if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { Log "install-wake.ps1 terminou com código $LASTEXITCODE" }

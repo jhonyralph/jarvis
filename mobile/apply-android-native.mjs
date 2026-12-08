@@ -405,7 +405,7 @@ class JarvisWakeService : Service() {
         open.putExtra(JarvisWakeEvents.EXTRA_HEARD, DEFAULT_KEYWORD)
         startActivity(open)
 
-        // Release AudioRecord immediately so the WebView can open its normal command capture.
+        // Release AudioRecord immediately so the WebView can request the native GPT Live ticket.
         stopWake("")
         stopSelf()
     }

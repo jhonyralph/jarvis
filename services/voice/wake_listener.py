@@ -364,10 +364,10 @@ def start_ws():
         if VOICE_AUTH_TOKEN:
             ws.send(json.dumps({"t": "voice_auth", "token": VOICE_AUTH_TOKEN,
                                 "deviceId": VOICE_DEVICE_ID, "label": VOICE_DEVICE_LABEL}))
-            print("[wake] connected to hub; authenticating dedicated listener token", flush=True)
+            print("[wake] conectado ao Hub; autenticando o token dedicado do listener", flush=True)
         else:
             send_hello(ws)
-            print("[wake] connected to hub", flush=True)
+            print("[wake] conectado ao Hub; aguardando registro do listener", flush=True)
             send_status()
 
     def on_message(ws, raw):
@@ -385,6 +385,13 @@ def start_ws():
             print("[wake] listener authentication failed: " + str(m.get("error") or "erro desconhecido"), flush=True)
             state["hubEnabled"] = False
             state["armed"] = False
+            try:
+                ws.close()
+            except Exception:
+                pass
+        elif t == "voice_ownership_state":
+            print(f"[wake] listener registrado no Hub: {VOICE_DEVICE_ID}", flush=True)
+            send_status()
         elif t == "tts" and m.get("audio"):
             # Fila + thread propria: tocar aqui (sd.wait) bloqueava a thread do WebSocket — sem ping,
             # sem receber nada — durante toda a fala.
@@ -481,6 +488,14 @@ def start_ws():
             if code in {"voice_lease_expired", "voice_transfer_in_progress"} and _lease_snapshot().get("leaseId"):
                 _set_lease()
                 send_status()
+            else:
+                print("[wake] Hub rejeitou o listener: " + str(m.get("message") or code or "erro desconhecido"), flush=True)
+                state["hubEnabled"] = False
+                state["armed"] = False
+                try:
+                    ws.close()
+                except Exception:
+                    pass
         elif t == "voice_window":
             if state.get("conversationEnded"):
                 _hub_send(run, {"t": "tts_window_closed", "runnerId": m.get("runnerId"), "sessionId": m.get("sessionId")})
@@ -498,7 +513,17 @@ def start_ws():
                 state["conversationEnded"] = True
                 with _window["lock"]:
                     _window["pending"] = None
-        elif t in ("voice_stream_ready", "voice_endpoint", "voice_stream_failed", "unauth"):
+        elif t == "unauth":
+            print("[wake] listener rejeitado pelo Hub: " + str(m.get("reason") or "autenticacao necessaria"), flush=True)
+            state["hubEnabled"] = False
+            state["armed"] = False
+            _set_lease()
+            _stream_event(m)
+            try:
+                ws.close()
+            except Exception:
+                pass
+        elif t in ("voice_stream_ready", "voice_endpoint", "voice_stream_failed"):
             _stream_event(m)
         elif t == "wake_verify_result":
             _verify_event(m)
@@ -515,6 +540,7 @@ def start_ws():
         _set_lease()
         state["hubEnabled"] = False
         state["armed"] = False
+        print("[wake] conexao com o Hub encerrada; reconectando", flush=True)
 
     def run():
         while True:

@@ -94,8 +94,8 @@ telefone após a decisão do dono neste turno:
 - `apps/hub/web/realtime.js`: contrato WebRTC/data channel já usado pelo navegador.
 - `apps/hub/src/realtime.ts` e `apps/hub/src/index.ts`: negociação SDP, client secret,
   `realtime_tool_call`, `conversation_reply` e checagens de proprietário.
-- `apps/hub/web/app.js`: integração da UI, pausa do wake para usar o microfone e o desvio atual que
-  impede o Realtime no APK.
+- `apps/hub/web/app.js`: integração da UI, pausa do wake e o caminho Android que pede o ticket e
+  inicia o GPT Live nativo sem cair no gravador legado.
 - `mobile/apply-android-native.mjs` e `mobile/plugins/jarvis-wake/`: foreground service Android
   existente e bridge Capacitor atual.
 - `mobile/README.md`, `mobile/BUILD.md` e `docs/mobile.md`: Capacitor, build Apple somente no Mac,
@@ -109,7 +109,7 @@ telefone após a decisão do dono neste turno:
 | Lacuna | Estado verificado | Delta desta spec |
 |---|---|---|
 | Live no navegador | WebRTC + Hub SDP funcionam no cliente web | Reutilizar o contrato sem quebrar desktop/PWA |
-| Live no Android | `app.js` força `startRec(false)` em plataforma nativa | Bridge nativo passa a iniciar a sessão Live |
+| Live no Android | `app.js` já pede ticket e chama `JarvisLive` após o wake | Validar fisicamente o APK e os estados de erro no aparelho |
 | Áudio bloqueado Android | wake service atual para ao ocultar a Activity | Host nativo mantém serviço foreground enquanto Live estiver ativo |
 | Live no iOS | Não há plugin de áudio Live | Plugin iOS com `AVAudioSession` e ciclo de interrupção |
 | Controle nativo | Notificação do wake só tem “Parar” | Pause/resume/stop vinculados à sessão Live |

@@ -2,13 +2,15 @@
 
 This plugin is active in the Android app for **foreground-only** wake. While the APK is visible, the
 local OpenWakeWord engine detects the **"Jarvis"** trigger through a continuous `AudioRecord`
-stream. The WebView then captures the following request and sends the normal voice frame to the Hub, which remains the voice gateway,
+stream. After detection, the WebView opens the native GPT Live path through a short-lived Hub ticket;
+`JarvisLive` owns the conversation microphone and WebRTC media. The Hub remains the voice gateway,
 Runner selector and execution coordinator.
 
-The APK never receives an OpenAI API key and does not open a direct Realtime session. When the app is
-minimized or the phone is locked, the web lifecycle stops the native listener and releases the
-microphone. Background/screen-locked wake is not part of the active client behavior. The browser PWA
-path is a no-op, and iOS still needs a native implementation.
+The APK never receives an OpenAI API key. The native Live plugin receives only an ephemeral ticket and
+uses WebRTC for the active conversation; it is not the legacy WebView recorder. When the app is
+minimized or the phone is locked, the web lifecycle stops the native wake listener; background/screen-
+locked **wake** is not part of the active client behavior. The browser PWA path is a no-op, and iOS
+still needs a native implementation.
 
 The Android implementation lives under `mobile/android/app/src/main/java/chat/jarvis/app/` because it
 is registered directly in the Capacitor shell.
@@ -29,9 +31,11 @@ and these native controls remain available on the Hub without being injected int
 3. In **Configuração → Voz**, select **Jarvis (app aberto)**. Then open **Teste sua voz → Dispositivos da escuta**,
    select the Android device, tap **Autorizar dispositivo**, **Usar este listener**, and **Ativar escuta**.
    The Hub sends a lease only after this explicit ownership step; only then does the APK request microphone
-   permission. Grant it when Android asks. Say **"Jarvis"**, wait for the visual listening indicator, and speak the request. The APK does not
-   intentionally play a cue while the wake listener stays armed; the request is routed through the
-   Hub to the currently selected Runner.
+   permission. Grant it when Android asks. Say **"Jarvis"**, wait for the GPT Live indicator, and speak
+   naturally. The APK does not intentionally play a cue while the wake listener stays armed; the Live
+   conversation is routed through the Hub to the currently selected Runner. If the installed APK lacks
+   `JarvisLive`, it must show an explicit Live-unavailable error rather than silently opening the
+   legacy recorder.
 4. Minimize or lock the phone to stop the listener. Reopen the app to start it again when the mode is
    still enabled. The microphone button remains available as explicit push-to-talk.
 
@@ -64,8 +68,9 @@ this is expected and makes microphone use visible. The native contract accepts o
 mode; background/screen-locked listening is rejected rather than being kept as a compatibility path.
 
 On detection, the service releases `AudioRecord` and emits the retained `wake` event to the JS bridge.
-The web client captures the request with the WebView recorder/VAD, sends it as the normal Hub `voice`
-message, and resumes the detector after the turn.
+The web client asks the Hub for a one-shot Live ticket and starts `JarvisLive`; the native plugin then
+owns the conversation microphone/WebRTC media and resumes the detector after Live stops. The legacy
+WebView recorder remains available only for the explicit **Ditado · preencher texto** mode.
 
 **iOS:**
 - Background audio is heavily restricted. Use the **Audio** background mode (`UIBackgroundModes`) with
@@ -74,5 +79,5 @@ message, and resumes the detector after the turn.
 - `NSMicrophoneUsageDescription` in Info.plist.
 
 The browser PWA implementation is a no-op. The active Android bridge fires a `wake` JS event and the
-web client turns it into a foreground Hub voice capture; it does not create a second backend voice
-gateway.
+web client turns it into a native GPT Live start through the Hub; it does not create a second backend
+voice gateway.

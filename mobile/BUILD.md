@@ -69,9 +69,11 @@ runs `pod install`, so that final dependency step requires macOS; an SPM tree ne
   `NSMicrophoneUsageDescription`.
 - **Wake-word foreground:** Android uses local OpenWakeWord + `AudioRecord` for the app-open
   **Jarvis** trigger and keeps `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MICROPHONE` for the
-  Android service lifecycle. The detector keeps one audio stream open, releases it only for the
-  WebView command capture, and does not send pre-trigger audio to the Hub. iOS still needs
-  `UIBackgroundModes` = audio plus native implementation.
+  Android service lifecycle. The detector keeps one audio stream open, releases it after the wake
+  edge so the WebView can request a short-lived Hub ticket, and `JarvisLive` owns the following
+  microphone/WebRTC conversation. It does not send pre-trigger audio to the Hub. Explicit dictation
+  remains the legacy WebView recorder. iOS still needs `UIBackgroundModes` = audio plus native
+  implementation.
 - **Push (FCM/APNs):** Android → put `google-services.json` (from your Firebase project) in
   `android/app/`; iOS → add the Push Notifications capability in Xcode + upload the APNs key to Firebase.
 - **Biometric:** Android `USE_BIOMETRIC`; iOS `NSFaceIDUsageDescription`.

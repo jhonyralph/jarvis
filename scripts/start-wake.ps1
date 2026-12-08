@@ -33,10 +33,32 @@ if (Test-Path $hubEnv) {
 if (-not $env:JARVIS_HUB_WS) { $env:JARVIS_HUB_WS = 'ws://127.0.0.1:4577' }
 if (-not $env:JARVIS_WAKE_LANG) { $env:JARVIS_WAKE_LANG = 'pt' }
 
+function Resolve-JarvisPython {
+  $configured = [string]$env:JARVIS_PYTHON
+  $candidates = @()
+  if ($configured) { $candidates += $configured }
+  else { $candidates += @('python.exe', 'python3.exe', 'py.exe') }
+  foreach ($candidate in $candidates) {
+    try {
+      $command = Get-Command $candidate -CommandType Application -ErrorAction Stop | Select-Object -First 1
+      if ($command -and $command.Path) { return $command.Path }
+    } catch { }
+  }
+  return $null
+}
+
+$pythonExe = Resolve-JarvisPython
+if (-not $pythonExe) {
+  Log ('Python do listener nao encontrado. Configure JARVIS_PYTHON em ' + $hubEnv + ' ou rode scripts\\install-voice.ps1')
+  exit 1
+}
+Log ('python=' + $pythonExe)
+
 Set-Location $voice
 while ($true) {
   Log ("iniciando wake listener em " + $env:JARVIS_HUB_WS)
-  & python.exe "$voice\wake_listener.py" *>> $log
-  Log 'wake listener encerrou - reiniciando em 3s'
+  & $pythonExe "$voice\wake_listener.py" *>> $log
+  $exitCode = $LASTEXITCODE
+  Log ('wake listener encerrou (codigo ' + $exitCode + ') - reiniciando em 3s')
   Start-Sleep -Seconds 3
 }

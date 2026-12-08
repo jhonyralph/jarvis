@@ -105,10 +105,11 @@ browser, active only inside the Capacitor shell), so the PWA keeps working uncha
    server-side integration distinct from the browser's web-push/VAPID. **Status: to wire + test.**
 2. **Foreground voice + wake trigger.** With the app visible, Android uses local OpenWakeWord +
    `AudioRecord` to detect **Jarvis** continuously. The native detector releases the mic after
-   detection; the WebView captures the request and sends its audio through the Hub with STT pinned to
-   Portuguese. The APK does not receive an OpenAI key or open a direct Realtime session. Configuração
-   → Voz offers **desativado** or **app aberto**. Minimizing or locking the app stops the listener;
-   background wake is not part of the active client. iOS still needs its own native audio
+   detection; the WebView requests a short-lived Hub ticket and starts the native GPT Live plugin,
+   which owns the conversation microphone/WebRTC media. The APK does not receive an OpenAI key.
+   Configuração → Voz offers **desativado** or **app aberto**. Minimizing or locking the app stops
+   the wake listener; background wake is not part of the active client. Explicit **Ditado · preencher
+   texto** remains the legacy WebView recorder path. iOS still needs its own native audio
    implementation.
 3. **Share + biometric unlock.** Share INTO Jarvis (share-sheet target) needs a native share extension
    (iOS) / intent filter (Android); sharing OUT uses `@capacitor/share`. Biometric app-unlock (Face

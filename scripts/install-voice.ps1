@@ -32,7 +32,10 @@ if (-not $py) { Write-Host 'Python nao encontrado. Instale o Python 3.12 e rode 
 
 $pyv = & $py -c 'import sys; print("%d.%d" % sys.version_info[:2])'
 $pyarch = & $py -c 'import platform; print(platform.machine())'
-Write-Host "Python: $py  (versao $pyv, arquitetura $pyarch)"
+$pyCommand = Get-Command $py -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $pyCommand -or -not $pyCommand.Path) { Write-Host "Nao consegui resolver o executavel do Python '$py'." -ForegroundColor Red; exit 1 }
+$pyExecutable = $pyCommand.Path
+Write-Host "Python: $pyExecutable  (versao $pyv, arquitetura $pyarch)"
 $parts = $pyv.Split('.')
 $maj = [int]$parts[0]; $min = [int]$parts[1]
 
@@ -77,6 +80,29 @@ Write-Host ''
 Write-Host 'Baixando as vozes do Piper em ~/.jarvis/voices...' -ForegroundColor Cyan
 & $py -m piper.download_voices en_GB-alan-medium pt_BR-faber-medium
 if ($LASTEXITCODE -ne 0) { Write-Host "  (falhou - rode depois: $py -m piper.download_voices pt_BR-faber-medium)" }
+
+# A tarefa JarvisWake roda fora do terminal do instalador e recebe um PATH diferente. Fixar o mesmo
+# Python que acabou de receber o pip evita o caso em que a voz foi instalada em Python 3.12, mas o
+# listener agendado continua abrindo outro `python.exe` sem as dependencias.
+function Set-HubEnvValue([string]$Name, [string]$Value) {
+  # No Windows, hub.env tem local fixo em %USERPROFILE%\.jarvis; JARVIS_HOME só muda o estado
+  # carregado pelo Hub e não pode fazer o launcher da tarefa ler outro arquivo.
+  $path = Join-Path $env:USERPROFILE '.jarvis\hub.env'
+  $dir = Split-Path -Parent $path
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  $lines = if (Test-Path $path) { @(Get-Content -LiteralPath $path) } else { @() }
+  $pattern = '^\s*' + [regex]::Escape($Name) + '\s*='
+  $found = $false
+  $updated = @($lines | ForEach-Object {
+    if ($_ -match $pattern) { $found = $true; '{0}="{1}"' -f $Name, $Value } else { $_ }
+  })
+  if (-not $found) { $updated += ('{0}="{1}"' -f $Name, $Value) }
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  [System.IO.File]::WriteAllLines($path, [string[]]$updated, $utf8)
+  $env:JARVIS_PYTHON = $pyExecutable
+  Write-Host "JARVIS_PYTHON fixado em ${path}: $pyExecutable" -ForegroundColor Green
+}
+Set-HubEnvValue 'JARVIS_PYTHON' $pyExecutable
 
 Write-Host ''
 Write-Host 'Verificando o que ficou instalado:' -ForegroundColor Cyan

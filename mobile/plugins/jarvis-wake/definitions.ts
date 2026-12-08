@@ -26,7 +26,7 @@ export interface JarvisWakePlugin {
   start(options?: { keyword?: "jarvis"; mode?: "disabled" | "foreground" }): Promise<void>;
   /** Stop listening and release the mic. */
   stop(): Promise<void>;
-  /** Fired when the wake word is detected — the JS side then starts a normal Jarvis voice capture. */
+  /** Fired when the wake word is detected — the JS side then starts native GPT Live. */
   addListener(
     eventName: "wake",
     listenerFunc: (data: { at: number; heard?: string; command?: string }) => void,
