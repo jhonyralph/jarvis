@@ -1,3 +1,16 @@
+# [0.64.0](https://github.com/jhonyralph/jarvis/compare/v0.63.1...v0.64.0) (2026-12-09)
+
+
+### Bug Fixes
+
+* **mobile:** improve Live diagnostics and APK versioning ([9d4d15a](https://github.com/jhonyralph/jarvis/commit/9d4d15ab0714100a9f06d08d255623e5f83067aa))
+* **mobile:** prioritize terminal over explorer ([29217a1](https://github.com/jhonyralph/jarvis/commit/29217a1877902378c0cdc391ce65d3cf87cffb20))
+
+
+### Features
+
+* **live:** centralize audio focus and idle failover ([fa35d1b](https://github.com/jhonyralph/jarvis/commit/fa35d1b90979e8302d43c52bc05dd2ed2327b5e7))
+
 ## [0.63.1](https://github.com/jhonyralph/jarvis/compare/v0.63.0...v0.63.1) (2026-12-08)
 
 
