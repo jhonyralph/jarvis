@@ -459,6 +459,18 @@ function pidAlive(pid: number): boolean {
   try { process.kill(pid, 0); return true; } catch (e: any) { return e?.code === "EPERM"; }
 }
 
+async function waitForProfileProcessesGone(userDataDir: string, opts: { exeName?: string; platform: string; selfPid?: number }, fallbackPids: number[], timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const rows = await listProcesses(opts.exeName, opts.platform);
+    const alive = rows
+      ? rows.some((r) => r.pid !== (opts.selfPid ?? process.pid) && matchesProfileCmdline(r.cmdline, userDataDir, opts.platform))
+      : fallbackPids.some(pidAlive);
+    if (!alive || Date.now() >= deadline) return;
+    await sleep(100);
+  }
+}
+
 /**
  * Recolhe Chrome órfão deste perfil (§10): todo processo cuja linha de comando tem EXATAMENTE este
  * `--user-data-dir`. O pidfile entra só como candidato — o PID dele só é morto se a linha de comando
@@ -475,17 +487,16 @@ export async function reapProfileProcesses(userDataDir: string, opts: { exeName?
   const roots = victims.filter((v) => !v.ppid || !pids.has(v.ppid) || v.pid === hinted);
   for (const r of roots) await killProcessTree(r.pid, platform);
   for (const v of victims) if (!roots.includes(v) && pidAlive(v.pid)) await killProcessTree(v.pid, platform);
-  // O Windows demora um pouco para soltar o lock do perfil depois do taskkill.
-  const deadline = Date.now() + 5000;
-  while (victims.some((v) => pidAlive(v.pid)) && Date.now() < deadline) await sleep(100);
+  // O Windows pode manter os filhos visíveis por alguns instantes depois do taskkill; esperar só o
+  // PID raiz não basta porque o processo principal pode terminar antes dos renderers/serviços.
+  await waitForProfileProcessesGone(userDataDir, { exeName: opts.exeName, platform, selfPid: opts.selfPid }, victims.map((v) => v.pid));
   // Segunda passada: o Chrome pode ter aberto um filho ENTRE a listagem e o kill (visto na suíte sob
   // carga em 2026-10-28: dois processos do perfil vivos depois do recolhimento). Esse filho não estava
   // em `victims` e seguraria o lock do perfil para o próximo Chrome.
   const again = victims.length ? await listProcesses(opts.exeName, platform) : null;
   const late = (again ?? []).filter((r) => r.pid !== (opts.selfPid ?? process.pid) && !pids.has(r.pid) && matchesProfileCmdline(r.cmdline, userDataDir, platform));
   for (const r of late) if (pidAlive(r.pid)) await killProcessTree(r.pid, platform);
-  const lateDeadline = Date.now() + 5000;
-  while (late.some((v) => pidAlive(v.pid)) && Date.now() < lateDeadline) await sleep(100);
+  await waitForProfileProcessesGone(userDataDir, { exeName: opts.exeName, platform, selfPid: opts.selfPid }, late.map((v) => v.pid));
   return [...victims, ...late].map((v) => v.pid);
 }
 
@@ -710,8 +721,8 @@ class ProfileBrowser {
   private onChildExit(child: ChildProcess, code: number | null, signal: NodeJS.Signals | null): void {
     if (this.child !== child) return;
     this.child = null;
-    this.unlinkPidfileIfOwned(child.pid);
     if (!this.stopping) {
+      this.unlinkPidfileIfOwned(child.pid);
       this.log("browser_exited", { code, signal });
       this.lastReason = "o Chrome encerrou";
       this.teardown();
@@ -746,18 +757,21 @@ class ProfileBrowser {
   }
   private async killNow(): Promise<void> {
     const child = this.child;
+    const pid = child?.pid;
     try { this.cdp?.close(); } catch { /* ok */ }
     this.cdp = null;
-    if (child && child.exitCode === null && child.pid) {
-      await killProcessTree(child.pid);
+    if (child && child.exitCode === null && pid) {
+      await killProcessTree(pid);
       await waitExit(child, 3000);
     }
+    // O Browser.close pode fazer o processo raiz sair antes dos filhos. Enquanto o pidfile ainda é
+    // nosso, recolher pelo perfil encerra a árvore restante; se outro host assumiu o perfil, a troca
+    // do PID impede esta instância antiga de tocar no novo dono.
+    if (pid && this.pidfilePid() === pid) {
+      await reapProfileProcesses(this.dir, { exeName: basename(this.exe), pidfile: this.pidfile });
+    }
     this.child = null;
-    // Não faça uma varredura final por linha de comando aqui: outro host pode
-    // ter recolhido este Chrome e aberto o mesmo perfil enquanto o evento de
-    // saída chegava. A árvore do processo é encerrada acima; a próxima abertura
-    // fará a varredura de órfãos sem risco de matar o novo dono.
-    this.unlinkPidfileIfOwned(child?.pid);
+    this.unlinkPidfileIfOwned(pid);
   }
 
   /** No boot do host: recolhe Chrome órfão deste perfil (host anterior morto à força) SEM esperar o

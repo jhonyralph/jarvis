@@ -118,7 +118,7 @@ final class JarvisLiveRuntime: NSObject {
             closing = true
             closeReason = reason
             emit(JarvisLiveStatus(state: "stopping", liveSessionId: options.liveSessionId, sessionId: options.sessionId, runnerId: options.runnerId, reason: reason))
-            sendData(["type": "session.close", "event_id": "jarvis_close_(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"])
+            sendData(["type": "session.close", "event_id": "jarvis_close_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"])
         }
         closeWorkItem?.cancel()
         let work = DispatchWorkItem { [weak self] in
