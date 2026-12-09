@@ -1,3 +1,10 @@
+## [0.64.2](https://github.com/jhonyralph/jarvis/compare/v0.64.1...v0.64.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **ios:** align Live runtime with WebRTC pod API ([06c64fb](https://github.com/jhonyralph/jarvis/commit/06c64fbdd464c6e936c332d3f84a58817f0b28cc))
+
 ## [0.64.1](https://github.com/jhonyralph/jarvis/compare/v0.64.0...v0.64.1) (2026-12-09)
 
 
