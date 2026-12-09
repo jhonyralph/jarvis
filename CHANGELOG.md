@@ -1,3 +1,11 @@
+## [0.64.1](https://github.com/jhonyralph/jarvis/compare/v0.64.0...v0.64.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **browser:** retain Chrome pid during shutdown ([f3c26f8](https://github.com/jhonyralph/jarvis/commit/f3c26f8d89c2d264f639430cf5cd54af9cc91929))
+* **ci:** repair iOS build and Chrome cleanup ([e4f959f](https://github.com/jhonyralph/jarvis/commit/e4f959f11e023e8b7a5ca8086235a3f2d40c4b16))
+
 # [0.64.0](https://github.com/jhonyralph/jarvis/compare/v0.63.1...v0.64.0) (2026-12-09)
 
 
