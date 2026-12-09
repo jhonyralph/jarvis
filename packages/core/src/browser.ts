@@ -601,6 +601,7 @@ interface PageRec {
 /** Um Chrome (um perfil). O `BrowserManager` abaixo é a fachada que os hosts usam. */
 class ProfileBrowser {
   private child: ChildProcess | null = null;
+  private childPid: number | undefined;
   private cdp: CdpConnection | null = null;
   private launching: Promise<void> | null = null;
   private stopping = false;
@@ -680,6 +681,7 @@ class ProfileBrowser {
     const args = buildChromeArgs({ userDataDir: this.dir, width: this.o.window.width, height: this.o.window.height, isRoot: typeof process.getuid === "function" && process.getuid() === 0, extraArgs: this.o.extraArgs });
     const child = spawn(this.exe, args, { stdio: ["ignore", "ignore", "pipe"], detached: osPlatform() !== "win32", windowsHide: true });
     this.child = child;
+    this.childPid = child.pid;
     this.stderrTail = "";
     child.stderr?.on("data", (d: Buffer) => { this.stderrTail = (this.stderrTail + d.toString()).slice(-2000); });
     child.on("error", (e) => this.log("browser_spawn_error", { error: String(e?.message ?? e) }));
@@ -720,9 +722,11 @@ class ProfileBrowser {
 
   private onChildExit(child: ChildProcess, code: number | null, signal: NodeJS.Signals | null): void {
     if (this.child !== child) return;
+    const pid = child.pid;
     this.child = null;
     if (!this.stopping) {
-      this.unlinkPidfileIfOwned(child.pid);
+      this.unlinkPidfileIfOwned(pid);
+      this.childPid = undefined;
       this.log("browser_exited", { code, signal });
       this.lastReason = "o Chrome encerrou";
       this.teardown();
@@ -757,7 +761,7 @@ class ProfileBrowser {
   }
   private async killNow(): Promise<void> {
     const child = this.child;
-    const pid = child?.pid;
+    const pid = child?.pid ?? this.childPid;
     try { this.cdp?.close(); } catch { /* ok */ }
     this.cdp = null;
     if (child && child.exitCode === null && pid) {
@@ -772,6 +776,7 @@ class ProfileBrowser {
     }
     this.child = null;
     this.unlinkPidfileIfOwned(pid);
+    this.childPid = undefined;
   }
 
   /** No boot do host: recolhe Chrome órfão deste perfil (host anterior morto à força) SEM esperar o
@@ -796,7 +801,7 @@ class ProfileBrowser {
    *  se não sair em 3 s, mata a árvore. O perfil fica no disco. */
   async shutdown(reason = "shutdown"): Promise<void> {
     if (this.launching) await this.launching.catch(() => {});
-    if (!this.child && !this.cdp) return;
+    if (!this.child && !this.cdp && !this.childPid) return;
     this.stopping = true;
     const child = this.child;
     this.teardown();
@@ -811,13 +816,14 @@ class ProfileBrowser {
   /** Saída do processo hospedeiro: só dá para ser síncrono. */
   shutdownSync(): void {
     this.stopping = true;
-    const pid = this.child?.pid;
+    const pid = this.child?.pid ?? this.childPid;
     this.teardown();
     try { this.cdp?.close(); } catch { /* ok */ }
     this.cdp = null;
     if (pid && this.child?.exitCode === null) killProcessTreeSync(pid);
     this.child = null;
     this.unlinkPidfileIfOwned(pid);
+    this.childPid = undefined;
   }
 
   private startIdleTimer(): void {
