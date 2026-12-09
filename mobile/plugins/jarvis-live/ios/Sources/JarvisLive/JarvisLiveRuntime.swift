@@ -7,10 +7,7 @@ import WebRTC
 final class JarvisLiveRuntime: NSObject {
     private static let factory: RTCPeerConnectionFactory = {
         RTCInitializeSSL()
-        return RTCPeerConnectionFactory(
-            encoderFactory: RTCDefaultVideoEncoderFactory(),
-            decoderFactory: RTCDefaultVideoDecoderFactory()
-        )
+        return RTCPeerConnectionFactory()
     }()
 
     private let options: JarvisLiveOptions
@@ -301,24 +298,21 @@ final class JarvisLiveRuntime: NSObject {
         do {
             let configuration = RTCConfiguration()
             configuration.iceServers = [RTCIceServer(urlStrings: ["stun:stun.l.google.com:19302"])]
-            configuration.sdpSemantics = .unifiedPlan
             configuration.continualGatheringPolicy = .gatherContinually
             let constraints = RTCMediaConstraints(
                 mandatoryConstraints: nil,
                 optionalConstraints: ["DtlsSrtpKeyAgreement": kRTCMediaConstraintsValueTrue]
             )
-            guard let peer = Self.factory.peerConnection(with: configuration, constraints: constraints, delegate: self) else {
-                throw JarvisLiveRuntimeError.peerUnavailable
-            }
+            let peer = Self.factory.peerConnection(with: configuration, constraints: constraints, delegate: self)
             peerConnection = peer
             let audioSource = Self.factory.audioSource(with: RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil))
             let track = Self.factory.audioTrack(with: audioSource, trackId: "jarvis-live-microphone")
             microphone = track
-            peer.add(track, streamIds: ["jarvis-live-stream"])
+            let localStream = Self.factory.mediaStream(withStreamId: "jarvis-live-stream")
+            localStream.addAudioTrack(track)
+            peer.addStream(localStream)
             let channelConfig = RTCDataChannelConfiguration()
-            guard let channel = peer.dataChannel(forLabel: "oai-events", configuration: channelConfig) else {
-                throw JarvisLiveRuntimeError.dataChannelUnavailable
-            }
+            let channel = peer.dataChannel(forLabel: "oai-events", configuration: channelConfig)
             dataChannel = channel
             channel.delegate = self
             peer.offer(for: mediaConstraints) { [weak self, weak peer] description, error in
@@ -439,8 +433,8 @@ final class JarvisLiveRuntime: NSObject {
     private func configureAudio() throws {
         rtcAudioSession.lockForConfiguration()
         defer { rtcAudioSession.unlockForConfiguration() }
-        try rtcAudioSession.setCategory(.playAndRecord)
-        try rtcAudioSession.setMode(.voiceChat)
+        try rtcAudioSession.setCategory(AVAudioSession.Category.playAndRecord.rawValue)
+        try rtcAudioSession.setMode(AVAudioSession.Mode.voiceChat.rawValue)
         try rtcAudioSession.setActive(true)
         try rtcAudioSession.overrideOutputAudioPort(.speaker)
     }
