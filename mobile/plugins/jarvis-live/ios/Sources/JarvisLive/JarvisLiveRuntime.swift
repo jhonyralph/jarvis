@@ -310,7 +310,7 @@ final class JarvisLiveRuntime: NSObject {
             microphone = track
             let localStream = Self.factory.mediaStream(withStreamId: "jarvis-live-stream")
             localStream.addAudioTrack(track)
-            peer.addStream(localStream)
+            peer.add(localStream)
             let channelConfig = RTCDataChannelConfiguration()
             let channel = peer.dataChannel(forLabel: "oai-events", configuration: channelConfig)
             dataChannel = channel
