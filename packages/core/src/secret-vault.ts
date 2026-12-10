@@ -88,3 +88,45 @@ export class SecretVault {
     return { loaded: loaded.sort(), skipped: skipped.sort() };
   }
 }
+
+/*
+ * Segredos do cofre NÃO descem para processos filhos. O Hub injeta o cofre no PRÓPRIO `process.env`
+ * (é o contrato `secretRef` das conexões e fontes pessoais, consumido DENTRO do Hub), mas o Hub também
+ * é a máquina local: sobe Claude/Codex, jobs ```jarvis-run```, terminal e comandos `!` — e um filho
+ * sem `env` explícito herda tudo. Um `env` dentro de qualquer sessão local mostrava os
+ * `JARVIS_SECRET_*` (achado do teardown do OpenBot, 2026-12-10).
+ *
+ * Só some o que o COFRE colocou no env (o Hub registra aqui o que injetou). Variável definida de
+ * verdade no ambiente (serviço, shell, .env) não é do cofre e continua descendo como sempre desceu.
+ * Consumidor que precisa do segredo num filho recebe-o EXPLICITAMENTE (ex.: `secretEnv` do cliente
+ * MCP pessoal), nunca por herança.
+ */
+const hiddenFromChildren = new Set<string>();
+const envKey = (name: string): string => (process.platform === "win32" ? name.toUpperCase() : name);
+
+/** Marca um nome injetado pelo cofre: ele não desce para processos filhos. */
+export function hideEnvFromChildren(name: string): void {
+  const key = String(name || "").trim();
+  if (key) hiddenFromChildren.add(envKey(key));
+}
+/** O nome deixou de ser do cofre (removido, ou o ambiente externo passou a defini-lo). */
+export function unhideEnvFromChildren(name: string): void {
+  hiddenFromChildren.delete(envKey(String(name || "").trim()));
+}
+/** Nomes escondidos hoje (só nomes — nunca valores). Para diagnóstico e testes. */
+export function hiddenChildEnvNames(): string[] { return [...hiddenFromChildren].sort(); }
+
+/**
+ * O ambiente que um processo filho deve receber: cópia de `base` sem os nomes do cofre. Devolve
+ * `undefined` quando não há nada a esconder — o `spawn` então herda o ambiente exatamente como antes
+ * (sem cópia, sem mudança de comportamento para quem não usa o cofre).
+ */
+export function childProcessEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv | undefined {
+  if (!hiddenFromChildren.size) return undefined;
+  const env: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(base)) {
+    if (value === undefined || hiddenFromChildren.has(envKey(key))) continue;
+    env[key] = value;
+  }
+  return env;
+}

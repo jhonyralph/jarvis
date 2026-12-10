@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isDue, scheduleLabel, validateCron, RoutineStore, routineNeedsOwner, type Routine } from "./routines.js";
+import { isDue, dueSlot, scheduleLabel, validateCron, validateRoutineCron, routineMinIntervalMinutes, routineOutcomeDecision, RoutineStore, routineNeedsOwner, ROUTINE_MAX_CONSECUTIVE_FAILURES, ROUTINE_MAX_ENABLED, ROUTINE_MIN_INTERVAL_MINUTES, type Routine } from "./routines.js";
 
 function routine(over: Partial<Routine> = {}): Routine {
   return { id: "r1", name: "Testes noturnos", prompt: "rode os testes", hour: 8, minute: 0, enabled: true, createdAt: 0, ...over };
@@ -205,4 +205,97 @@ test("routineNeedsOwner: rotina legada sem dono não roda com a auth ligada", ()
   assert.equal(routineNeedsOwner(routine({ principalId: "  " }), true), true, "principalId em branco conta como ausente");
   assert.equal(routineNeedsOwner(routine({ principalId: "user-1" }), true), false, "vinculada → pode rodar");
   assert.equal(routineNeedsOwner(routine(), false), false, "auth desligada → instalação local roda sem dono");
+});
+
+// --- Travas de rotina (teardown do OpenBot, 2026-12-10) ---
+
+test("dueSlot: minuto perdido durante boot/update dispara UMA vez dentro da janela de graça", () => {
+  const r = routine({ createdAt: new Date(2026, 6, 14).getTime() });
+  const boot = new Date(2026, 6, 15, 8, 4, 10); // Hub voltou 4 min depois das 08:00
+  assert.equal(isDue(r, boot), false, "o minuto atual (08:04) não é da agenda");
+  const since = new Date(boot.getTime() - 15 * 60_000);
+  assert.equal(dueSlot(r, boot, since)?.getTime(), new Date(2026, 6, 15, 8, 0).getTime(), "o slot das 08:00 ainda vale");
+  const ran = { ...r, lastRunAt: boot.getTime() };
+  assert.equal(dueSlot(ran, new Date(2026, 6, 15, 8, 4, 40), since), undefined, "depois de rodar atrasado, não repete");
+  assert.equal(dueSlot(r, new Date(2026, 6, 15, 8, 20), new Date(2026, 6, 15, 7, 0)), undefined, "fora da janela de 15 min: não dispara");
+});
+
+test("dueSlot: rotina criada DEPOIS do minuto perdido não dispara o passado; vários perdidos viram um", () => {
+  const created = new Date(2026, 6, 15, 8, 2).getTime();
+  const r = routine({ createdAt: created });
+  assert.equal(dueSlot(r, new Date(2026, 6, 15, 8, 3), new Date(2026, 6, 15, 7, 50)), undefined);
+  const every5 = routine({ cron: "*/5 * * * *", createdAt: 0 });
+  const slot = dueSlot(every5, new Date(2026, 6, 15, 8, 17), new Date(2026, 6, 15, 8, 3));
+  assert.equal(slot?.getTime(), new Date(2026, 6, 15, 8, 15).getTime(), "perdeu 08:05/08:10/08:15 → roda só o mais recente");
+  assert.equal(dueSlot({ ...every5, lastRunAt: new Date(2026, 6, 15, 8, 16).getTime() }, new Date(2026, 6, 15, 8, 17), new Date(2026, 6, 15, 8, 3)), undefined);
+});
+
+test("intervalo mínimo: agenda abaixo do piso é recusada com o que usar no lugar (sem arredondar)", () => {
+  assert.equal(routineMinIntervalMinutes({ cron: "*/5 * * * *" }), 5);
+  assert.equal(routineMinIntervalMinutes({ cron: "0 * * * *" }), 60);
+  assert.equal(routineMinIntervalMinutes({ cron: "0 */4 * * *" }), Infinity, "de 4 em 4 horas: horas não consecutivas");
+  assert.equal(routineMinIntervalMinutes({ cron: "58,2 9,10 * * *" }), 4, "virada de hora conta");
+  assert.equal(routineMinIntervalMinutes({}), 24 * 60);
+  const bad = validateRoutineCron("a cada 2 minutos");
+  assert.equal(bad.ok, false);
+  assert.match((bad as { error: string }).error, new RegExp(`mínimo é ${ROUTINE_MIN_INTERVAL_MINUTES} minutos`));
+  assert.equal(validateCron("a cada 2 minutos").ok, true, "o cron em si continua válido — o piso é só de rotina");
+  assert.equal(validateRoutineCron("a cada 5 minutos").ok, true);
+  const dir = mkdtempSync(join(tmpdir(), "jarvis-routines-"));
+  try {
+    const s = new RoutineStore(dir);
+    assert.throws(() => s.add({ name: "spam", prompt: "p", hour: 0, minute: 0, cron: "* * * * *" }), /mínimo/);
+    const r = s.add({ name: "ok", prompt: "p", hour: 0, minute: 0, cron: "0 8 * * *" });
+    assert.throws(() => s.update(r.id, { cron: "*/2 * * * *" }), /mínimo/);
+    assert.equal(s.get(r.id)?.cron, "0 8 * * *");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("teto de rotinas ligadas: criar ou religar além do teto é recusado; desligada não conta", () => {
+  const dir = mkdtempSync(join(tmpdir(), "jarvis-routines-"));
+  try {
+    const s = new RoutineStore(dir);
+    for (let i = 0; i < ROUTINE_MAX_ENABLED; i++) s.add({ name: `r${i}`, prompt: "p", hour: 8, minute: 0 });
+    assert.throws(() => s.add({ name: "demais", prompt: "p", hour: 8, minute: 0 }), /teto/);
+    const off = s.add({ name: "desligada", prompt: "p", hour: 8, minute: 0, enabled: false });
+    assert.throws(() => s.update(off.id, { enabled: true }), /teto/);
+    assert.equal(s.get(off.id)?.enabled, false);
+    s.update(s.list()[0].id, { enabled: false });
+    assert.equal(s.update(off.id, { enabled: true })?.enabled, true, "abriu vaga: religa");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("routineOutcomeDecision: avisa na 1ª falha e ao desligar; limite de plano não conta", () => {
+  let st: Pick<Routine, "consecutiveFailures" | "lastOutcome"> = {};
+  const notified: number[] = [];
+  for (let i = 1; i <= ROUTINE_MAX_CONSECUTIVE_FAILURES; i++) {
+    const d = routineOutcomeDecision(st, { ok: false, error: "máquina offline" });
+    if (d.notify) notified.push(i);
+    assert.equal(d.disable, i === ROUTINE_MAX_CONSECUTIVE_FAILURES);
+    st = { consecutiveFailures: d.failures, lastOutcome: d.lastOutcome };
+  }
+  assert.deepEqual(notified, [1, ROUTINE_MAX_CONSECUTIVE_FAILURES], "2 avisos em 10 falhas, não 10");
+  const limit = routineOutcomeDecision({ consecutiveFailures: 3, lastOutcome: "fail" }, { ok: false, error: "usage limit", limit: true });
+  assert.deepEqual(limit, { failures: 3, lastOutcome: "limit", disable: false, notify: true });
+  assert.equal(routineOutcomeDecision({ consecutiveFailures: 3, lastOutcome: "limit" }, { ok: false, error: "x", limit: true }).notify, false, "já em limite: não repete");
+  assert.deepEqual(routineOutcomeDecision({ consecutiveFailures: 7 }, { ok: true }), { failures: 0, lastOutcome: "ok", disable: false, notify: false });
+});
+
+test("RoutineStore.recordOutcome desliga após falhas seguidas e religar zera tudo", () => {
+  const dir = mkdtempSync(join(tmpdir(), "jarvis-routines-"));
+  try {
+    const s = new RoutineStore(dir);
+    const r = s.add({ name: "x", prompt: "p", hour: 8, minute: 0 });
+    let last;
+    for (let i = 0; i < ROUTINE_MAX_CONSECUTIVE_FAILURES; i++) last = s.recordOutcome(r.id, { ok: false, error: "agente indisponível" }, 1234);
+    assert.equal(last?.disable, true);
+    const off = new RoutineStore(dir).get(r.id)!;
+    assert.equal(off.enabled, false, "persistido desligado");
+    assert.equal(off.disabledAt, 1234);
+    assert.match(off.disabledReason || "", /10 falhas seguidas — última: agente indisponível/);
+    const back = s.update(r.id, { enabled: true })!;
+    assert.equal(back.consecutiveFailures, 0);
+    assert.equal(back.disabledReason, undefined);
+    assert.equal(s.recordOutcome("nao-existe", { ok: true }), undefined);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

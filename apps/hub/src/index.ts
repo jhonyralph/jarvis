@@ -56,13 +56,14 @@ import { SessionIndex, toSessionSearchHits, compareSessionSearchHits, sessionCwd
 import { identifySpeaker, enrollSpeaker, listSpeakers, deleteSpeaker } from "./speaker.js";
 import { listNative, refreshNativeList, onNativeListChange, nativeHistory, nativeTitleCached, isNativeId, nativeInfo, nativeFilePath, nativeIdForAgent, filterUnboundNativeSessions, parseNativeEvents, deleteNative, sessionFiles, sessionFileDiff, purgeProbeJunk, purgeScratch, searchNative, snippetAround, nativeParseHealth, lineDiff, type SessionHit } from "@jarvis/core";
 import { parseVoiceIntent } from "./voiceIntent.js";
-import { Store, updateCheck, updateApply, updateRollback, restartService, repoRemoteUrl, repoCommit, repoVersion, runnerUpdateDeliveryDecision, runnerUpdateTargetDecision, commitContains, readProjectFile, listDirectoryAsync, writeJsonAtomic, readJson, cleanupOrphanBackups, RoutineStore, routineNeedsOwner, scheduleLabel, validateCron, createSeenSet, filterForDispatch, MemoryStore, classifyMemoryText, projectMemoryKey, StagingStore, buildRefinePrompt, parseRefine, Metrics, VERSION, AGENT_EVENT_SCHEMA_VERSION, buildRelevancePrompt, parseRelevanceVerdict, buildVoicePreflightPrompt, parseVoicePreflight, listCommandsPublic, expandCommand, cmdAgentOf, listNativeCatalog, collectNativeCatalogFiles, nativeSourceId, listMentionFiles, expandBang, previewMemoryAppend, applyMemoryAppend, MemoryProvenanceStore, ContextManifestStore, buildContextManifest, buildTurnAttachments, touchedFilesFromMessages, fileDiffFromMessages, UsageLedger, ExecutionStore, ExecutionTracker, ManagedWorktreeManager, isProviderExecutionEvent, redactProviderExecutionActivity, EXECUTION_ADAPTER_PROFILES, loadAdaptivePolicyDocument, saveAdaptivePolicyDocument, normalizeAdaptivePolicyDocument, resolveAdaptivePolicy, decideMemoryWrite, decideAdaptiveRun, mergeAdaptiveManagedPolicy, adaptiveApprovalVoiceCommand, createAdaptiveApprovalRequest, explainAdaptivePolicy, upsertAdaptivePolicyScope, removeAdaptivePolicyScope, pendingActivityReplay, buildCouncilPlan, COUNCIL_MODES, SOLUTION_WORKSPACE_MODES, formatCouncilFinalMessage, formatCouncilRequestMessage, managedChildExecutionId, managedPhaseExecutionId, buildTournamentPlan, parseJudgeScores, selectTournamentWinner, formatTournamentFinalMessage, tournamentCandidateResults, parseWorkflowFromSkill, normalizeWorkflowDefinition, workflowToFile, workflowFromFile, dedupeWorkflowsById, WorkflowRunStore, ProjectTaskBindingStore, TaskMetaStore, parseTaskInput, parseFeatureTask, projectKeyFor, resolveTaskSource, resolveFeaturesRoot, listTasksFromMcp, loadTaskMcpConfig, taskMcpConfigFile, LocalTaskCache, formatParallelRunsLine, createTaskViaMcp, listProviderTasks, listProviderStates, windowsUpdaterBody, featureFileContent, featureFileName, validateTaskMcpServerInput, writeTaskMcpConfig, describeTaskMcpServers, TASK_MCP_SCHEMA_VERSION, TaskConnectionStore, resolveTaskConnection, publicTaskConnections, remoteMismatchWarning, remoteCheckApplies, fetchProviderIdentity, searchProviderTasks, getProviderTask, createProviderTask, TASK_PROVIDERS, SecretVault, secretNameFor, createRun, markStep, advanceRun, jumpToStep, focusStep, attachEvidence, setRunTask, linkSession, summarizeRun, normalizeTaskRef, taskLabel, parseStepDirectives, applyStepDirectives, buildWorkflowSteering, type WorkflowRun, type RunStepState, type MarkedBy, runDebate, mergeActiveRunSessions, trimMessageActivity, attachPartialTurn, turnProducedWork, ACTIVITY_PAGE_DEFAULT, clampDebateRounds, buildDebateOpeningPrompt, buildDebateRebuttalPrompt, buildDebateJudgePrompt, buildDebateSynthesisPrompt, parseDebateVerdict, formatDebateRoundMessage, formatDebateFinalMessage, DEBATE_INTERJECTION_MAX_CHARS, buildSessionBriefingBlock, pruneStoredBriefings, SESSION_BRIEFING_MAX_CHARS, SESSION_BRIEFING_MAX_PER_SESSION, SESSION_BRIEFING_TTL_MS, type StoredSessionBriefing, resolveEffortLevel, normalizeEffortLevel, type EffortLevel, type DebateDebater, type DebaterResponse, type DebateVerdict, TerminalManager, type TournamentCompetitor, type TournamentCandidateResult, type ManagedTaskState, readCanonicalFramework, materializeFramework, pruneFrameworkResidue, writeFrameworkFile, deleteFrameworkFile, deleteFrameworkFolder, importFrameworkFromNative, installFrameworkStarterPack, starterFrameworkFiles, collectNativeFrameworkFiles, frameworkRoot, normalizeFrameworkPreference, FrameworkProvenanceStore, type FrameworkPreference, type FrameworkManifest, type CouncilMode, type SolutionWorkspaceMode, type ExecutionAdapterId, type ManagedExecutionPlan, type ManagedExecutionPolicyInput, type Routine, type AdaptivePolicyDocument, type AdaptiveApprovalRequest, type PolicyScope, type MemoryAppendPreview, parseTaskSourceCommand, planTaskSourceCommand, formatTaskSourceConfirmation, resolveFanoutTasks, fanoutConfirmText, fanoutSeedMessage, fanoutParentMessage, type FanoutResolution, MachineSampler, nativeHistoryAsync, searchNativeAsync } from "@jarvis/core";
+import { Store, updateCheck, updateApply, updateRollback, restartService, repoRemoteUrl, repoCommit, repoVersion, runnerUpdateDeliveryDecision, runnerUpdateTargetDecision, commitContains, readProjectFile, listDirectoryAsync, writeJsonAtomic, readJson, cleanupOrphanBackups, RoutineStore, routineNeedsOwner, scheduleLabel, validateRoutineCron, ROUTINE_MAX_CONSECUTIVE_FAILURES, ROUTINE_MISSED_GRACE_MS, type RoutineOutcome, createSeenSet, filterForDispatch, MemoryStore, classifyMemoryText, projectMemoryKey, StagingStore, buildRefinePrompt, parseRefine, Metrics, VERSION, AGENT_EVENT_SCHEMA_VERSION, buildRelevancePrompt, parseRelevanceVerdict, buildVoicePreflightPrompt, parseVoicePreflight, listCommandsPublic, expandCommand, cmdAgentOf, listNativeCatalog, collectNativeCatalogFiles, nativeSourceId, listMentionFiles, expandBang, previewMemoryAppend, applyMemoryAppend, MemoryProvenanceStore, ContextManifestStore, buildContextManifest, buildTurnAttachments, touchedFilesFromMessages, fileDiffFromMessages, UsageLedger, ExecutionStore, ExecutionTracker, ManagedWorktreeManager, isProviderExecutionEvent, redactProviderExecutionActivity, EXECUTION_ADAPTER_PROFILES, loadAdaptivePolicyDocument, saveAdaptivePolicyDocument, normalizeAdaptivePolicyDocument, resolveAdaptivePolicy, decideMemoryWrite, decideAdaptiveRun, mergeAdaptiveManagedPolicy, adaptiveApprovalVoiceCommand, createAdaptiveApprovalRequest, explainAdaptivePolicy, upsertAdaptivePolicyScope, removeAdaptivePolicyScope, pendingActivityReplay, buildCouncilPlan, COUNCIL_MODES, SOLUTION_WORKSPACE_MODES, formatCouncilFinalMessage, formatCouncilRequestMessage, managedChildExecutionId, managedPhaseExecutionId, buildTournamentPlan, parseJudgeScores, selectTournamentWinner, formatTournamentFinalMessage, tournamentCandidateResults, parseWorkflowFromSkill, normalizeWorkflowDefinition, workflowToFile, workflowFromFile, dedupeWorkflowsById, WorkflowRunStore, ProjectTaskBindingStore, TaskMetaStore, parseTaskInput, parseFeatureTask, projectKeyFor, resolveTaskSource, resolveFeaturesRoot, listTasksFromMcp, loadTaskMcpConfig, taskMcpConfigFile, LocalTaskCache, formatParallelRunsLine, createTaskViaMcp, listProviderTasks, listProviderStates, windowsUpdaterBody, featureFileContent, featureFileName, validateTaskMcpServerInput, writeTaskMcpConfig, describeTaskMcpServers, TASK_MCP_SCHEMA_VERSION, TaskConnectionStore, resolveTaskConnection, publicTaskConnections, remoteMismatchWarning, remoteCheckApplies, fetchProviderIdentity, searchProviderTasks, getProviderTask, createProviderTask, TASK_PROVIDERS, SecretVault, secretNameFor, hideEnvFromChildren, unhideEnvFromChildren, createRun, markStep, advanceRun, jumpToStep, focusStep, attachEvidence, setRunTask, linkSession, summarizeRun, normalizeTaskRef, taskLabel, parseStepDirectives, applyStepDirectives, buildWorkflowSteering, type WorkflowRun, type RunStepState, type MarkedBy, runDebate, mergeActiveRunSessions, trimMessageActivity, attachPartialTurn, turnProducedWork, ACTIVITY_PAGE_DEFAULT, clampDebateRounds, buildDebateOpeningPrompt, buildDebateRebuttalPrompt, buildDebateJudgePrompt, buildDebateSynthesisPrompt, parseDebateVerdict, formatDebateRoundMessage, formatDebateFinalMessage, DEBATE_INTERJECTION_MAX_CHARS, buildSessionBriefingBlock, pruneStoredBriefings, SESSION_BRIEFING_MAX_CHARS, SESSION_BRIEFING_MAX_PER_SESSION, SESSION_BRIEFING_TTL_MS, type StoredSessionBriefing, resolveEffortLevel, normalizeEffortLevel, type EffortLevel, type DebateDebater, type DebaterResponse, type DebateVerdict, TerminalManager, type TournamentCompetitor, type TournamentCandidateResult, type ManagedTaskState, readCanonicalFramework, materializeFramework, pruneFrameworkResidue, writeFrameworkFile, deleteFrameworkFile, deleteFrameworkFolder, importFrameworkFromNative, installFrameworkStarterPack, starterFrameworkFiles, collectNativeFrameworkFiles, frameworkRoot, normalizeFrameworkPreference, FrameworkProvenanceStore, type FrameworkPreference, type FrameworkManifest, type CouncilMode, type SolutionWorkspaceMode, type ExecutionAdapterId, type ManagedExecutionPlan, type ManagedExecutionPolicyInput, type Routine, type AdaptivePolicyDocument, type AdaptiveApprovalRequest, type PolicyScope, type MemoryAppendPreview, parseTaskSourceCommand, planTaskSourceCommand, formatTaskSourceConfirmation, resolveFanoutTasks, fanoutConfirmText, fanoutSeedMessage, fanoutParentMessage, type FanoutResolution, MachineSampler, nativeHistoryAsync, searchNativeAsync } from "@jarvis/core";
 import { QueueBlockRegistry, readPackDir, packDirLabel, pendingInstructions, buildInstructionsSteering, buildInventory, scanFramework, validateFramework, unzip, extractFrameworkFiles, buildImportPreview, applyFrameworkImport, parseGithubSpec, fetchGithubFramework, FrameworkSourceStore, githubSourceId, zipSourceId, hashFrameworkFiles, AgentAvailabilityStore, nextLocalMidnight, buildPackIndex, packTemplateFiles, zipStore, checkConformance, PACK_TEMPLATE_FILENAME, type FrameworkFile, type GithubSpec, type FrameworkSourceType, type PackManifest, type PackRef } from "@jarvis/core";
 import { embed, embedOne } from "./embed.js";
 import { RUNNER_PROTOCOL_VERSION, RUNNER_CAPABILITY_SINCE, isExecutionState, isPersonalClientMessage, type ContextActor, type ContextManifest, type RunnerInfo, type ExecutionEvent, type ExecutionNode, type ExecutionState, type ExecutionManifestEntry, type VoiceOwnershipState } from "@jarvis/protocol";
 import * as auth from "./auth.js";
 import { writeProjectFile, searchProjectFiles, WorkspaceService } from "@jarvis/core";
 import { createFileEditRouter, type FileEditPendingMeta } from "./fileEdit.js";
+import { TurnInitiatorRegistry, turnInitiatorOf, permissionAuditDetail } from "./turnInitiator.js";
 import { createWorkspaceRouter, type WorkspacePendingMeta } from "./workspaceRouter.js";
 import * as guard from "./guard.js";
 import { startAdminApi } from "./adminApi.js";
@@ -238,7 +239,7 @@ async function serveTaskBridge(ctx: { runnerId: string; sessionId: string; op: s
           const executar = async (): Promise<void> => {
             const escrita = await writeProjectTask(runnerId, sessionId, fonte, { title: titulo, description: descricao });
             if (!escrita.ok) { reply({ ok: false, error: escrita.error }); return; }
-            auth.audit("task_write", { runnerId, detail: `create(ia) ${fonte.kind} → ${escrita.key}` });
+            auth.audit("task_write", { runnerId, detail: `create(ia) ${fonte.kind} → ${escrita.key} sessão=${sessionId} iniciador=${turnInitiators.get(runnerId, sessionId)}` });
             broadcastOn(runnerId, sessionId, { t: "notice", message: `Tarefa criada pela IA: ${escrita.key} (${ondeCria})` });
             reply({ ok: true, key: escrita.key, url: escrita.url, connection: ondeCria });
           };
@@ -278,7 +279,11 @@ async function serveTaskBridge(ctx: { runnerId: string; sessionId: string; op: s
         }
         if (op === "create") {
           const { cwd, binding, resolved } = resolveSessionTaskConnection(sessionId, true, runnerId);
-          if ("refusal" in resolved) { reply({ ok: false, code: resolved.refusal.code, error: resolved.refusal.message }); return; }
+          if ("refusal" in resolved) {
+            // Recusa de ESCRITA diz qual camada/regra decidiu (cofre de conexões + código da regra).
+            auth.audit("task_write_refused", { runnerId, detail: `camada=cofre de conexões regra=${resolved.refusal.code} sessão=${sessionId} iniciador=${turnInitiators.get(runnerId, sessionId)}`.slice(0, 400) });
+            reply({ ok: false, code: resolved.refusal.code, error: resolved.refusal.message }); return;
+          }
           const target = String(binding?.target || "");
           const title = String(args.title || "").trim().slice(0, 300);
           const description = typeof args.description === "string" ? args.description.slice(0, 4000) : undefined;
@@ -298,7 +303,7 @@ async function serveTaskBridge(ctx: { runnerId: string; sessionId: string; op: s
             try {
               const created = await createProviderTask(resolved.connection.provider, target, { title, description }, { config: resolved.connection.config, secret: resolved.secret, secret2: resolved.secret2, signal: pt.signal });
               taskMeta.merge(resolved.connection.provider, created.key, { title, description, url: created.url });
-              auth.audit("task_write", { runnerId, detail: `create(ia) ${resolved.connection.id} → ${created.key}` });
+              auth.audit("task_write", { runnerId, detail: `create(ia) ${resolved.connection.id} → ${created.key} sessão=${sessionId} iniciador=${turnInitiators.get(runnerId, sessionId)}` });
               broadcastOn(runnerId, sessionId, { t: "notice", message: `Tarefa criada pela IA: ${created.key}${created.url ? ` — ${created.url}` : ""} (${resolved.connection.label})` });
               reply({ ok: true, key: created.key, url: created.url, connection: resolved.connection.label });
             } catch (e: any) { reply({ ok: false, error: String(e?.message ?? e) }); }
@@ -332,7 +337,19 @@ interface PermissionDecision { behavior: "allow" | "deny"; updatedInput?: unknow
 // `runnerId` is the machine the blocked turn runs on: LOCAL_ID for an in-process turn (the bridge is
 // waiting on our own held HTTP response), or a remote runner (the answer travels back over its WS).
 // It is also what the access check must be scoped to — a session id only means something per machine.
-interface PendingPermission { sessionId: string; runnerId: string; timer: ReturnType<typeof setTimeout>; settle: (d: PermissionDecision) => void; }
+interface PendingPermission { sessionId: string; runnerId: string; tool: string; timer: ReturnType<typeof setTimeout>; settle: (d: PermissionDecision, by?: PermissionDecider) => void; }
+/** Quem respondeu um pedido de permissão. Ausente = o próprio Jarvis (tempo esgotado, máquina caiu…). */
+interface PermissionDecider { userId?: string | null; deviceId?: string | null }
+/** Último iniciador de turno por (máquina, sessão) — carimbado nas ações da IA no audit.log. */
+const turnInitiators = new TurnInitiatorRegistry();
+/**
+ * Toda decisão de permissão vai ao audit.log — aprovar, negar, expirar, máquina caindo. Antes, o modo
+ * manual resolvia a pendência sem deixar rastro (teardown do OpenBot, 2026-12-10). Só o NOME da
+ * ferramenta é gravado: os argumentos podem carregar conteúdo/segredo e não entram.
+ */
+function auditPermissionDecision(p: Pick<PendingPermission, "sessionId" | "runnerId" | "tool">, d: PermissionDecision, by?: PermissionDecider): void {
+  auth.audit("permission_decision", { userId: by?.userId, deviceId: by?.deviceId, runnerId: p.runnerId, detail: permissionAuditDetail(p, d, !!by, turnInitiators.get(p.runnerId, p.sessionId)) });
+}
 // In-flight approval requests keyed by a random id; each holds the HTTP response open until the user
 // decides (permission_decision ws message) or the timeout fires.
 const pendingPermissions = new Map<string, PendingPermission>();
@@ -689,7 +706,8 @@ const secretVault = new SecretVault({ dir: join(JARVIS_DIR, "hub") });
 const vaultEnvOwned = new Set<string>();
 {
   const seeded = secretVault.loadIntoEnv(process.env);
-  for (const name of seeded.loaded) vaultEnvOwned.add(name);
+  // O que o cofre injetou fica no env do Hub (contrato secretRef) mas NÃO desce para IA/jobs/terminal.
+  for (const name of seeded.loaded) { vaultEnvOwned.add(name); hideEnvFromChildren(name); }
   if (seeded.loaded.length || seeded.skipped.length) console.log(`[hub] cofre de segredos: ${seeded.loaded.length} injetado(s) no ambiente${seeded.skipped.length ? `; ${seeded.skipped.length} definido(s) fora (ambiente vence)` : ""}`);
 }
 /** De onde o segredo desta env var vem HOJE: cofre, ambiente externo, ou de lugar nenhum. */
@@ -1210,9 +1228,11 @@ const server = createServer((req, res) => {
       if (!isLocal || !tokenOk) { res.writeHead(401, secHeaders()).end(); return; }
       const id = randomUUID();
       const sessionId = typeof d?.sessionId === "string" ? d.sessionId : "";
-      const settle = (decision: PermissionDecision) => {
+      const tool = typeof d?.toolName === "string" ? d.toolName : "";
+      const settle = (decision: PermissionDecision, by?: PermissionDecider) => {
         const p = pendingPermissions.get(id); if (!p) return; // already answered/timed out
         clearTimeout(p.timer); pendingPermissions.delete(id);
+        auditPermissionDecision(p, decision, by);
         try {
           res.writeHead(200, { ...secHeaders(), "content-type": "application/json", "cache-control": "no-store" });
           res.end(JSON.stringify(decision));
@@ -1220,11 +1240,11 @@ const server = createServer((req, res) => {
         broadcast(sessionId, { t: "permission_resolved", sessionId, id, behavior: decision.behavior });
       };
       const timer = setTimeout(() => settle({ behavior: "deny", message: "Tempo esgotado — negado por segurança" }), PERM_TIMEOUT_MS);
-      pendingPermissions.set(id, { sessionId, runnerId: LOCAL_ID, timer, settle });
+      pendingPermissions.set(id, { sessionId, runnerId: LOCAL_ID, tool, timer, settle });
       // A dropped bridge connection must not leak a pending entry (it would deny a later, unrelated turn's
       // wait only via timeout, but also holds memory). If the request aborts, resolve it as a deny.
       req.on("aborted", () => settle({ behavior: "deny", message: "Conexão encerrada" }));
-      broadcast(sessionId, { t: "permission_request", sessionId, id, tool: typeof d?.toolName === "string" ? d.toolName : "", input: d?.input ?? {}, cwd: sessionCwd(sessionId) });
+      broadcast(sessionId, { t: "permission_request", sessionId, id, tool, input: d?.input ?? {}, cwd: sessionCwd(sessionId) });
     });
     return;
   }
@@ -2979,7 +2999,8 @@ function onBrowserAgentGrants(runnerId: string, grants: BrowserAgentGrantInfo[])
 function onBrowserAgentAction(runnerId: string, a: BrowserAgentActionInfo): void {
   if (!a || typeof a !== "object") return;
   const action = { sessionId: String(a.sessionId || "").slice(0, 200), tool: String(a.tool || "").slice(0, 40), profile: a.profile === "owner" ? "owner" as const : "agent" as const, ok: a.ok === true, ...(typeof a.pageId === "string" ? { pageId: a.pageId.slice(0, 64) } : {}), ...(typeof a.detail === "string" ? { detail: a.detail.slice(0, 240) } : {}), at: Number(a.at) || Date.now() };
-  auth.audit("browser_agent_action", { runnerId, detail: `${action.tool} perfil=${action.profile} ${action.ok ? "ok" : "falhou"} sessão=${action.sessionId}${action.detail ? " · " + action.detail : ""}`.slice(0, 400) });
+  // `iniciador` separa "o dono pediu" de "rotina/job rodou sozinho" (ver turnInitiator.ts).
+  auth.audit("browser_agent_action", { runnerId, detail: `${action.tool} perfil=${action.profile} ${action.ok ? "ok" : "falhou"} sessão=${action.sessionId} iniciador=${turnInitiators.get(runnerId, action.sessionId)}${action.detail ? " · " + action.detail : ""}`.slice(0, 400) });
   broadcastBrowser(runnerId, { t: "browser_agent_action", ...action });
 }
 const localBrowserAgent = new BrowserAgentService(localBrowser, {
@@ -3034,7 +3055,7 @@ function handleBrowserClient(ws: WebSocket, msg: any): void {
   if (!gate.ok) {
     // Auditada, mas sem deixar um cliente insistente inundar o audit.log (append síncrono).
     const last = browserDeniedAuditAt.get(ws) || 0;
-    if (Date.now() - last > 10_000) { browserDeniedAuditAt.set(ws, Date.now()); auth.audit("browser_denied", { userId: principal?.userId, deviceId: principal?.deviceId, runnerId: typeof msg.runnerId === "string" ? msg.runnerId : undefined, detail: String(msg.t).slice(0, 40) }); }
+    if (Date.now() - last > 10_000) { browserDeniedAuditAt.set(ws, Date.now()); auth.audit("browser_denied", { userId: principal?.userId, deviceId: principal?.deviceId, runnerId: typeof msg.runnerId === "string" ? msg.runnerId : undefined, detail: `${String(msg.t).slice(0, 40)} camada=hub(acesso ao browser) regra=${gate.reason}`.slice(0, 300) }); }
     send(ws, { t: "browser_error", runnerId: typeof msg.runnerId === "string" ? msg.runnerId : undefined, reqId: typeof msg.reqId === "string" ? msg.reqId : undefined, message: gate.reason });
     return;
   }
@@ -3535,6 +3556,7 @@ function announceTaskBridge(rc: RunnerConn, sessionId: string): void {
 const remoteAskedText = new Map<string, string>();
 function sendOwnedRunnerTurn(rc: RunnerConn, sessionId: string, turnId: string, principalId: string, frame: Record<string, unknown>): boolean {
   const key = executionTurnKey(rc.id, turnId);
+  if (frame.t === "send") turnInitiators.set(rc.id, sessionId, turnInitiatorOf(frame.actor as { source?: unknown } | undefined, { voice: typeof frame.speaker === "string" && !!frame.speaker, turnId }));
   rememberExecutionPrincipal(rc.id, turnId, principalId);
   announceTaskBridge(rc, sessionId);
   // F2 — só turno do DONO leva a ponte de browser (o resto — nível, liberação — é da máquina).
@@ -4065,16 +4087,17 @@ function relayRunner(rc: RunnerConn, m: any): void {
   if (m.t === "permission_request" && typeof m.sessionId === "string" && typeof m.id === "string") {
     const sessionId = m.sessionId, id = m.id;
     if (pendingPermissions.has(id)) return; // duplicate delivery — the first one still owns the answer
-    const settle = (decision: PermissionDecision) => {
+    const settle = (decision: PermissionDecision, by?: PermissionDecider) => {
       const p = pendingPermissions.get(id); if (!p) return;
       clearTimeout(p.timer); pendingPermissions.delete(id);
+      auditPermissionDecision(p, decision, by);
       if (rc.ws) send(rc.ws, { t: "permission_decision", sessionId, id, behavior: decision.behavior, updatedInput: decision.updatedInput, message: decision.message });
       for (const c of clientsOn(rc.id)) if (subs.get(c) === sessionId && canAccessSession(c, rc.id, sessionId)) send(c, { t: "permission_resolved", sessionId, id, behavior: decision.behavior });
     };
     // The runner runs its own (identical) window and fails closed on its side too; ours exists so a
     // dead runner can't leak a pending entry here forever.
     const timer = setTimeout(() => settle({ behavior: "deny", message: "Tempo esgotado — negado por segurança" }), PERM_TIMEOUT_MS);
-    pendingPermissions.set(id, { sessionId, runnerId: rc.id, timer, settle });
+    pendingPermissions.set(id, { sessionId, runnerId: rc.id, tool: String(m.tool || ""), timer, settle });
     for (const c of clientsOn(rc.id)) if (subs.get(c) === sessionId && canAccessSession(c, rc.id, sessionId)) send(c, { t: "permission_request", sessionId, id, tool: String(m.tool || ""), input: m.input ?? {}, cwd: m.cwd });
     return;
   }
@@ -5158,6 +5181,7 @@ const turnCtx: TurnCtx = {
   notice: (sid, message) => broadcast(sid, { t: "notice", message }),
 };
 async function runOwnedManagedTurn(sid: string, input: ManagedTurnInput): Promise<void> {
+  turnInitiators.set(LOCAL_ID, sid, turnInitiatorOf(input.actor, { voice: !!input.voiceFlowId, turnId: input.turnId }));
   // The caller owns the dispatch reservation; activeRuns may already mark this preflight.
   await reconcileFromNative(store.ensure(sid), true);
   const principalId = input.actor?.userId ? actorPrincipalId(input.actor) : captureSessionOwnerGeneration(LOCAL_ID, sid).principalId || auth.OWNER_IDENTITY;
@@ -5176,6 +5200,26 @@ async function deliverTurn(sid: string, opts: { showText: string; agentText?: st
   });
 }
 
+/**
+ * Desfecho de um disparo de rotina (travas do teardown do OpenBot): conta falhas SEGUIDAS, desliga a
+ * rotina no teto e decide se avisa — na 1ª falha da sequência e ao desligar, não a cada disparo (o
+ * "146 avisos no log"). Limite de plano não conta. Sucesso zera a contagem.
+ */
+function noteRoutineOutcome(r: Pick<Routine, "id" | "name">, outcome: RoutineOutcome, target?: PushActor): void {
+  const res = routines.recordOutcome(r.id, outcome);
+  if (!res || outcome.ok) return;
+  const sid = "routine-" + r.id;
+  if (res.disable) {
+    auth.audit("routine_disabled", { runnerId: res.routine.runnerId || LOCAL_ID, detail: `${r.id} "${r.name}" após ${res.failures} falhas seguidas — última: ${outcome.error}`.slice(0, 400) });
+    notifyEvent("error", "⏰ " + r.name, `Desliguei esta rotina depois de ${res.failures} falhas seguidas. Última: ${outcome.error}. Para religar: Ajustes → Rotinas agendadas.`, sid, target);
+    return;
+  }
+  if (res.notify) {
+    notifyEvent("error", "⏰ " + r.name, outcome.limit ? outcome.error : `${outcome.error} — se falhar ${ROUTINE_MAX_CONSECUTIVE_FAILURES} vezes seguidas, eu desligo a rotina.`, sid, target);
+    return;
+  }
+  console.warn(`[hub] rotina ${r.id} falhou de novo (${res.failures}/${ROUTINE_MAX_CONSECUTIVE_FAILURES}${outcome.limit ? ", limite de plano" : ""}): ${outcome.error}`);
+}
 /** Run a scheduled routine in its own session, then push/speak the result. Goes through the shared
  *  turn lifecycle, so agentTurn's own "done" push notification fires — the user gets briefed even
  *  with the app closed. NOTE: the session's agent/cwd lock on first run; editing a routine's
@@ -5194,7 +5238,7 @@ async function runRoutine(r: Routine, approved = false, actorOverride?: ContextA
     const decision = decideAdaptiveRun(resolved.policy, { background: true, risk: "medium" });
     if (decision.action === "reject") {
       recordAdaptiveDecision({ kind: "routine", action: "reject", reason: decision.reason, sessionId: sid, detail: r.name, policyId: resolved.policy.id });
-      notifyEvent("error", "⏰ " + r.name, "bloqueada pela política: " + decision.reason, sid, routineTarget);
+      noteRoutineOutcome(r, { ok: false, error: `bloqueada pela política ${resolved.policy.id}: ${decision.reason}` }, routineTarget);
       return;
     }
     if (decision.action === "ask") {
@@ -5205,27 +5249,33 @@ async function runRoutine(r: Routine, approved = false, actorOverride?: ContextA
   }
   if (r.runnerId && r.runnerId !== LOCAL_ID) {
     const rc = runners.get(r.runnerId);
-    if (!rc?.ws) { notifyEvent("error", "⏰ " + r.name, "máquina da rotina está offline", sid, routineTarget); return; }
+    if (!rc?.ws) { noteRoutineOutcome(r, { ok: false, error: "máquina da rotina está offline" }, routineTarget); return; }
     const state = runnerSessionState.get(rc.id)?.get(sid), hist = needsAuto(flags) ? await runnerHistory(rc, sid, { principalId: actorPrincipalId(routineActor) }) : null;
     const configuredAgent = r.agent && rc.info.agents.includes(r.agent) ? r.agent : undefined;
     const agentName = hist?.agent || state?.agent || (flags.agent ? configuredAgent || rc.info.agents[0] : r.agent || rc.info.agents[0]);
-    if (!agentName || !rc.info.agents.includes(agentName)) { notifyEvent("error", "⏰ " + r.name, `agente '${agentName || "(nenhum)"}' indisponível nessa máquina`, sid, routineTarget); return; }
+    if (!agentName || !rc.info.agents.includes(agentName)) { noteRoutineOutcome(r, { ok: false, error: `agente '${agentName || "(nenhum)"}' indisponível nessa máquina` }, routineTarget); return; }
     const decision = await decideAutomaticRoute({ runnerId: r.runnerId, sid, text: r.prompt, started: Number(hist?.total) > 0 || state?.started === true, currentAgent: agentName, currentModel: r.model, currentEffort: r.effort, flags, descriptors: rc.info.agentDescriptors || [], available: rc.info.agents || [], recent: (hist?.messages || []).filter((m: any) => m?.role === "user" || m?.role === "assistant").slice(-6), contextTokens: hist?.inputTokens, contextWindowTokens: hist?.contextWindowTokens });
     const personal = await personalContextForChat(rc.id, sid, r.prompt, routineActor);
     const turnId = `routine:${r.id}:${r.lastRunAt || Date.now()}`;
-    if (sendOwnedRunnerTurn(rc, sid, turnId, actorPrincipalId(routineActor), { t: "send", text: r.prompt, contextPrefix: personal?.contextPrefix, agent: decision.agent, cwd: r.cwd, opts: { model: decision.model, effort: decision.effort }, actor: routineActor })) markRunnerSessionActive(rc.id, sid);
+    // Máquina remota: o que o Hub enxerga é se ela ACEITOU o disparo. O desfecho do turno lá não volta
+    // atribuível à sessão (o erro do turno remoto viaja sem sessionId), então aceitar = sucesso aqui —
+    // senão quedas esporádicas da máquina se somariam por meses sem nunca zerar e desligariam a rotina.
+    if (sendOwnedRunnerTurn(rc, sid, turnId, actorPrincipalId(routineActor), { t: "send", text: r.prompt, contextPrefix: personal?.contextPrefix, agent: decision.agent, cwd: r.cwd, opts: { model: decision.model, effort: decision.effort }, actor: routineActor })) { markRunnerSessionActive(rc.id, sid); noteRoutineOutcome(r, { ok: true }); }
+    else noteRoutineOutcome(r, { ok: false, error: "não consegui entregar o disparo à máquina da rotina" }, routineTarget);
     return;
   }
   const localAgent = flags.agent ? (r.agent && localAgents.includes(r.agent) ? r.agent : localAgents[0]) : (r.agent || agents.default);
-  if (!localAgent || !localAgents.includes(localAgent)) { notifyEvent("error", "⏰ " + r.name, `agente '${localAgent || "(nenhum)"}' indisponível nessa máquina`, sid, routineTarget); return; }
+  if (!localAgent || !localAgents.includes(localAgent)) { noteRoutineOutcome(r, { ok: false, error: `agente '${localAgent || "(nenhum)"}' indisponível nessa máquina` }, routineTarget); return; }
   store.ensure(sid, { agent: localAgent, cwd: r.cwd || CWD, title: "⏰ " + r.name });
   const decision = await routeLocalTurn(sid, r.prompt, r.model, r.effort, flags);
   const personal = await personalContextForChat(LOCAL_ID, sid, r.prompt, routineActor);
+  let failed = false;
   await runOwnedManagedTurn(sid, {
     showText: r.prompt, agentText: personal ? `${personal.contextPrefix}\n\n${r.prompt}` : r.prompt, manifestAgentText: r.prompt,
     model: decision.model, effort: decision.effort, speak: !!r.speak, actor: routineActor,
-    onError: (message) => notifyEvent("error", "⏰ " + r.name, message, sid, routineTarget),
+    onError: (message, limit) => { failed = true; noteRoutineOutcome(r, { ok: false, error: message, limit }, routineTarget); },
   });
+  if (!failed) noteRoutineOutcome(r, { ok: true });
 }
 /** Owner-only routine management (list / add / update / delete / run-now). */
 function handleRoutineMsg(ws: WebSocket, msg: any): boolean {
@@ -5237,9 +5287,9 @@ function handleRoutineMsg(ws: WebSocket, msg: any): boolean {
   const manageable = (routine: Routine, principalId: string): boolean => routine.principalId ? auth.sameIdentity(routine.principalId, principalId) : (auth.AUTH_ENABLED || principalId === "local");
   const listMsg = (principalId: string) => ({ t: "routines" as const, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "local do Hub", routines: routines.list().filter((routine) => manageable(routine, principalId)).map(({ principalId: _principalId, deviceId: _deviceId, ...r }) => ({ ...r, label: scheduleLabel(r), needsOwner: routineNeedsOwner({ principalId: _principalId }, auth.AUTH_ENABLED) })) });
   if (msg.t === "routines") { const owner = requireOwner(ws); if (!owner) return true; send(ws, listMsg(owner.userId)); return true; }
-  if (msg.t === "routine_validate") { if (!requireOwner(ws)) return true; const cron = String(msg.cron || ""); send(ws, { t: "cron_validation", cron, ...validateCron(cron) }); return true; }
-  if (msg.t === "routine_add") { const owner = requireOwner(ws); if (!owner) return true; try { routines.add(msg.routine || {}, { principalId: owner.userId, deviceId: owner.deviceId || undefined }); send(ws, listMsg(owner.userId)); } catch (e: any) { send(ws, { t: "error", message: "Cron inválido: " + String(e?.message || e) }); } return true; }
-  if (msg.t === "routine_update" && typeof msg.id === "string") { const owner = requireOwner(ws); if (!owner) return true; const current = routines.get(msg.id); if (!current || !manageable(current, owner.userId)) { send(ws, { t: "error", message: "rotina não encontrada" }); return true; } try { routines.update(msg.id, msg.patch || {}, { principalId: owner.userId, deviceId: owner.deviceId || undefined }); send(ws, listMsg(owner.userId)); } catch (e: any) { send(ws, { t: "error", message: "Cron inválido: " + String(e?.message || e) }); } return true; }
+  if (msg.t === "routine_validate") { if (!requireOwner(ws)) return true; const cron = String(msg.cron || ""); send(ws, { t: "cron_validation", cron, ...validateRoutineCron(cron) }); return true; }
+  if (msg.t === "routine_add") { const owner = requireOwner(ws); if (!owner) return true; try { routines.add(msg.routine || {}, { principalId: owner.userId, deviceId: owner.deviceId || undefined }); send(ws, listMsg(owner.userId)); } catch (e: any) { send(ws, { t: "error", message: "Rotina recusada: " + String(e?.message || e) }); } return true; }
+  if (msg.t === "routine_update" && typeof msg.id === "string") { const owner = requireOwner(ws); if (!owner) return true; const current = routines.get(msg.id); if (!current || !manageable(current, owner.userId)) { send(ws, { t: "error", message: "rotina não encontrada" }); return true; } try { routines.update(msg.id, msg.patch || {}, { principalId: owner.userId, deviceId: owner.deviceId || undefined }); send(ws, listMsg(owner.userId)); } catch (e: any) { send(ws, { t: "error", message: "Rotina recusada: " + String(e?.message || e) }); } return true; }
   if (msg.t === "routine_del" && typeof msg.id === "string") { const owner = requireOwner(ws); if (!owner) return true; const current = routines.get(msg.id); if (current && manageable(current, owner.userId)) routines.remove(msg.id); send(ws, listMsg(owner.userId)); return true; }
   if (msg.t === "routine_run" && typeof msg.id === "string") { const owner = requireOwner(ws); if (!owner) return true; const current = routines.get(msg.id); const binding = { principalId: owner.userId, deviceId: owner.deviceId || undefined }; const r = current && manageable(current, owner.userId) ? routines.update(msg.id, {}, binding) : undefined; if (r) void runRoutine(r, true, actorOf(ws, "routine")); send(ws, listMsg(owner.userId)); return true; }
   return false;
@@ -5282,18 +5332,26 @@ function handleNewsMsg(ws: WebSocket, msg: any): boolean {
   return false;
 }
 const legacyRoutineWarned = new Set<string>();
+// Até onde o agendador já olhou. No boot começa ROUTINE_MISSED_GRACE_MS atrás: o minuto perdido enquanto
+// o Hub subia (boot de 170–200 s) ou atualizava ainda dispara — uma vez, ver dueSlot. Durante o update o
+// tick sai cedo SEM avançar a marca, então o próximo tick cobre o buraco.
+let routineSchedulerSince = new Date(Date.now() - ROUTINE_MISSED_GRACE_MS);
 // Scheduler: every 30s, fire any routine whose local HH:MM matches now (markRun BEFORE running so a
-// sub-minute re-tick can't double-fire; isDue also guards it). ~2 ticks/minute → never misses a minute.
+// sub-minute re-tick can't double-fire; dueSlot also guards it). ~2 ticks/minute → never misses a minute.
 setInterval(() => {
   if (hubUpdateInProgress) return;
   const now = new Date();
-  for (const r of routines.due(now)) {
+  const since = routineSchedulerSince;
+  routineSchedulerSince = now;
+  for (const { routine: r, slot } of routines.dueSince(since, now)) {
     // Sem dono não roda (ver routineNeedsOwner) — e NÃO carimba `lastRunAt`, que fingia execução.
     // Um aviso por rotina por subida do Hub diz ao dono como reativar, em vez de falhar calado.
     if (routineNeedsOwner(r, auth.AUTH_ENABLED)) {
       if (!legacyRoutineWarned.has(r.id)) { legacyRoutineWarned.add(r.id); notifyEvent("error", "⏰ " + r.name, "Rotina sem dono não rodou. Abra Ajustes → Rotinas agendadas e toque em “Reativar”.", "routine-" + r.id); }
       continue;
     }
+    const lateMs = now.getTime() - slot.getTime();
+    if (lateMs >= 60_000) console.log(`[hub] rotina ${r.id} disparada com ${Math.round(lateMs / 60_000)} min de atraso (perdida durante boot/update)`);
     routines.markRun(r.id, now.getTime()); void runRoutine(r);
   }
 }, 30_000).unref?.();
@@ -7531,6 +7589,7 @@ async function interpretAskVoice(transcript: string, question: string, options: 
 async function deliverNativeTurn(ws: WebSocket | null, sid: string, text: string, opts: { model?: string; effort?: string; fastMode?: boolean; permissionMode?: PermissionMode; speak?: boolean; speaker?: string; attachments?: Array<{ name: string; content: string; image?: boolean; binary?: boolean; mime?: string; size?: number }>; actor?: ContextActor; contextPrefix?: string; authorize?: () => boolean; onDispatch?: () => void }): Promise<void> {
   const info = nativeInfo(sid);
   if (!info) { if (ws) send(ws, { t: "error", message: "sessão nativa não encontrada" }); return; }
+  turnInitiators.set(LOCAL_ID, sid, turnInitiatorOf(opts.actor, { voice: !!opts.speaker || opts.speak === true }));
   if (info.agent !== "claude-code" && info.agent !== "codex") { if (ws) send(ws, { t: "error", message: "este adapter não oferece retomada nativa importada" }); return; }
   const agent = agents.get(info.agent);
   const now = Date.now();
@@ -10015,7 +10074,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       if (pending) {
         if (!canAccessSession(ws, pending.runnerId, pending.sessionId)) { send(ws, { t: "error", message: "sem acesso a esta sessão" }); return; }
         const allow = msg.behavior === "allow";
-        pending.settle(allow ? { behavior: "allow", updatedInput: msg.updatedInput } : { behavior: "deny", message: "Negado pelo usuário" });
+        pending.settle(allow ? { behavior: "allow", updatedInput: msg.updatedInput } : { behavior: "deny", message: "Negado pelo usuário" }, { userId: principalOf(ws)?.userId, deviceId: principalOf(ws)?.deviceId });
       }
       return;
     }
@@ -11056,7 +11115,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         secretVault.set(msg.name, msg.value);
         // O env só é atualizado quando o valor atual NÃO veio de fora (ambiente externo sempre vence).
         const externallySet = process.env[msg.name] !== undefined && !vaultEnvOwned.has(msg.name);
-        if (!externallySet) { process.env[msg.name] = msg.value; vaultEnvOwned.add(msg.name); }
+        if (!externallySet) { process.env[msg.name] = msg.value; vaultEnvOwned.add(msg.name); hideEnvFromChildren(msg.name); }
         auth.audit("secret_set", { userId: principalOf(ws)?.userId, deviceId: principalOf(ws)?.deviceId, runnerId: LOCAL_ID, detail: msg.name });
         broadcastTaskConnections();
       } catch (e: any) { send(ws, { t: "error", message: "Segredo: " + String(e?.message ?? e) }); }
@@ -11065,7 +11124,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     if (msg.t === "secret_delete" && typeof msg.name === "string") {
       if (!requireOwner(ws)) return;
       if (secretVault.remove(msg.name)) {
-        if (vaultEnvOwned.delete(msg.name)) delete process.env[msg.name];   // nunca apaga env de fora
+        if (vaultEnvOwned.delete(msg.name)) { delete process.env[msg.name]; unhideEnvFromChildren(msg.name); }   // nunca apaga env de fora
         auth.audit("secret_set", { userId: principalOf(ws)?.userId, deviceId: principalOf(ws)?.deviceId, runnerId: LOCAL_ID, detail: `delete ${msg.name}` });
       }
       broadcastTaskConnections();

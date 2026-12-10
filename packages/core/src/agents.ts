@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { toolFileStat } from "./native.js";
 import { writeJsonAtomic } from "./persist.js";
+import { childProcessEnv } from "./secret-vault.js";
 import {
   LIMITED_CAPABILITIES,
   descriptorProblems,
@@ -2959,10 +2960,12 @@ function resolveBin(cmd: string): string {
  */
 function spawnCli(cmd: string, args: string[], cwd: string): ChildProcess {
   const bin = resolveBin(cmd);
+  // Segredos do cofre não descem para a IA (ver childProcessEnv): `env` undefined = herança de sempre.
+  const env = childProcessEnv();
   if (platform() === "win32" && /\.(cmd|bat)$/i.test(bin)) {
-    return spawn(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", bin, ...args], { cwd, windowsHide: true });
+    return spawn(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", bin, ...args], { cwd, windowsHide: true, env });
   }
-  return spawn(bin, args, { cwd, windowsHide: true });
+  return spawn(bin, args, { cwd, windowsHide: true, env });
 }
 /** Write `text` to a throwaway temp file and hand back its path + a cleanup fn. Lets an adapter pass
  *  a prompt via `--message-file` instead of on the command line, so the text never becomes argv. */

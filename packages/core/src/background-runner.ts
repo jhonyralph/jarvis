@@ -19,6 +19,7 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, existsSync, readFileSync, writeFileSync, openSync, closeSync, readSync, fstatSync } from "node:fs";
 import { join } from "node:path";
+import { childProcessEnv } from "./secret-vault.js";
 
 export interface JobPaths {
   dir: string;
@@ -89,10 +90,11 @@ export function spawnDetachedJob(command: string, cwd: string, paths: JobPaths, 
   if (platform === "win32") {
     // `cmd /c start "" /b` is what actually detaches from the parent's job/console on Windows — a bare
     // `spawn("powershell", …, {detached})` does NOT survive the Hub reliably (matches update.ts).
-    const child = spawn("cmd.exe", ["/c", "start", "", "/b", "powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File", paths.wrapper], { detached: true, stdio: "ignore", windowsHide: true });
+    // O comando vem da IA (bloco jarvis-run): segredos do cofre não descem (ver childProcessEnv).
+    const child = spawn("cmd.exe", ["/c", "start", "", "/b", "powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File", paths.wrapper], { detached: true, stdio: "ignore", windowsHide: true, env: childProcessEnv() });
     child.unref();
   } else {
-    const child = spawn("/bin/sh", ["-c", `sh ${shq(paths.wrapper)} &`], { detached: true, stdio: "ignore" });
+    const child = spawn("/bin/sh", ["-c", `sh ${shq(paths.wrapper)} &`], { detached: true, stdio: "ignore", env: childProcessEnv() });
     child.unref();
   }
 }

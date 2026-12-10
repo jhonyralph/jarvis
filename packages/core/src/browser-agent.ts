@@ -426,11 +426,12 @@ export class BrowserAgentService {
     const audit = (ok: boolean, detail?: string, pageId?: string) => {
       try { this.o.onAction?.({ sessionId: t.sessionId, tool: String(tool).slice(0, 40), profile: profile === "owner" ? "owner" : "agent", ...(pageId ? { pageId } : {}), ok, ...(detail ? { detail: detail.slice(0, 240) } : {}), at: this.now() }); } catch { /* auditoria com bug não derruba a ponte */ }
     };
-    if (this.o.canAct && !this.o.canAct()) { audit(false, "recusado: Hub desconectado"); return fail("Hub desconectado — recusado por segurança (sem auditoria e sem o botão Assumir não há ação)"); }
-    if (!this.browser.available) return fail("esta máquina não tem browser para a IA (sem Chrome/Edge/Chromium ou JARVIS_BROWSER=0)");
+    // Toda recusa diz a CAMADA que decidiu (auditoria honesta — teardown do OpenBot, 2026-12-10).
+    if (this.o.canAct && !this.o.canAct()) { audit(false, "recusado [camada=ponte: Hub desconectado]"); return fail("Hub desconectado — recusado por segurança (sem auditoria e sem o botão Assumir não há ação)"); }
+    if (!this.browser.available) { audit(false, "recusado [camada=máquina: sem browser]"); return fail("esta máquina não tem browser para a IA (sem Chrome/Edge/Chromium ou JARVIS_BROWSER=0)"); }
     const decision = browserToolDecision({ tool, profile, ownerDrive: profile === "owner" && this.ownerDriveActive(t.sessionId), readOnly: t.readOnly });
-    if (!decision.ok) { audit(false, "recusado: " + decision.reason.slice(0, 120)); return fail(decision.reason); }
-    if (!this.browser.allows(profile)) return fail(`o perfil "${profile}" não está liberado nesta máquina`);
+    if (!decision.ok) { audit(false, "recusado [camada=nível do browser]: " + decision.reason.slice(0, 120)); return fail(decision.reason); }
+    if (!this.browser.allows(profile)) { audit(false, `recusado [camada=máquina: perfil "${profile}" não liberado]`); return fail(`o perfil "${profile}" não está liberado nesta máquina`); }
     // Uma chamada por vez por turno: clique e digitação em paralelo se atropelariam na mesma aba.
     const run = t.chain.then(() => this.run(tool, profile, decision.level, args));
     t.chain = run.catch(() => undefined);

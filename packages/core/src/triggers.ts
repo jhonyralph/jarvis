@@ -13,6 +13,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { instructionFileName } from "./context.js";
 import { writeTextAtomic } from "./persist.js";
+import { childProcessEnv } from "./secret-vault.js";
 
 const BANG_OUTPUT_MAX = 20000; // cap injected output so a chatty command can't blow up the prompt
 
@@ -35,7 +36,7 @@ export function expandBang(text: string, cwd: string, timeoutMs = 30000): Promis
       resolve({ cmd, expanded: (rest ? rest + "\n\n" : "") + block, code });
     };
     let p: ReturnType<typeof spawn>;
-    try { p = spawn(cmd, { cwd: cwd || process.cwd(), shell: true, windowsHide: true }); }
+    try { p = spawn(cmd, { cwd: cwd || process.cwd(), shell: true, windowsHide: true, env: childProcessEnv() }); }
     catch (e: any) { out = String(e?.message ?? e); return finish(-1); }
     const timer = setTimeout(() => { try { p.kill(); } catch { /* ignore */ } out += "\n… (tempo esgotado — comando encerrado)"; finish(124); }, timeoutMs);
     p.stdout?.on("data", (d) => { out += d.toString(); });

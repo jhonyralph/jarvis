@@ -36,6 +36,15 @@ export interface Routine {
   deviceId?: string;
   /** epoch ms of the last run — used to guarantee at-most-once per scheduled minute */
   lastRunAt?: number;
+  /** Falhas SEGUIDAS (limite de plano não conta). Zera no primeiro sucesso ou ao religar. */
+  consecutiveFailures?: number;
+  /** Último desfecho conhecido — evita repetir o aviso de limite de plano a cada disparo. */
+  lastOutcome?: "ok" | "fail" | "limit";
+  /** Texto curto do último erro (sem conteúdo do turno), para a tela dizer por que parou. */
+  lastError?: string;
+  /** Quando o Jarvis desligou a rotina sozinho (falhas seguidas) — e por quê. Some ao religar. */
+  disabledAt?: number;
+  disabledReason?: string;
 }
 
 export interface RoutineBinding { principalId: string; deviceId?: string }
@@ -48,21 +57,98 @@ export function routineNeedsOwner(r: Pick<Routine, "principalId">, authEnabled: 
   return authEnabled && !(r.principalId && r.principalId.trim());
 }
 
-/** Whether `r` should fire at local time `now`. At-most-once per minute (guards a sub-minute tick). */
-export function isDue(r: Routine, now: Date): boolean {
-  if (!r.enabled) return false;
-  if (r.cron) { const parsed = parseCron(r.cron); if (!parsed.ok || !cronMatches(parsed.fields, now)) return false; }
-  else {
-    if (now.getHours() !== r.hour || now.getMinutes() !== r.minute) return false;
-    if (r.days && r.days.length && !r.days.includes(now.getDay())) return false;
-  }
-  if (r.lastRunAt !== undefined && sameMinute(new Date(r.lastRunAt), now)) return false; // already ran this minute
-  return true;
+/*
+ * Travas de rotina (teardown do OpenBot, 2026-12-10). Rotina roda sozinha e gasta o plano sem ninguém
+ * olhando, então o agendador precisa de freio próprio:
+ *  - falhas SEGUIDAS desligam a rotina (com UM aviso), em vez de avisar a cada disparo para sempre;
+ *  - limite de plano NÃO conta como falha da rotina (não é culpa dela, e passa sozinho);
+ *  - intervalo mínimo entre disparos e teto de rotinas ligadas — recusados na criação, nunca
+ *    "arredondados" em silêncio para outra agenda;
+ *  - janela de graça: o minuto perdido enquanto o Hub subia/atualizava ainda dispara (uma vez).
+ */
+export const ROUTINE_MAX_CONSECUTIVE_FAILURES = 10;
+export const ROUTINE_MIN_INTERVAL_MINUTES = 5;
+export const ROUTINE_MAX_ENABLED = 25;
+export const ROUTINE_MISSED_GRACE_MS = 15 * 60_000;
+
+function scheduleMatches(r: Routine, at: Date): boolean {
+  if (r.cron) { const parsed = parseCron(r.cron); return parsed.ok && cronMatches(parsed.fields, at); }
+  if (at.getHours() !== r.hour || at.getMinutes() !== r.minute) return false;
+  return !(r.days && r.days.length && !r.days.includes(at.getDay()));
 }
+
+function minuteStart(at: Date): Date { const d = new Date(at.getTime()); d.setSeconds(0, 0); return d; }
 
 function sameMinute(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
     && a.getHours() === b.getHours() && a.getMinutes() === b.getMinutes();
+}
+
+/**
+ * O minuto agendado que `r` ainda deve disparar no intervalo (since, now] — o MAIS RECENTE, uma vez só
+ * (perdeu três disparos de 5 em 5 min? roda uma vez, não três). O minuto atual vale como sempre valeu;
+ * minutos ANTERIORES (atraso por boot/update) só dentro de ROUTINE_MISSED_GRACE_MS e só se a rotina já
+ * existia naquele minuto. `lastRunAt` dentro ou depois do minuto agendado = já rodou.
+ */
+export function dueSlot(r: Routine, now: Date, since: Date = now): Date | undefined {
+  if (!r.enabled) return undefined;
+  const current = minuteStart(now);
+  const floor = Math.max(since.getTime(), now.getTime() - ROUTINE_MISSED_GRACE_MS);
+  for (let slot = current; ; slot = new Date(slot.getTime() - 60_000)) {
+    const late = slot.getTime() < current.getTime();
+    if (late && slot.getTime() + 60_000 <= floor) return undefined;
+    if (late && slot.getTime() + 60_000 <= (r.createdAt || 0)) return undefined;
+    // Já rodou este minuto (ou um mais novo). O mesmo minuto LOCAL também vale: na volta do horário de
+    // verão o 01:30 acontece duas vezes, e a rotina roda uma (como sempre rodou).
+    if (r.lastRunAt !== undefined && (r.lastRunAt >= slot.getTime() || sameMinute(new Date(r.lastRunAt), slot))) return undefined;
+    if (scheduleMatches(r, slot)) return slot;
+    if (!late && since.getTime() >= now.getTime()) return undefined; // só o minuto atual foi pedido
+  }
+}
+
+/** Whether `r` should fire at local time `now`. At-most-once per minute (guards a sub-minute tick). */
+export function isDue(r: Routine, now: Date): boolean {
+  return dueSlot(r, now) !== undefined;
+}
+
+/** Menor distância, em minutos, entre dois disparos da agenda (Infinity = no máximo um por hora+). */
+export function routineMinIntervalMinutes(r: Pick<Routine, "cron">): number {
+  if (!r.cron) return 24 * 60; // agenda legada: um horário por dia
+  const parsed = parseCron(r.cron);
+  if (!parsed.ok) return Infinity;
+  const minutes = [...parsed.fields.minute].sort((a, b) => a - b), hours = parsed.fields.hour;
+  let gap = Infinity;
+  for (let i = 1; i < minutes.length; i++) gap = Math.min(gap, minutes[i] - minutes[i - 1]);
+  // Virada de hora: 10:55 → 11:00 só acontece se as duas horas estão na agenda.
+  const consecutiveHours = [...hours].some((h) => hours.has((h + 1) % 24));
+  if (consecutiveHours && minutes.length) gap = Math.min(gap, 60 - minutes[minutes.length - 1] + minutes[0]);
+  return gap;
+}
+
+/** `validateCron` + o piso de intervalo das ROTINAS. Recusa com o que usar no lugar — nunca arredonda. */
+export function validateRoutineCron(raw: string): CronValidation {
+  const v = validateCron(raw);
+  if (!v.ok) return v;
+  const gap = routineMinIntervalMinutes({ cron: v.expression });
+  if (gap < ROUTINE_MIN_INTERVAL_MINUTES) return { ok: false, error: `rotina dispararia a cada ${gap} min — o mínimo é ${ROUTINE_MIN_INTERVAL_MINUTES} minutos entre disparos (cada disparo é um turno de IA no seu plano). Use “a cada ${ROUTINE_MIN_INTERVAL_MINUTES} minutos” ou mais.` };
+  return v;
+}
+
+export type RoutineOutcome = { ok: true } | { ok: false; error: string; limit?: boolean };
+export interface RoutineOutcomeDecision { failures: number; lastOutcome: "ok" | "fail" | "limit"; disable: boolean; notify: boolean }
+
+/**
+ * O que fazer com o desfecho de um disparo. Pura. Avisa na PRIMEIRA falha de uma sequência e quando
+ * desliga — as do meio vão só para o log (antes: um push por disparo, para sempre). Limite de plano não
+ * conta nem zera a sequência, e só avisa quando ENTRA em limite (não a cada disparo dentro dele).
+ */
+export function routineOutcomeDecision(prev: Pick<Routine, "consecutiveFailures" | "lastOutcome">, outcome: RoutineOutcome, max = ROUTINE_MAX_CONSECUTIVE_FAILURES): RoutineOutcomeDecision {
+  const prevFailures = Math.max(0, Math.floor(Number(prev.consecutiveFailures) || 0));
+  if (outcome.ok) return { failures: 0, lastOutcome: "ok", disable: false, notify: false };
+  if (outcome.limit) return { failures: prevFailures, lastOutcome: "limit", disable: false, notify: prev.lastOutcome !== "limit" };
+  const failures = prevFailures + 1;
+  const disable = failures >= max;
+  return { failures, lastOutcome: "fail", disable, notify: failures === 1 || disable };
 }
 
 /** A short human summary of a routine's schedule, e.g. "seg–sex 08:00" / "todo dia 09:30". */
@@ -243,8 +329,9 @@ export class RoutineStore {
   get(id: string): Routine | undefined { const r = this.data.find((x) => x.id === id); return r ? { ...r } : undefined; }
 
   add(n: NewRoutine, binding?: RoutineBinding): Routine {
-    const cron = n.cron ? validateCron(n.cron) : undefined;
+    const cron = n.cron ? validateRoutineCron(n.cron) : undefined;
     if (cron && !cron.ok) throw new Error(cron.error);
+    if (n.enabled !== false) this.assertEnabledCapacity();
     const r: Routine = {
       id: randomBytes(6).toString("hex"),
       name: n.name || "Rotina", prompt: n.prompt || "",
@@ -261,8 +348,10 @@ export class RoutineStore {
   update(id: string, patch: Partial<NewRoutine>, binding?: RoutineBinding): Routine | undefined {
     const r = this.data.find((x) => x.id === id);
     if (!r) return undefined;
-    const cron = patch.cron !== undefined && patch.cron ? validateCron(patch.cron) : undefined;
+    const cron = patch.cron !== undefined && patch.cron ? validateRoutineCron(patch.cron) : undefined;
     if (cron && !cron.ok) throw new Error(cron.error);
+    const enabling = patch.enabled === true && !r.enabled;
+    if (enabling) this.assertEnabledCapacity();
     if (patch.name !== undefined) r.name = patch.name;
     if (patch.prompt !== undefined) r.prompt = patch.prompt;
     if (patch.hour !== undefined) r.hour = clamp(patch.hour, 0, 23);
@@ -273,6 +362,8 @@ export class RoutineStore {
     if (patch.auto !== undefined) r.auto = { ...patch.auto };
     if (patch.speak !== undefined) r.speak = !!patch.speak;
     if (patch.enabled !== undefined) r.enabled = !!patch.enabled;
+    // Religar é o dono dizendo "tenta de novo": a contagem e o motivo do desligamento automático somem.
+    if (enabling) { r.consecutiveFailures = 0; r.lastOutcome = undefined; r.disabledAt = undefined; r.disabledReason = undefined; }
     if (!r.principalId && binding?.principalId) r.principalId = binding.principalId;
     if (!r.deviceId && binding?.deviceId) r.deviceId = binding.deviceId;
     this.flush();
@@ -284,6 +375,34 @@ export class RoutineStore {
 
   /** Routines due to fire at `now` (pure filter over isDue). */
   due(now: Date): Routine[] { return this.data.filter((r) => isDue(r, now)).map((r) => ({ ...r })); }
+  /** Rotinas com disparo pendente em (since, now] — inclui o minuto perdido durante boot/update. */
+  dueSince(since: Date, now: Date): Array<{ routine: Routine; slot: Date }> {
+    const out: Array<{ routine: Routine; slot: Date }> = [];
+    for (const r of this.data) { const slot = dueSlot(r, now, since); if (slot) out.push({ routine: { ...r }, slot }); }
+    return out;
+  }
+
+  /** Registra o desfecho de um disparo; desliga a rotina após falhas seguidas demais. */
+  recordOutcome(id: string, outcome: RoutineOutcome, at = Date.now()): (RoutineOutcomeDecision & { routine: Routine }) | undefined {
+    const r = this.data.find((x) => x.id === id);
+    if (!r) return undefined;
+    const decision = routineOutcomeDecision(r, outcome);
+    r.consecutiveFailures = decision.failures;
+    r.lastOutcome = decision.lastOutcome;
+    if (!outcome.ok) r.lastError = String(outcome.error || "erro").replace(/\s+/g, " ").slice(0, 240);
+    if (decision.disable && r.enabled) {
+      r.enabled = false;
+      r.disabledAt = at;
+      r.disabledReason = `desligada pelo Jarvis após ${decision.failures} falhas seguidas — última: ${r.lastError}`;
+    }
+    this.flush();
+    return { ...decision, routine: { ...r } };
+  }
+
+  private assertEnabledCapacity(): void {
+    const enabled = this.data.filter((x) => x.enabled).length;
+    if (enabled >= ROUTINE_MAX_ENABLED) throw new Error(`já há ${enabled} rotinas ligadas — o teto é ${ROUTINE_MAX_ENABLED}. Desligue ou apague uma antes.`);
+  }
 
   private flush(): void { writeJsonAtomic(this.file, this.data, { pretty: true }); }
 }

@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import { randomUUID } from "node:crypto";
 import * as pty from "node-pty";
 import type { TerminalInfo } from "@jarvis/protocol";
+import { childProcessEnv } from "./secret-vault.js";
 
 export interface TerminalOpenInput {
   cwd?: string;
@@ -75,7 +76,8 @@ export class TerminalManager {
       cols,
       rows,
       cwd,
-      env: process.env as Record<string, string>,
+      // Segredos do cofre ficam no Hub; o terminal recebe o ambiente sem eles (ver childProcessEnv).
+      env: (childProcessEnv() ?? process.env) as Record<string, string>,
       // Windows: força winpty em vez do ConPTY. O Hub roda HEADLESS (o supervisor start-hub.ps1
       // redireciona toda a saída pro hub.log, sem console anexado). Ao criar/matar um PTY, o ConPTY
       // do node-pty spawna o helper conpty_console_list_agent, que chama a API Win32 AttachConsole —
