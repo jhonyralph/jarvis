@@ -1,3 +1,10 @@
+# [0.65.0](https://github.com/jhonyralph/jarvis/compare/v0.64.3...v0.65.0) (2026-12-10)
+
+
+### Features
+
+* **hub:** segredos fora das IAs, travas de rotina e auditoria com iniciador ([5821b67](https://github.com/jhonyralph/jarvis/commit/5821b67698d9c372b08732abf17c7efcde1f08fa))
+
 ## [0.64.3](https://github.com/jhonyralph/jarvis/compare/v0.64.2...v0.64.3) (2026-12-09)
 
 
