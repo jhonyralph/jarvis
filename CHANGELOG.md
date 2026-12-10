@@ -1,3 +1,10 @@
+## [0.64.3](https://github.com/jhonyralph/jarvis/compare/v0.64.2...v0.64.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **ios:** use imported media stream API ([b479cb7](https://github.com/jhonyralph/jarvis/commit/b479cb7c3217ebcd71be4a6c52ff580abf1cc540))
+
 ## [0.64.2](https://github.com/jhonyralph/jarvis/compare/v0.64.1...v0.64.2) (2026-12-09)
 
 
