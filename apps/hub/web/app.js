@@ -7417,9 +7417,15 @@
     });
     E.attach.onclick=()=>E.file.click();
     const readB64 = f => new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(f); });
+    // Texto vai como string; o resto vai em base64 (binary:true). O teste de MIME era por SUBSTRING:
+    // "application/vnd.openxmlformats-officedocument…" contém "xml", então TODO .docx/.xlsx/.pptx era
+    // lido com f.text() — os bytes viravam U+FFFD e o arquivo chegava corrompido à IA (2026-12-10).
+    // Agora documento/compactado/mídia é binário pela extensão ANTES de olhar o MIME, e o MIME de
+    // texto só vale por tipo exato (ou sufixo +json/+xml).
     function isTextUpload(f){ const name=String(f.name||'').toLowerCase(), type=String(f.type||'').toLowerCase();
+      if(/\.(pdf|docx?|docm|xlsx?|xlsm|xlsb|pptx?|pptm|odt|ods|odp|rtf|epub|zip|gz|tgz|7z|rar|tar|jar|apk|exe|dll|bin|mp3|wav|ogg|m4a|mp4|mov|webm)$/.test(name))return false;
       if(type.startsWith('text/'))return true;
-      if(/(json|xml|yaml|yml|csv|javascript|typescript|markdown|x-sh|x-python|sql)/.test(type))return true;
+      if(/^application\/(?:x-)?(?:json|ndjson|xml|yaml|yml|csv|javascript|typescript|markdown|sh|python|sql)$/.test(type)||/\+(?:json|xml)$/.test(type))return true;
       return /\.(txt|md|markdown|json|jsonl|csv|ts|tsx|js|jsx|mjs|cjs|css|scss|html|htm|xml|yml|yaml|toml|ini|env|log|sql|py|ps1|sh|bat|cmd|java|kt|swift|go|rs|php|rb|c|cc|cpp|h|hpp|cs)$/i.test(name);
     }
     async function addFile(f){ if(f.type&&f.type.startsWith('image/')){ const url=await readB64(f); attachments.push({name:f.name||`colada-${Date.now()}.png`, content:String(url).split(',')[1], image:true, preview:url}); }

@@ -7,6 +7,10 @@ export interface TurnAttachment {
   binary?: boolean;
   mime?: string;
   size?: number;
+  /** No ORIGINAL convertido pelo markitdown (Hub): nome do anexo Markdown gerado a partir dele. */
+  convertedTo?: string;
+  /** No Markdown gerado pelo markitdown: nome do documento de origem. */
+  derivedFrom?: string;
 }
 export interface BuiltAttachments {
   agentText: string;
@@ -64,7 +68,10 @@ export function buildTurnAttachments(attachments: TurnAttachment[], text: string
             `--- arquivo anexado: ${name} ---`,
             `Salvo em: ${saved}`,
             `Tipo: ${attachment.mime || "application/octet-stream"} - tamanho: ${bytes.length} bytes`,
-            "Use ferramentas de leitura/terminal para extrair ou analisar este arquivo; nao ha conteudo binario inline no prompt.",
+            // Com a versão Markdown junto, ler o binário de novo só gasta tokens (PDF vira imagem por página).
+            attachment.convertedTo
+              ? `O texto deste documento ja foi extraido em Markdown (markitdown) no anexo "${attachment.convertedTo}" abaixo: use essa versao. Abra este original so se precisar de imagem, grafico, layout ou algo que faltou no Markdown.`
+              : "Use ferramentas de leitura/terminal para extrair ou analisar este arquivo; nao ha conteudo binario inline no prompt.",
           ].join("\n"));
           files.push({ name, path: saved, size: bytes.length, binary: true, mime: attachment.mime });
         } else {
@@ -79,20 +86,24 @@ export function buildTurnAttachments(attachments: TurnAttachment[], text: string
     }
     const content = String(attachment.content ?? "");
     const bytes = Buffer.byteLength(content, "utf8");
+    const label = attachment.derivedFrom ? `${name} (Markdown extraido de "${attachment.derivedFrom}" pelo markitdown)` : name;
+    // O Markdown derivado é reproduzível a partir do original salvo: não vai inteiro para o histórico
+    // da sessão (o store já sofreu com mensagens gigantes inline).
+    const keep = (value: string): string | undefined => (!attachment.derivedFrom && bytes <= persistMax ? value : undefined);
     if (bytes > inlineMax && options.saveFile) {
       const saved = options.saveFile(name, Buffer.from(content, "utf8"));
       if (saved) {
         parts.push([
-          `--- arquivo anexado: ${name} ---`,
+          `--- arquivo anexado: ${label} ---`,
           `Salvo em: ${saved}`,
           `Texto grande (${bytes} bytes). Leia o arquivo sob demanda em vez de carregar tudo no prompt.`,
         ].join("\n"));
-        files.push({ name, path: saved, size: bytes, content: bytes <= persistMax ? content : undefined });
+        files.push({ name, path: saved, size: bytes, content: keep(content) });
         continue;
       }
     }
-    parts.push(`--- arquivo anexado: ${name} ---\n${content}`);
-    files.push({ name, content: bytes <= persistMax ? content : undefined, size: bytes });
+    parts.push(`--- arquivo anexado: ${label} ---\n${content}`);
+    files.push({ name, content: keep(content), size: bytes });
   }
   if (imagePaths.length) parts.push(`Imagens anexadas - use a ferramenta de leitura para ve-las:\n${imagePaths.join("\n")}`);
   return {

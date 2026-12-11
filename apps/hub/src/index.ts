@@ -64,6 +64,7 @@ import * as auth from "./auth.js";
 import { writeProjectFile, searchProjectFiles, WorkspaceService } from "@jarvis/core";
 import { createFileEditRouter, type FileEditPendingMeta } from "./fileEdit.js";
 import { TurnInitiatorRegistry, turnInitiatorOf, permissionAuditDetail } from "./turnInitiator.js";
+import { createMarkitdownConverter, isConvertibleDocument, markitdownPython, prepareDocumentAttachments } from "./markitdown.js";
 import { createWorkspaceRouter, type WorkspacePendingMeta } from "./workspaceRouter.js";
 import * as guard from "./guard.js";
 import { startAdminApi } from "./adminApi.js";
@@ -495,6 +496,8 @@ store.ensure(WAKE_SESSION, { agent: process.env.JARVIS_WAKE_AGENT || agents.defa
 // + subscriptions live locally; the push protocol relays via the browser's FCM/APNs
 // (payload is encrypted). ----
 const JARVIS_DIR = join(process.env.JARVIS_HOME || homedir(), ".jarvis");
+// markitdown no venv próprio (npm run install:markitdown). Sem ele, os documentos seguem como antes.
+const documentConverter = createMarkitdownConverter({ python: markitdownPython(JARVIS_DIR) });
 const localWorkspace = new WorkspaceService({ stateFile: join(JARVIS_DIR, "workspace.json"), bootstrapRoot: CWD });
 localWorkspace.start((event) => {
   for (const client of wss.clients) {
@@ -9488,6 +9491,14 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     if (voicePrincipalOf(ws) && !remoteVoiceMsg) {
       send(ws, { t: "voice_error", errorCode: "voice_listener_frame_required", message: "conexão limitada ao protocolo do listener" });
       return;
+    }
+
+    // Documentos anexados (PDF, DOCX, PPTX, XLSX…) viram Markdown com o markitdown AQUI, antes de
+    // qualquer rota — chat, fila, voz, sessão nativa e máquina remota recebem o mesmo anexo já
+    // convertido (ver markitdown.ts). Depois das checagens de login: só cliente autenticado faz o Hub
+    // rodar Python. Falha/sem markitdown = anexo segue como veio.
+    if (Array.isArray(msg.attachments) && msg.attachments.some(isConvertibleDocument)) {
+      msg.attachments = await prepareDocumentAttachments(msg.attachments, documentConverter, (line) => console.log(line));
     }
 
     // VOZ-02: a local wake frame is bound to the Hub-selected Runner before the generic message

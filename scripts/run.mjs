@@ -32,6 +32,7 @@ const ACTIONS = {
   // num Mac erra três vezes (não existe binário `pip`, o python3 do sistema é o 3.9.6 do CLT, e em
   // Mac Intel o Python 3.13+ não resolve a stack). O script decide o interpretador e os tetos.
   "install-voice": { win: "install-voice.ps1", unix: "install-voice.sh", help: "instala a stack de voz local (TTS/STT/wake word; -- --core pula o que depende de torch)" },
+  "install-markitdown": { node: "install-markitdown.mjs", help: "instala o markitdown (venv próprio) para o Hub converter PDF/DOCX/PPTX/XLSX anexados em Markdown" },
   "build-android": { node: "build-mobile.mjs", nodeArgs: ["android"], help: "gera APK Android debug do app mobile" },
   "build-android-release": { node: "build-mobile.mjs", nodeArgs: ["android-release"], help: "gera APK Android release (requer signing config)" },
   "build-aab": { node: "build-mobile.mjs", nodeArgs: ["aab"], help: "gera Android App Bundle release (Play Store)" },

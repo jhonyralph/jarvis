@@ -32,6 +32,7 @@
     "install:runner": "node scripts/run.mjs install-runner",
     "install:desktop": "node scripts/run.mjs install-desktop",
     "install:voice": "node scripts/run.mjs install-voice",
+    "install:markitdown": "node scripts/run.mjs install-markitdown",
     "build:android": "node scripts/run.mjs build-android",
     "build:android:release": "node scripts/run.mjs build-android-release",
     "build:aab": "node scripts/run.mjs build-aab",
