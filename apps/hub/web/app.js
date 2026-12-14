@@ -24,7 +24,7 @@
       'secPassStatus','secPass','secPassRemember','secPassSet','secPassClear','machineBar',
       'setSumAgent','setSumModel','setSumEffort','setSumFastMode','updStatus','updActions','updAll','updApply','updCheck','updMachines',
       'appUpdBar','appUpdBox','appUpdStatus','appUpdCheck','appUpdInstall',
-      'filePanel','fileName','fileMeta','fileBody','fileStat','fileView','fileFmt','fileCopy','fileFull','fileClose','fileGitBar','fileGit','fileGitCompare','fileGitCommit','fileGitRun','fileGitHistory','annoSend','annoCount','annoBar','annoSelLbl','annoAdd','annoCancelSel','fileResize','fileResizeV','fileLayoutSw','fileTabs','tabChatBtn','tabFileBtn','nativeChip',
+      'filePanel','fileName','fileMeta','fileBody','fileStat','fileView','fileFmt','fileHtml','fileZoom','fileCopy','fileFull','fileClose','fileGitBar','fileGit','fileGitCompare','fileGitCommit','fileGitRun','fileGitHistory','annoSend','annoCount','annoBar','annoSelLbl','annoAdd','annoCancelSel','fileResize','fileResizeV','fileLayoutSw','fileTabs','tabChatBtn','tabFileBtn','nativeChip',
       'designBtn','designPanel','designUrl','designDetect','designOpen','designGrab','designClose','designHost','designCompose','designSel','designCount','designClear','designSelList','designNote','designCoverage','designSend','designCancel','designStatus',
       'imgModal','imgModalPic','imgClose','fileModal','fileModalName','fileModalBody','fileModalClose',
       'dlg','dlgTitle','dlgInput','dlgOk','dlgCancel','sessionInfo','siAvatar','siTitle','siSub','siRows','siCopy','siClose','menuBtn','side','sideClose','backdrop','status','optsBtn','recOptsBtn','recOptsLabel','sideNavTabs','sideTabHistory','sideTabCommands','sideHistoryPane','sideCommandsPane'].reduce((o,k)=>(o[k]=$(k),o),{});
@@ -1403,12 +1403,14 @@
     // (browser_fack) DEPOIS de desenhado ou descartado — é o crédito do relay; decodificação em curso
     // segura só o mais recente (celular lento nunca acumula fila).
     const BW=['brwBtn','brwPanel','brwProfiles','brwStatus','brwFit','brwKbd','brwMax','brwPower','brwClose','brwTabs','brwBack','brwFwd','brwReload','brwUrlForm','brwUrl','brwDialog','brwStage','brwCanvas','brwEmpty','brwIme',
-      'brwWho','brwDrive','brwAgentBar','brwTakeover','brwGrab','brwMarks','brwGrabPanel','brwGrabList','brwGrabNote','brwGrabSend','brwGrabClear','brwGrabDone','brwGrabHint'].reduce((o,k)=>(o[k]=$(k),o),{});
+      'brwWho','brwDrive','brwAgentBar','brwTakeover','brwGrab','brwMarks','brwGrabPanel','brwGrabList','brwGrabNote','brwGrabSend','brwGrabClear','brwGrabDone','brwGrabHint','brwLocal','brwLocalOpen','brwZoomReset'].reduce((o,k)=>(o[k]=$(k),o),{});
     const brw={open:false,runnerId:null,profile:'owner',state:null,pageId:null,viewingPage:null,sock:null,css:{w:0,h:0},dims:null,decoding:false,pending:null,frames:0,fpsAt:0,fps:0,q:0,err:'',seenPages:new Set(),autoFit:new Set(),fitMine:new Set(),wantNewTab:false,pendingExternalUrl:'',keysDown:new Set(),composing:false,touch:null,wheelAcc:null,moveAcc:null,lastDown:null,resizeT:0,
       // F2: liberações do nível 3 por máquina (espelho do que a máquina decide), seleção de pontos
       grants:{}, lastActive:null, actT:0, grab:{on:false,points:[],pending:new Map(),seq:0}};
     const BRW_BTN=['left','middle','right'], BRW_IME_FILL='  ';
     const brwNarrow=()=>(window.innerWidth||1280)<=820;
+    // estado da pinça (ver brwZoomApply): declarado aqui, antes de qualquer função do painel que o toque
+    const BRW_ZMAX=5, brwZ={s:1,tx:0,ty:0}, brwPtrs=new Map(); let brwPinch=null;
     function brwMachines(){ return (machines||[]).filter(m=>m&&m.browser&&m.online); }
     function brwAllowed(){ return !authUser||authUser.role==='owner'; }
     function brwSyncButton(){ if(!BW.brwBtn)return; const show=brwAllowed()&&(machines||[]).some(m=>m&&m.browser); BW.brwBtn.classList.toggle('hidden',!show); if(!show&&brw.open) brwClosePanel(); brwSyncBadge(); }
@@ -1510,12 +1512,12 @@
       brwRenderProfiles();
       if(rid) brwConnect(rid,rid===brw.runnerId?brw.profile:'owner'); else { brwEmpty('Nenhuma máquina com browser online','Precisa de Chrome, Edge ou Chromium na máquina e do runner atualizado.'); brwSetStatus(''); }
     }
-    function brwClosePanel(){ if(!BW.brwPanel)return; brwGrabStop(); if(brw.runnerId) tx({t:'browser_detach',runnerId:brw.runnerId}); brw.open=false; brw.viewingPage=null; brw.pending=null; BW.brwPanel.classList.add('hidden'); BW.brwPanel.setAttribute('aria-hidden','true'); BW.brwPanel.classList.remove('max'); try{ BW.brwIme.blur(); }catch(e){} }
+    function brwClosePanel(){ if(!BW.brwPanel)return; brwGrabStop(); brwZoomClear(); if(brw.runnerId) tx({t:'browser_detach',runnerId:brw.runnerId}); brw.open=false; brw.viewingPage=null; brw.pending=null; BW.brwPanel.classList.add('hidden'); BW.brwPanel.setAttribute('aria-hidden','true'); BW.brwPanel.classList.remove('max'); try{ BW.brwIme.blur(); }catch(e){} }
     function brwConnect(rid,profile){
       if(brw.runnerId&&brw.runnerId!==rid){ tx({t:'browser_detach',runnerId:brw.runnerId}); brwGrabStop(); }
       const prof=profile==='agent'&&brwAgentOk(rid)?'agent':'owner';
       Object.assign(brw,{runnerId:rid,profile:prof,state:null,pageId:null,viewingPage:null,dims:null,sock:ws,err:'',seenPages:new Set(),css:{w:0,h:0},pending:null,wantNewTab:false,lastActive:null});
-      brwClearCanvas(); brwMarksClear(); brwRenderProfiles(); brwRender(); brwRenderAgent();
+      brwClearCanvas(); brwMarksClear(); brwZoomClear(); brwRenderProfiles(); brwRender(); brwRenderAgent();
       brwEmpty(prof==='agent'?'Abrindo o browser da IA…':'Abrindo o browser…','Em '+machineLabel(rid)+(prof==='agent'?'. É o perfil de sistema da IA (sem os seus logins): aqui você assiste o que ela faz.':'. Na primeira vez o Chrome da máquina sobe (leva um ou dois segundos).'));
       brwSetStatus('conectando…');
       tx({t:'browser_open',runnerId:rid,profile:prof,reqId:'brw-'+uid()});
@@ -1535,7 +1537,7 @@
       if(BW.brwUrl&&document.activeElement!==BW.brwUrl) BW.brwUrl.value=p&&p.url&&p.url!=='about:blank'?p.url:'';
       if(BW.brwFit) BW.brwFit.classList.toggle('on',!!(p&&p.viewport));
       if(BW.brwPower){ BW.brwPower.disabled=!(st&&st.running); BW.brwPower.title=brw.profile==='agent'?'Encerrar o browser da IA nesta máquina':'Encerrar o browser desta máquina (o perfil e os logins ficam)'; }
-      brwRenderDialog(p); brwRenderAgent();
+      brwRenderDialog(p); brwRenderLocal(p); brwRenderAgent();
     }
     function brwRenderDialog(p){ const box=BW.brwDialog; if(!box)return; const d=p&&p.dialog;
       if(!d){ box.classList.add('hidden'); box.innerHTML=''; box._key=''; return; }
@@ -1556,7 +1558,7 @@
     function brwSelectPage(pageId,user){
       if(!pageId||!brw.runnerId)return; const changed=pageId!==brw.pageId; brw.pageId=pageId;
       if(user&&changed) tx({t:'browser_tab',runnerId:brw.runnerId,op:'activate',pageId});
-      if(changed){ brw.css={w:0,h:0}; brw.pending=null; brwClearCanvas(); brwMarksClear(); brwEmpty('Carregando a aba…',''); }
+      if(changed){ brw.css={w:0,h:0}; brw.pending=null; brwClearCanvas(); brwMarksClear(); brwZoomClear(); brwEmpty('Carregando a aba…',''); }
       brwView(true); brwRender(); brwMaybeAutoFit();
     }
     function brwOnState(m){
@@ -1638,7 +1640,11 @@
       if(brw.grab.on&&e.pointerType!=='touch'){ e.preventDefault(); if(e.button===0) brwGrabAt(pt); return; }
       try{ BW.brwCanvas.setPointerCapture(e.pointerId); }catch(x){}
       // Toque: decide no soltar se foi toque (clique) ou arrasto (rolagem).
-      if(e.pointerType==='touch'){ e.preventDefault(); brw.touch={id:e.pointerId,x0:e.clientX,y0:e.clientY,lx:e.clientX,ly:e.clientY,moved:false,pt}; return; }
+      // Dois dedos = pinça (amplia a imagem; nada vai para a página). O 1º dedo de um gesto novo zera a
+      // lista: um pointerup perdido não pode transformar o próximo toque simples em pinça.
+      if(e.pointerType==='touch'){ e.preventDefault(); if(e.isPrimary) brwPtrs.clear(); brwPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+        if(brwPtrs.size===2){ brwPinchStart(); return; } if(brwPinch||brwPtrs.size>2) return;
+        brw.touch={id:e.pointerId,x0:e.clientX,y0:e.clientY,lx:e.clientX,ly:e.clientY,moved:false,pt}; return; }
       e.preventDefault(); try{ BW.brwCanvas.focus({preventScroll:true}); }catch(x){}
       brwFlushMove();
       const now=Date.now(), last=brw.lastDown;
@@ -1648,15 +1654,20 @@
     }
     function brwPointerMove(e){
       if(brw.grab.on&&e.pointerType!=='touch')return;
-      if(e.pointerType==='touch'){ const t=brw.touch; if(!t||t.id!==e.pointerId)return; e.preventDefault();
+      if(e.pointerType==='touch'){ if(brwPtrs.has(e.pointerId)) brwPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+        if(brwPinch){ e.preventDefault(); if(brwPtrs.size>=2) brwPinchMove(); return; }
+        const t=brw.touch; if(!t||t.id!==e.pointerId)return; e.preventDefault();
         if(!t.moved&&Math.hypot(e.clientX-t.x0,e.clientY-t.y0)<8)return;
-        const dx=e.clientX-t.lx, dy=e.clientY-t.ly; t.moved=true; t.lx=e.clientX; t.ly=e.clientY;
+        const dx0=e.clientX-t.lx, dy0=e.clientY-t.ly; t.moved=true; t.lx=e.clientX; t.ly=e.clientY;
+        // ampliado: o arrasto primeiro passeia pela imagem; só o que sobra (bateu na borda) rola a página
+        const left=brwZoomPan(dx0,dy0), dx=left.dx, dy=left.dy; if(Math.abs(dx)<0.5&&Math.abs(dy)<0.5)return;
         const r=BW.brwCanvas.getBoundingClientRect(), s=r.width?brw.css.w/r.width:1; brwQueueWheel(t.pt,-dx*s,-dy*s); return; }
       const pt=brwPoint(e); if(!pt)return;
       brwQueueMove({kind:'mouse',type:'move',x:pt.x,y:pt.y,buttons:e.buttons,button:e.buttons&1?'left':e.buttons&2?'right':e.buttons&4?'middle':'none',modifiers:brwMods(e)});
     }
     function brwPointerUp(e){
-      if(e.pointerType==='touch'){ const t=brw.touch; brw.touch=null; if(!t||t.id!==e.pointerId)return; e.preventDefault();
+      if(e.pointerType==='touch'){ brwPtrs.delete(e.pointerId); if(brwPinch){ e.preventDefault(); if(brwPtrs.size<2) brwPinch=null; return; }
+        const t=brw.touch; brw.touch=null; if(!t||t.id!==e.pointerId)return; e.preventDefault();
         if(!t.moved){ const pt=t.pt; if(brw.grab.on){ brwGrabAt(pt); return; } brwInput({kind:'mouse',type:'move',x:pt.x,y:pt.y}); brwInput({kind:'mouse',type:'down',x:pt.x,y:pt.y,button:'left',buttons:1,clickCount:1}); brwInput({kind:'mouse',type:'up',x:pt.x,y:pt.y,button:'left',buttons:0,clickCount:1}); }
         else if(brw.grab.on) brwMarksClear();
         return; }
@@ -1665,6 +1676,34 @@
       brwInput({kind:'mouse',type:'up',x:pt.x,y:pt.y,button:BRW_BTN[e.button]||'left',buttons:e.buttons,clickCount:brw.lastDown?brw.lastDown.count:1,modifiers:brwMods(e)});
     }
     function brwWheel(e){ e.preventDefault(); const pt=brwPoint(e); if(!pt)return; if(brw.grab.on) brwMarksClear(); /* rolou: as marcas ficariam no lugar errado */ const k=e.deltaMode===1?40:e.deltaMode===2?800:1; brwQueueWheel(pt,e.deltaX*k,e.deltaY*k); }
+    // ---- pinça no celular (2026-12-14): amplia a IMAGEM da página, como o zoom de um browser de
+    // celular numa página sem layout de celular. É só local (transform no canvas, nada vai à máquina):
+    // brwPoint mede o canvas com getBoundingClientRect, que já inclui a escala, então o toque continua
+    // caindo no ponto certo da página remota.
+    // caixa do canvas SEM a transformação (offset* ignora transform): a lupa é medida contra ela
+    function brwZoomBase(){ const c=BW.brwCanvas, st=BW.brwStage.getBoundingClientRect(); return {left:st.left+c.offsetLeft, top:st.top+c.offsetTop, w:c.offsetWidth||1, h:c.offsetHeight||1}; }
+    function brwZoomApply(){ const c=BW.brwCanvas; if(!c)return; const b=brwZoomBase();
+      brwZ.s=Math.min(BRW_ZMAX,Math.max(1,brwZ.s)); const on=brwZ.s>1.01;
+      if(!on){ brwZ.s=1; brwZ.tx=0; brwZ.ty=0; }
+      else { brwZ.tx=Math.min(0,Math.max(b.w*(1-brwZ.s),brwZ.tx)); brwZ.ty=Math.min(0,Math.max(b.h*(1-brwZ.s),brwZ.ty)); }
+      c.classList.toggle('zoomed',on); c.style.transform=on?'translate('+brwZ.tx.toFixed(1)+'px,'+brwZ.ty.toFixed(1)+'px) scale('+brwZ.s.toFixed(3)+')':'';
+      if(BW.brwZoomReset){ BW.brwZoomReset.classList.toggle('hidden',!on); BW.brwZoomReset.textContent=on?(Math.round(brwZ.s*10)/10).toString().replace('.',',')+'× · voltar':'1×'; }
+      if(brw.grab.on) brwMarksRedraw(); }
+    function brwPinchMid(){ const [a,b]=[...brwPtrs.values()], base=brwZoomBase(); return {x:(a.x+b.x)/2-base.left, y:(a.y+b.y)/2-base.top, d:Math.hypot(a.x-b.x,a.y-b.y)||1}; }
+    function brwPinchStart(){ brw.touch=null; const m=brwPinchMid(); brwPinch={d0:m.d, s0:brwZ.s, px:(m.x-brwZ.tx)/brwZ.s, py:(m.y-brwZ.ty)/brwZ.s}; }
+    // o ponto da imagem que estava entre os dedos fica entre os dedos (zoom + arrasto com dois dedos)
+    function brwPinchMove(){ if(!brwPinch)return; const m=brwPinchMid(), s=Math.min(BRW_ZMAX,Math.max(1,brwPinch.s0*m.d/brwPinch.d0));
+      brwZ.s=s; brwZ.tx=m.x-brwPinch.px*s; brwZ.ty=m.y-brwPinch.py*s; brwZoomApply(); }
+    function brwZoomClear(){ brwPinch=null; brwPtrs.clear(); if(brwZ.s===1&&!brwZ.tx&&!brwZ.ty)return; brwZ.s=1; brwZ.tx=0; brwZ.ty=0; brwZoomApply(); }
+    // arrasto de um dedo com zoom: devolve o que NÃO coube no passeio da lupa (vira rolagem da página)
+    function brwZoomPan(dx,dy){ if(brwZ.s<=1)return {dx,dy}; const tx0=brwZ.tx, ty0=brwZ.ty; brwZ.tx+=dx; brwZ.ty+=dy; brwZoomApply(); return {dx:dx-(brwZ.tx-tx0), dy:dy-(brwZ.ty-ty0)}; }
+    // ---- .html local no celular (2026-12-14): `file://…html` abre no PRÓPRIO aparelho (painel de
+    // arquivos, modo Página, html-view.js) em vez do vídeo da máquina — rápido, com layout que se ajusta
+    // e zoom. A leitura vai pela máquina do 🌐 (readfile), igual a um link de arquivo no chat.
+    function brwLocalHtmlPath(url){ const hv=window.JarvisHtmlView; return hv&&hv.isLocalHtmlUrl(url)?hv.fileUrlToPath(url):null; }
+    function brwOpenLocalHtml(url){ const path=brwLocalHtmlPath(url), rid=brw.runnerId; if(!path||!rid||typeof openFile!=='function')return false;
+      brwClosePanel(); openFile(path,'read',{runnerId:rid}); return true; }
+    function brwRenderLocal(p){ if(!BW.brwLocal)return; const show=!!(brwNarrow()&&p&&p.url&&brwLocalHtmlPath(p.url)); BW.brwLocal.classList.toggle('hidden',!show); }
     function brwKey(e,type){
       if(e.isComposing||e.key==='Process'||e.key==='Unidentified'||e.key==='Dead')return;
       // Colar usa o texto DESTE dispositivo (evento paste), não o clipboard da máquina remota.
@@ -1685,11 +1724,13 @@
     if(BW.brwBack) BW.brwBack.onclick=()=>{ if(brw.pageId) tx({t:'browser_nav',runnerId:brw.runnerId,pageId:brw.pageId,action:'back'}); };
     if(BW.brwFwd) BW.brwFwd.onclick=()=>{ if(brw.pageId) tx({t:'browser_nav',runnerId:brw.runnerId,pageId:brw.pageId,action:'forward'}); };
     if(BW.brwReload) BW.brwReload.onclick=()=>{ const p=brwPage(); if(p) tx({t:'browser_nav',runnerId:brw.runnerId,pageId:p.pageId,action:p.loading?'stop':'reload'}); };
-    if(BW.brwUrlForm) BW.brwUrlForm.onsubmit=(e)=>{ e.preventDefault(); const v=String(BW.brwUrl.value||'').trim(); if(!v||!brw.pageId)return; tx({t:'browser_nav',runnerId:brw.runnerId,pageId:brw.pageId,url:v}); try{ BW.brwUrl.blur(); BW.brwCanvas.focus({preventScroll:true}); }catch(x){} };
+    if(BW.brwUrlForm) BW.brwUrlForm.onsubmit=(e)=>{ e.preventDefault(); const v=String(BW.brwUrl.value||'').trim(); if(!v||!brw.pageId)return; if(brwNarrow()&&brwOpenLocalHtml(v)){ try{ BW.brwUrl.blur(); }catch(x){} return; } tx({t:'browser_nav',runnerId:brw.runnerId,pageId:brw.pageId,url:v}); try{ BW.brwUrl.blur(); BW.brwCanvas.focus({preventScroll:true}); }catch(x){} };
     if(BW.brwFit) BW.brwFit.onclick=()=>{ const p=brwPage(); if(!p)return; brw.autoFit.add(p.pageId);
       if(p.viewport){ brw.fitMine.delete(p.pageId); tx({t:'browser_viewport',runnerId:brw.runnerId,pageId:p.pageId,width:0}); }
       else { brw.fitMine.add(p.pageId); tx({t:'browser_viewport',runnerId:brw.runnerId,pageId:p.pageId,...brwFitPayload()}); } };
     if(BW.brwKbd) BW.brwKbd.onclick=()=>brwToggleKbd();
+    if(BW.brwLocalOpen) BW.brwLocalOpen.onclick=()=>{ const p=brwPage(); if(p&&p.url) brwOpenLocalHtml(p.url); };
+    if(BW.brwZoomReset) BW.brwZoomReset.onclick=()=>brwZoomClear();
     if(BW.brwPower) BW.brwPower.onclick=async()=>{ if(!brw.runnerId)return; const ok=await dialog({title:(brw.profile==='agent'?'Encerrar o browser da IA em ':'Encerrar o browser de ')+machineLabel(brw.runnerId)+'? As abas fecham; o perfil e os logins continuam salvos na máquina.',okText:'Encerrar',danger:true}); if(ok) tx({t:'browser_shutdown',runnerId:brw.runnerId,profile:brw.profile}); };
     if(BW.brwWho) BW.brwWho.querySelectorAll('button').forEach(b=>{ b.onclick=()=>brwSetProfile(b.dataset.p); });
     if(BW.brwDrive) BW.brwDrive.onclick=async()=>{ if(!brw.runnerId)return; const sid=brwDriveSession(), on=!!(sid&&brwGrants().some(g=>g.sessionId===sid));
@@ -1704,7 +1745,7 @@
     if(BW.brwGrabSend) BW.brwGrabSend.onclick=()=>brwGrabSendPop();
     if(BW.brwCanvas){ const c=BW.brwCanvas;
       c.addEventListener('pointerdown',brwPointerDown); c.addEventListener('pointermove',brwPointerMove); c.addEventListener('pointerup',brwPointerUp);
-      c.addEventListener('pointercancel',()=>{ brw.touch=null; }); c.addEventListener('wheel',brwWheel,{passive:false});
+      c.addEventListener('pointercancel',(e)=>{ brw.touch=null; brwPtrs.delete(e.pointerId); if(brwPtrs.size<2) brwPinch=null; }); c.addEventListener('wheel',brwWheel,{passive:false});
     c.addEventListener('contextmenu',e=>{ if(e.target===c) return; }); c.addEventListener('keydown',e=>brwKey(e,'down')); c.addEventListener('keyup',e=>brwKey(e,'up')); c.addEventListener('blur',()=>brw.keysDown.clear()); }
     if(BW.brwIme){ const t=BW.brwIme;
       t.addEventListener('keydown',e=>{ if(e.isComposing||e.key==='Unidentified'||e.key==='Process')return; if((e.ctrlKey||e.metaKey)&&(e.key==='v'||e.key==='V'))return;
@@ -2227,6 +2268,31 @@
     // o toggle poder recarregar o outro modo sem reabrir.
     let curFilePath='', curFileRootId='', curFileRunnerId='', curFileView='full', curFileDiffable=false, curFileLine=0, curFileExplorer=false;
     let curFileFmt=(cfg.fileFmt==='raw')?'raw':'fmt', lastFileMsg=null, curFileSig='', fileLastLoadAt=0;
+    // .html no painel: "Página" = desenhada pelo navegador do aparelho (html-view.js, iframe isolado,
+    // sem scripts do arquivo) ou "Código". Padrão: Página. html-view.js carrega com defer (roda DEPOIS
+    // deste arquivo), por isso a API é buscada na hora do uso.
+    let curHtmlView=cfg.htmlView==='code'?'code':'page', htmlZoom=Number(cfg.htmlZoom)||1, htmlViewCtl=null;
+    function htmlViewApi(){ return window.JarvisHtmlView||null; }
+    function isHtmlPageFile(name){ const hv=htmlViewApi(); return !!(hv&&hv.isHtmlName(name)); }
+    function htmlViewDrop(){ if(htmlViewCtl){ try{ htmlViewCtl.destroy(); }catch(e){} htmlViewCtl=null; } }
+    function syncHtmlControls(isHtml,page){
+      if(E.fileHtml){ E.fileHtml.classList.toggle('hidden',!isHtml); E.fileHtml.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.h===curHtmlView)); }
+      if(E.fileZoom){ E.fileZoom.classList.toggle('hidden',!page); const l=E.fileZoom.querySelector('.zlbl'); if(l) l.textContent=Math.round(htmlZoom*100)+'%'; } }
+    function setHtmlZoom(z){ const hv=htmlViewApi(); if(!hv)return; htmlZoom=htmlViewCtl?htmlViewCtl.setZoom(z):hv.clampZoom(z); cfg.htmlZoom=htmlZoom; saveCfg(); syncHtmlControls(true,true); }
+    // Link externo clicado dentro da página: passa pelo MESMO caminho de um link do app (modo de
+    // abertura de links, Capacitor), em vez de navegar o iframe.
+    function openExternalFromPage(url){ const a=document.createElement('a'); a.href=url; a.target='_blank'; a.rel='noopener noreferrer'; a.style.display='none'; document.body.appendChild(a); try{ a.click(); }finally{ a.remove(); } }
+    function renderHtmlPage(m,content){
+      const hv=htmlViewApi(), path=m.path||curFilePath, runnerId=curFileRunnerId||sessionRunner();
+      // recarga do MESMO arquivo (mudou no disco) mantém o ponto de leitura
+      const keep=htmlViewCtl&&htmlViewCtl.path===path&&E.fileBody.contains(htmlViewCtl.frame)?htmlViewCtl.scrollRatio():0;
+      htmlViewDrop(); E.fileBody.className='filebody pageview'; E.fileBody.innerHTML=''; annoTeardown();
+      htmlViewCtl=hv.mount(E.fileBody,content,{zoom:htmlZoom,scrollRatio:keep,basePath:path,title:m.name||path,
+        onZoom:(z)=>{ htmlZoom=z; cfg.htmlZoom=z; saveCfg(); syncHtmlControls(true,true); },
+        onExternal:openExternalFromPage,
+        onOpenPath:(p)=>openFile(p,'read',{runnerId,downloadBinary:true})});
+      htmlViewCtl.path=path; htmlZoom=htmlViewCtl.zoom(); syncHtmlControls(true,true);
+    }
     const isMdName=(n)=>/\.(md|markdown|mdx)$/i.test(n||'');
     // Markdown → HTML seguro: escapa TUDO primeiro (conteúdo do repo é não-confiável) e só então
     // aplica a marcação. Cobre títulos, negrito/itálico, código inline e em bloco (com highlight),
@@ -2296,7 +2362,7 @@
     }
     function setWorkFileSplit(on){ const app=document.getElementById('app'); if(app)app.classList.toggle('work-file-split',!!on); }
     const APP=()=>document.getElementById('app');
-    function closeFilePanel(){ E.filePanel.classList.add('hidden'); if(E.fileGitBar)E.fileGitBar.classList.add('hidden'); setWorkFileSplit(false); APP().classList.remove('file-full','file-open','tab-chat'); curFileSig=''; lastFileMsg=null; if(typeof findState!=='undefined'&&findState&&findState.container===E.fileBody)closeFind(); syncEditMainArea(); }
+    function closeFilePanel(){ htmlViewDrop(); E.filePanel.classList.add('hidden'); if(E.fileGitBar)E.fileGitBar.classList.add('hidden'); setWorkFileSplit(false); APP().classList.remove('file-full','file-open','tab-chat'); curFileSig=''; lastFileMsg=null; if(typeof findState!=='undefined'&&findState&&findState.container===E.fileBody)closeFind(); syncEditMainArea(); }
     function markFileOpen(){ APP().classList.add('file-open'); }
     // largura/altura persistidas do painel de arquivo (redimensionável) + modo de layout (lado a
     // lado / empilhado / abas), tudo salvo em cfg e reaplicado no reload.
@@ -2331,7 +2397,7 @@
       curFilePath=path; curFileRootId=String(opts&&opts.rootId||existingTab&&existingTab.rootId||''); curFileRunnerId=String(opts&&opts.runnerId||existingTab&&existingTab.runnerId||treeRunner()||sessionRunner()||''); curFileExplorer=!!(opts&&opts.explorer)||!!(existingTab&&existingTab.explorer); curFileLine=Math.max(0,Number(opts&&opts.line)||0); curFileDiffable=(action==='edit' && !!currentSession && !curFileExplorer); curFileView=curFileDiffable?'diff':'full'; if(E.fileGitBar)E.fileGitBar.classList.add('hidden'); if(E.fileGitCommitSelect)E.fileGitCommitSelect.remove();
       if(edOnOpenFile(path,opts))return; // F3: aba em edição mostra o editor (sem reler)
       renderFileViewBtns(); loadFileView(); }
-    function loadFileView(opts){ const silent=!!(opts&&opts.silent); fileLastLoadAt=Date.now(); if(!silent){ curFileSig=''; E.fileStat.textContent=''; E.fileMeta.textContent=curFilePath; E.fileBody.className='filebody plain'; E.fileBody.textContent='Carregando…'; }
+    function loadFileView(opts){ const silent=!!(opts&&opts.silent); fileLastLoadAt=Date.now(); if(!silent){ curFileSig=''; htmlViewDrop(); syncHtmlControls(false,false); E.fileStat.textContent=''; E.fileMeta.textContent=curFilePath; E.fileBody.className='filebody plain'; E.fileBody.textContent='Carregando…'; }
       if(curFileView==='diff' && curFileDiffable){ tx({t:'readdiff',sessionId:currentSession,path:curFilePath,rootId:curFileRootId||undefined}); } else { tx({t:'readfile',runnerId:curFileRunnerId||sessionRunner(),path:curFilePath,cwd:curCwd,rootId:curFileRootId||undefined,explorer:curFileExplorer||undefined,...edReadExtra()}); } }
     function renderFileViewBtns(){ if(!E.fileView)return; E.fileView.classList.toggle('hidden',!curFileDiffable); // sem diff → sem toggle (só arquivo)
       E.fileView.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===curFileView)); }
@@ -2399,19 +2465,24 @@
         out+=hlEsc(c); if(!/\s/.test(c))prev=c; i++; }
       return out; }
     function showFile(m,opts){ if(E.filePanel.classList.contains('hidden')||!fileMatchesOpen(m.path,m.rootId,m.runnerId))return; const sig=fileSig(m); if(!(opts&&opts.force)&&sig&&sig===curFileSig)return; curFileSig=sig; curFilePath=m.path||curFilePath; E.fileName.textContent=m.name||(m.path||'').split(/[\\/]/).pop()||'arquivo'; E.fileName.title=m.path||''; E.fileStat.textContent=''; E.fileBody.className='filebody plain';
+      const htmlFile=!m.binary&&!m.error&&!(m.image&&m.content)&&isHtmlPageFile(m.name||m.path||''), pageMode=htmlFile&&curHtmlView==='page';
+      if(!pageMode) htmlViewDrop(); syncHtmlControls(htmlFile,pageMode);
       if(m.error){ E.fileMeta.textContent=m.path||''; E.fileBody.textContent='⚠ '+m.error; return; }
       const kb=m.size?(m.size<1024?m.size+' B':(m.size/1024).toFixed(1)+' KB'):''; E.fileMeta.textContent=(m.path||'')+(kb?' · '+kb:'')+(m.truncated?' · (primeiros 512KB)':'');
       if(m.image&&m.content){ const src='data:'+(m.mime||'image/*')+';base64,'+m.content; E.fileBody.className='filebody plain'; E.fileBody.innerHTML='';
         lastFileMsg=m; const im=document.createElement('img'); im.src=src; im.alt=m.name||''; im.style.cssText='max-width:100%;height:auto;border-radius:8px;cursor:zoom-in;display:block'; im.onclick=()=>openImg(src); E.fileBody.appendChild(im); E.fileBody.scrollTop=0; return; }
       lastFileMsg=m; const nm=m.name||m.path||'', content=m.content||'', md=isMdName(nm), canHl=hlLang(nm)!=null;
       // toggle Formatado/Bruto aparece para .md (renderiza markdown) e para código (liga/desliga cores)
-      if(E.fileFmt){ E.fileFmt.classList.toggle('hidden', !(md||canHl)); renderFileFmtBtns(); }
+      if(E.fileFmt){ E.fileFmt.classList.toggle('hidden', pageMode || !(md||canHl)); renderFileFmtBtns(); }
+      if(pageMode){ renderHtmlPage(m,content); return; } // sem scrollTop=0: a recarga mantém o ponto de leitura
       if(md && curFileFmt==='fmt'){ E.fileBody.className='filebody mdview'; E.fileBody.innerHTML=renderMarkdown(content); enhanceMarkdown(E.fileBody); annoTeardown(); }
       else { renderFileLines(content, nm, curFileFmt==='fmt' && canHl, m.path||nm); }
       E.fileBody.scrollTop=0; }
     function renderFileFmtBtns(){ if(!E.fileFmt)return; E.fileFmt.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.f===curFileFmt)); }
     if(E.fileFmt) E.fileFmt.querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(curFileFmt===b.dataset.f)return; curFileFmt=b.dataset.f; cfg.fileFmt=curFileFmt; saveCfg(); renderFileFmtBtns(); if(lastFileMsg) showFile(lastFileMsg,{force:true}); });
-    function showDiff(m){ if(E.filePanel.classList.contains('hidden')||!fileMatchesOpen(m.path,m.rootId))return; const sig=diffSig(m); if(sig&&sig===curFileSig)return; curFileSig=sig; curFilePath=m.path||curFilePath; E.fileName.textContent=m.name||(m.path||'').split(/[\\/]/).pop()||'arquivo'; E.fileName.title=m.path||''; E.fileMeta.textContent=m.path||'';
+    if(E.fileHtml) E.fileHtml.querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(curHtmlView===b.dataset.h)return; curHtmlView=b.dataset.h==='code'?'code':'page'; cfg.htmlView=curHtmlView; saveCfg(); if(lastFileMsg) showFile(lastFileMsg,{force:true}); });
+    if(E.fileZoom) E.fileZoom.querySelectorAll('button').forEach(b=>b.onclick=()=>{ const hv=htmlViewApi(); if(!hv)return; const d=Number(b.dataset.z); setHtmlZoom(d===0?1:hv.stepZoom(htmlZoom,d)); });
+    function showDiff(m){ if(E.filePanel.classList.contains('hidden')||!fileMatchesOpen(m.path,m.rootId))return; const sig=diffSig(m); if(sig&&sig===curFileSig)return; curFileSig=sig; htmlViewDrop(); syncHtmlControls(false,false); curFilePath=m.path||curFilePath; E.fileName.textContent=m.name||(m.path||'').split(/[\\/]/).pop()||'arquivo'; E.fileName.title=m.path||''; E.fileMeta.textContent=m.path||'';
       if(m.error){ E.fileStat.textContent=''; E.fileBody.className='filebody plain'; E.fileBody.textContent='⚠ '+m.error; return; }
       E.fileStat.innerHTML=`<span class="add">+${m.adds||0}</span> <span class="del">-${m.dels||0}</span>`;
       E.fileBody.className='filebody lines'; E.fileBody.innerHTML='';
@@ -2431,7 +2502,7 @@
     function requestGitDiff(){ if(!curFilePath)return; const comparison=E.fileGitCompare&&E.fileGitCompare.value||'working-tree'; const commit=comparison==='commit'?(E.fileGitCommit&&E.fileGitCommit.value||'').trim():undefined; if(comparison==='commit'&&!commit){toast('Escolha um commit no histórico ou informe o SHA.');return;} gitRequest('git_file_diff',{comparison,commit}); }
     function requestGitHistory(){ if(curFilePath)gitRequest('git_file_history',{}); }
     function renderGitStatus(r){ if(!r||!E.fileStat)return; if(!r.ok){E.fileStat.textContent='Git: '+(r.error||'indisponível');return;} const labels={clean:'limpo',modified:'modificado',staged:'staged',untracked:'não rastreado',deleted:'apagado',unmerged:'conflito',unknown:'desconhecido'}; E.fileStat.textContent='Git: '+(labels[r.state]||r.state||'desconhecido'); }
-    function renderGitDiff(r){ if(!r||!fileMatchesOpen(r.path))return; curFileSig='git|'+(r.path||'')+'|'+(r.comparison||'')+'|'+(r.commit||'')+'|'+(r.adds||0)+'|'+(r.dels||0); E.fileMeta.textContent=(r.path||curFilePath)+' · Git '+(r.comparison||'working-tree')+(r.commit?' · '+r.commit:''); if(!r.ok){E.fileStat.textContent='';E.fileBody.className='filebody plain';E.fileBody.textContent='⚠ '+(r.error||'falha ao consultar o Git');return;} E.fileStat.innerHTML='<span class="add">+'+(r.adds||0)+'</span> <span class="del">-'+(r.dels||0)+'</span>'; E.fileBody.className='filebody lines'; E.fileBody.innerHTML=''; if(!r.changed){const z=document.createElement('div');z.className='tempty';z.textContent='Nenhuma alteração deste arquivo nessa comparação.';E.fileBody.appendChild(z);return;} (r.rows||[]).forEach((row,idx)=>{const t=String(row.t||' '), el=document.createElement('div');el.className='frow d-'+(t==='+'?'add':t==='-'?'del':t==='@'?'sec':'ctx');el.dataset.ln=String(idx+1);const g=document.createElement('span');g.className='fgutter';g.textContent=t==='@'?'':t;const c=document.createElement('span');c.className='fcontent';c.textContent=String(row.s||'');el.append(g,c);E.fileBody.appendChild(el);}); E.fileBody.scrollTop=0; }
+    function renderGitDiff(r){ if(!r||!fileMatchesOpen(r.path))return; htmlViewDrop(); syncHtmlControls(false,false); curFileSig='git|'+(r.path||'')+'|'+(r.comparison||'')+'|'+(r.commit||'')+'|'+(r.adds||0)+'|'+(r.dels||0); E.fileMeta.textContent=(r.path||curFilePath)+' · Git '+(r.comparison||'working-tree')+(r.commit?' · '+r.commit:''); if(!r.ok){E.fileStat.textContent='';E.fileBody.className='filebody plain';E.fileBody.textContent='⚠ '+(r.error||'falha ao consultar o Git');return;} E.fileStat.innerHTML='<span class="add">+'+(r.adds||0)+'</span> <span class="del">-'+(r.dels||0)+'</span>'; E.fileBody.className='filebody lines'; E.fileBody.innerHTML=''; if(!r.changed){const z=document.createElement('div');z.className='tempty';z.textContent='Nenhuma alteração deste arquivo nessa comparação.';E.fileBody.appendChild(z);return;} (r.rows||[]).forEach((row,idx)=>{const t=String(row.t||' '), el=document.createElement('div');el.className='frow d-'+(t==='+'?'add':t==='-'?'del':t==='@'?'sec':'ctx');el.dataset.ln=String(idx+1);const g=document.createElement('span');g.className='fgutter';g.textContent=t==='@'?'':t;const c=document.createElement('span');c.className='fcontent';c.textContent=String(row.s||'');el.append(g,c);E.fileBody.appendChild(el);}); E.fileBody.scrollTop=0; }
     function renderGitHistory(r){ if(!r||!E.fileGitCommit)return; if(!r.ok){toast('Git: '+(r.error||'não disponível'));return;} E.fileGitCommit.innerHTML=''; E.fileGitCommit.value=''; E.fileGitCommit.placeholder=r.commits&&r.commits.length?'SHA ou selecione um commit abaixo':'Nenhum commit encontrado'; const select=E.fileGitCompare; if(select){ let old=E.fileGitCommitSelect; if(old)old.remove(); old=document.createElement('select');old.id='fileGitCommitSelect';old.title='Escolher commit que alterou este arquivo';old.innerHTML='<option value="">Escolher commit…</option>'+(r.commits||[]).map(c=>'<option value="'+esc(c.hash)+'">'+esc(c.shortHash+' · '+c.subject)+'</option>').join(''); old.onchange=()=>{if(old.value){E.fileGitCommit.value=old.value;select.value='commit';requestGitDiff();}}; select.parentNode.insertBefore(old,E.fileGitRun); E.fileGitCommitSelect=old; } if(!r.commits||!r.commits.length)toast('Nenhum commit alterou este arquivo.'); }
     if(E.fileGit)E.fileGit.onclick=()=>openGitBar(E.fileGitBar.classList.contains('hidden'));
     if(E.fileGitRun)E.fileGitRun.onclick=requestGitDiff;
@@ -3345,7 +3416,7 @@
       const ph=m.parseHealth; if(ph&&ph.emptyNonEmptyFiles>0){ h+=`<div style="margin-top:10px;color:#f59e0b;font-size:11.5px">⚠ ${ph.emptyNonEmptyFiles} transcript(s) não-vazios parsearam 0 mensagens — possível mudança de formato do CLI.</div>`; }
       E.fleetBody.innerHTML=h; }
     E.fileClose.onclick=closeFilePanel;
-    E.fileCopy.onclick=()=>{ const edT=edActiveText(), dl=E.fileBody.querySelectorAll('.dline'); const t=edT!=null?edT:dl.length?[...dl].map(x=>x.textContent).join('\n'):(E.fileBody.textContent||''); (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{E.fileCopy.textContent='Copiado ✓';setTimeout(()=>E.fileCopy.textContent='Copiar',1500);}).catch(()=>{}); };
+    E.fileCopy.onclick=()=>{ const edT=edActiveText(), dl=E.fileBody.querySelectorAll('.dline'); const pageSrc=htmlViewCtl&&lastFileMsg&&E.fileBody.classList.contains('pageview')?String(lastFileMsg.content||''):null; const t=edT!=null?edT:pageSrc!=null?pageSrc:dl.length?[...dl].map(x=>x.textContent).join('\n'):(E.fileBody.textContent||''); (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{E.fileCopy.textContent='Copiado ✓';setTimeout(()=>E.fileCopy.textContent='Copiar',1500);}).catch(()=>{}); };
 
     // ---- segurança: dispositivos & convites (dono) ----
     // O item de nav é owner-only via .snav-owner (settingsSetupNav); aqui só reagimos a uma troca de

@@ -557,6 +557,10 @@
     .filebody.plain { white-space:pre; padding:12px; }
     .filebody.code { white-space:pre; padding:12px; tab-size:2; }
     .filebody.mdview { white-space:normal; padding:14px 18px; font-family:inherit; font-size:14px; line-height:1.6; }
+    /* .html desenhado pelo navegador do aparelho (html-view.js): iframe isolado ocupa o corpo todo */
+    .filebody.pageview { display:flex; padding:0; overflow:hidden; white-space:normal; background:#fff; }
+    .filebody.pageview .htmlview-frame { flex:1; width:100%; height:100%; min-height:0; border:0; background:#fff; display:block; }
+    #filePanel #fileZoom .zlbl { min-width:44px; font-variant-numeric:tabular-nums; }
     .filebody.mdview h1,.filebody.mdview h2,.filebody.mdview h3,.filebody.mdview h4 { line-height:1.3; margin:14px 0 6px; }
     .filebody.mdview h1 { font-size:1.5em } .filebody.mdview h2 { font-size:1.3em } .filebody.mdview h3 { font-size:1.12em }
     .filebody.mdview p { margin:6px 0 } .filebody.mdview ul { margin:6px 0; padding-left:22px } .filebody.mdview li { margin:2px 0 }
@@ -592,7 +596,7 @@
     /* ---- editor leve (BRW-IDE-00 F3): abas, editor CodeMirror, conflito, busca no projeto ---- */
     #filePanel .fileeditor { display:none; flex:1; min-height:0; background:var(--code); }
     #filePanel.editing .fileeditor { display:flex; flex-direction:column; }
-    #filePanel.editing #fileBody, #filePanel.editing #annoBar, #filePanel.editing #annoSend, #filePanel.editing #fileFmt, #filePanel.editing #fileView { display:none !important; }
+    #filePanel.editing #fileBody, #filePanel.editing #annoBar, #filePanel.editing #annoSend, #filePanel.editing #fileFmt, #filePanel.editing #fileView, #filePanel.editing #fileHtml, #filePanel.editing #fileZoom { display:none !important; }
     #filePanel .edhost { flex:1; min-height:0; display:flex; flex-direction:column; }
     #filePanel .edhost.hidden { display:none !important; }
     #filePanel .edhost .cm-editor { flex:1; min-height:0; }
@@ -1426,6 +1430,15 @@
     .brwstage { flex:1 1 auto; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#05070a; }
     #brwCanvas { display:block; max-width:100%; max-height:100%; outline:none; touch-action:none; cursor:default; background:#fff; }
     #brwCanvas.idle { visibility:hidden; }
+    /* pinça no celular amplia a imagem da página (transform no canvas; o toque continua mapeado certo) */
+    #brwCanvas.zoomed { transform-origin:0 0; will-change:transform; }
+    .brwzoomreset { position:absolute; right:10px; bottom:10px; z-index:3; background:#0d1117e6; color:#fff; border:1px solid var(--line); border-radius:999px; padding:6px 12px; font-size:13px; min-height:34px; cursor:pointer; }
+    .brwzoomreset.hidden { display:none; }
+    /* .html local no celular: oferece abrir no próprio aparelho (rápido, com zoom) em vez do vídeo da máquina */
+    .brwlocal { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:7px 10px; background:#0c2a4a; border-bottom:1px solid #2563eb88; color:#dbeafe; font-size:13px; }
+    .brwlocal.hidden { display:none; }
+    .brwlocal .msg { flex:1 1 200px; min-width:0; }
+    .brwlocal button { flex:none; }
     #brwCanvas:focus-visible { box-shadow:0 0 0 2px #2563eb88; }
     .brwempty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:var(--mut); text-align:center; padding:24px; pointer-events:none; }
     .brwempty b { color:var(--text); }
@@ -2598,6 +2611,8 @@
         <span id="fileStat" class="fpstat"></span>
         <span id="fileView" class="fpview hidden"><button type="button" data-v="diff">Diff</button><button type="button" data-v="full">Arquivo</button></span>
         <span id="fileFmt" class="fpview hidden"><button type="button" data-f="fmt">Formatado</button><button type="button" data-f="raw">Bruto</button></span>
+        <span id="fileHtml" class="fpview hidden" title="Ver a página desenhada ou o código HTML"><button type="button" data-h="page">Página</button><button type="button" data-h="code">Código</button></span>
+        <span id="fileZoom" class="fpview hidden" aria-label="Zoom da página"><button type="button" data-z="-1" title="Diminuir">A−</button><button type="button" data-z="0" class="zlbl" title="Voltar a 100%">100%</button><button type="button" data-z="1" title="Aumentar">A+</button></span>
         <button id="annoSend" class="ghost hidden" type="button" title="Enviar comentários para uma IA">✈️ <span id="annoCount">0</span></button>
         <button id="fileEdit" class="ghost hidden" type="button" title="Editar este arquivo">✏️<span class="lbl"> Editar</span></button>
         <button id="fileLive" class="ghost hidden" type="button" title="Alternar entre editar formatado (visual) e o texto puro do Markdown"></button>
@@ -2665,8 +2680,10 @@
         <button id="brwGrab" class="ghost hidden" type="button" title="Selecionar pontos da página para mandar à IA (cada toque marca um elemento)">🎯</button>
       </div>
       <div id="brwDialog" class="brwdialog hidden"></div>
+      <div id="brwLocal" class="brwlocal hidden" role="status"><span class="msg">Este arquivo abre mais rápido direto no celular, com zoom.</span><button id="brwLocalOpen" type="button">Abrir no celular</button></div>
       <div id="brwStage" class="brwstage">
         <canvas id="brwCanvas" tabindex="0" aria-label="Página remota"></canvas>
+        <button id="brwZoomReset" class="brwzoomreset hidden" type="button" title="Voltar ao tamanho normal">1×</button>
         <div id="brwEmpty" class="brwempty"><b>Browser remoto</b><span>Escolha uma máquina para abrir o navegador dela.</span></div>
         <textarea id="brwIme" class="brwime" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Digitar na página remota"></textarea>
         <div id="brwMarks" class="brwmarks"></div>
@@ -3547,6 +3564,8 @@
   <script src="/conversation.js"></script>
   <script src="/news.js"></script>
   <script src="/realtime.js"></script>
+  <!-- defer: só é usado ao abrir um .html; não pode segurar o app.js num link lento -->
+  <script src="/html-view.js" defer></script>
   <script src="/app.js"></script>
 </body>
 </html>

@@ -381,6 +381,14 @@ O screencast só liga com espectador.
   (campo oculto; IME por `compositionend`), diálogos JS, "ajustar à tela" (automático uma vez por aba
   em tela estreita), para o screencast quando a aba do cliente fica oculta. `sw.js` não mudou (nenhum
   arquivo novo a pré-cachear).
+- **Adendo 2026-12-14 (celular)**: (a) **pinça** no canvas amplia a IMAGEM localmente (transform no
+  canvas, até 5×; nada vai à máquina); arrasto de um dedo com zoom passeia pela imagem e só o que
+  sobra na borda vira rolagem da página; botão "N× · voltar" desfaz; toque com zoom continua caindo no
+  ponto certo (o `brwPoint` mede o canvas já escalado). (b) **`file://…html` no celular** não vai mais
+  para o vídeo da máquina: digitado na barra (tela estreita) abre no painel de arquivos em modo
+  "Página" (ver `docs/file-explorer-and-review.md`), lido pela máquina do 🌐 via `readfile`; com a aba
+  já aberta nesse endereço, uma faixa "Abrir no celular" oferece o mesmo. No computador o 🌐 segue
+  navegando `file://` como antes.
 
 ### 14.2 Desvios do esboço, com motivo
 

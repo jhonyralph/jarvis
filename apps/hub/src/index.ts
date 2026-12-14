@@ -7957,7 +7957,7 @@ async function broadcastVoiceState(): Promise<void> {
 // as soon as any critical asset is edited; connected clients then reload after their active turn.
 function webVersion(): string {
   let latest = 0;
-  for (const name of ["index.html", "app.js", "conversation.js", "news.js", "sw.js"]) try { latest = Math.max(latest, statSync(join(WEB, name)).mtimeMs); } catch { /* missing asset contributes nothing */ }
+  for (const name of ["index.html", "app.js", "html-view.js", "conversation.js", "news.js", "sw.js"]) try { latest = Math.max(latest, statSync(join(WEB, name)).mtimeMs); } catch { /* missing asset contributes nothing */ }
   return String(Math.floor(latest));
 }
 let lastWebVersion = webVersion();

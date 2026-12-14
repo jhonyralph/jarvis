@@ -34,6 +34,17 @@ no Electron required.
 - **Formatado / Bruto** toggle: for `.md` it renders Markdown (headings, bold/italic, code, lists,
   quotes, links, hr — HTML-escaped first, since repo content is untrusted); for code it turns colours
   on/off (a clean fallback). The choice is persisted (`cfg.fileFmt`).
+- **Página / Código** toggle for `.html`/`.htm`/`.xhtml` (2026-12-14, `web/html-view.js`): "Página"
+  (default) draws the file with the device's own engine inside an isolated iframe — `sandbox` without
+  `allow-scripts` (no script/`on*` of the file ever runs), plus a CSP of its own with no network at all
+  (only inline CSS and `data:` images/fonts; a relative `<img src>` does not hit the Hub). Pinch,
+  Ctrl+wheel and `A− / 100% / A+` zoom by CSS `zoom` (text reflows; persisted in `cfg.htmlZoom`; does not
+  depend on the WebView's native zoom, which the Capacitor app ships disabled). Overflowing SVG/images
+  shrink to the width and wide tables/`pre` get their own horizontal scroll, so A4/desktop reports fit
+  a phone. In-page links: `#anchor` scrolls, relative/`file:` paths open in this panel, `http(s)` goes
+  through the app's normal link handling. The choice is persisted (`cfg.htmlView`). Known limits: Ctrl+F
+  doesn't search inside the page; resources referenced by relative path (images in a sibling folder)
+  don't load; files over 512 KB are shown truncated (same cap as the text view).
 
 ## AI annotations ("Annotate", Orca Option A)
 
