@@ -1,3 +1,10 @@
+# [0.66.0](https://github.com/jhonyralph/jarvis/compare/v0.65.0...v0.66.0) (2026-12-11)
+
+
+### Features
+
+* **hub:** anexos de documento viram Markdown (markitdown) + Office não chega mais corrompido ([7520fa8](https://github.com/jhonyralph/jarvis/commit/7520fa8cabf72625226f1ff39a36dd05fc22ed45))
+
 # [0.65.0](https://github.com/jhonyralph/jarvis/compare/v0.64.3...v0.65.0) (2026-12-10)
 
 
