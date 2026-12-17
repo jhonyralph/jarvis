@@ -1,3 +1,11 @@
+# [0.67.0](https://github.com/jhonyralph/jarvis/compare/v0.66.0...v0.67.0) (2026-12-17)
+
+
+### Features
+
+* **files:** download de arquivos binários em blocos (protocolo do runner v22) ([263d63f](https://github.com/jhonyralph/jarvis/commit/263d63fd59ba1cf28534b46e5b3c7f1d67aee334))
+* **hub:** .html abre no próprio celular (modo Página) + pinça no browser remoto ([5e6a11a](https://github.com/jhonyralph/jarvis/commit/5e6a11a8d5815bc733a32e910d219f51cc74c7ef))
+
 # [0.66.0](https://github.com/jhonyralph/jarvis/compare/v0.65.0...v0.66.0) (2026-12-11)
 
 
