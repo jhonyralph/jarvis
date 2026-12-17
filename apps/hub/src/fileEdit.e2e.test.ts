@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import WebSocket from "ws";
 import { RUNNER_PROTOCOL_VERSION, RUNNER_CAPABILITY_SINCE } from "@jarvis/protocol";
+import { readDownloadChunk } from "@jarvis/core";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -54,6 +55,11 @@ async function fakeRunner(port: number, runnerId: string, protocolVersion: numbe
   await inbox.take((m) => m.t === "welcome" || m.t === "update");
   ws.on("message", (raw) => {
     let m: any; try { m = JSON.parse(raw.toString()); } catch { return; }
+    if (m?.t === "file_download_read") {
+      seen.push(m);
+      void readDownloadChunk(m).then((chunk) => inbox.send({ t: "file_download_chunk", reqId: m.reqId, chunk }),
+        (error) => inbox.send({ t: "file_download_chunk", reqId: m.reqId, error: String(error) }));
+    }
     if (m?.t === "writefile") { seen.push(m); inbox.send({ t: "filesaved", reqId: m.reqId, path: m.path, name: "remoto.ts", ok: true, mtimeMs: 4242, size: Buffer.byteLength(m.content) }); }
     if (m?.t === "searchfiles") { seen.push(m); inbox.send({ t: "searchresults", reqId: m.reqId, cwd: m.cwd, query: m.query, results: [{ path: "/srv/p/x.ts", rel: "x.ts", line: 9, col: 2, preview: "a " + m.query, hl: [2, 2 + m.query.length] }], truncated: false, engine: "rg" }); }
     if (m?.t === "readfile") { seen.push(m); inbox.send({ t: "filecontent", reqId: m.reqId, path: m.path, name: "remoto.ts", content: "remoto\n", size: 7, mtimeMs: 1, readOnlyReason: "teste" }); }
@@ -142,6 +148,23 @@ test("F3 e2e: gravar e buscar pelo Hub — máquina do Hub e máquina remota", {
     assert.match(audit, /"event":"file_write"/);
     assert.match(audit, /"event":"file_search"/);
     assert.doesNotMatch(audit, /export const v = 2/);
+
+    // Binary links stream through HTTP on both machines, beyond the viewer's text limit.
+    const binaryPath = join(proj, "instalador ação.apk");
+    const binary = Buffer.alloc(900_017); for (let i = 0; i < binary.length; i++) binary[i] = i % 256;
+    writeFileSync(binaryPath, binary);
+    for (const runnerId of ["local", "notebook"]) {
+      const reqId = "download-" + runnerId;
+      c.send({ t: "file_download", runnerId, reqId, path: binaryPath });
+      const ticket = await c.take((m) => m.t === "file_download_ready" && m.reqId === reqId);
+      assert.equal(ticket.error, undefined, JSON.stringify(ticket));
+      const response = await fetch(`http://127.0.0.1:${hubPort}${ticket.url}`);
+      assert.equal(response.status, 200);
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), binary);
+    }
+    assert.ok(nova.seen.some((m) => m.t === "file_download_read" && m.offset > 0));
+    c.send({ t: "file_download", runnerId: "antiga", reqId: "download-old", path: binaryPath });
+    assert.match((await c.take((m) => m.t === "file_download_ready" && m.reqId === "download-old")).error, /atualize o Runner/);
   } finally {
     for (const m of maquinas) m.close();
     ws?.close();

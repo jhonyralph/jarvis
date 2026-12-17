@@ -4,6 +4,7 @@ export * from "./native.js";
 export * from "./store.js";
 export * from "./update.js";
 export * from "./files.js";
+export * from "./file-download.js";
 export * from "./file-search.js";
 export * from "./session-index.js";
 export * from "./session-index-query.js";

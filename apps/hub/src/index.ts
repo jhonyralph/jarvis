@@ -65,6 +65,8 @@ import { writeProjectFile, searchProjectFiles, WorkspaceService } from "@jarvis/
 import { createFileEditRouter, type FileEditPendingMeta } from "./fileEdit.js";
 import { TurnInitiatorRegistry, turnInitiatorOf, permissionAuditDetail } from "./turnInitiator.js";
 import { createMarkitdownConverter, isConvertibleDocument, markitdownPython, prepareDocumentAttachments } from "./markitdown.js";
+import { createFileDownloadService } from "./fileDownload.js";
+import { readDownloadChunk } from "@jarvis/core";
 import { createWorkspaceRouter, type WorkspacePendingMeta } from "./workspaceRouter.js";
 import * as guard from "./guard.js";
 import { startAdminApi } from "./adminApi.js";
@@ -1175,6 +1177,7 @@ function secHeaders(nonce?: string, host?: string): Record<string, string> {
 const PASTED_DIR = join(homedir(), ".jarvis", "pasted");
 const server = createServer((req, res) => {
   const urlPath = (req.url || "/").split("?")[0];
+  if (urlPath.startsWith("/downloads/")) { void fileDownloads.serveHttp(req, res); return; }
   // Unauthenticated liveness/readiness probe for monitors, `tailscale serve` health, or a load
   // balancer. Deliberately leaks only coarse status (up + uptime + count of connected runners) —
   // no hostnames/ids — so it's safe to leave open on the private network.
@@ -2540,6 +2543,29 @@ function takePendingRequest(rc: RunnerConn, requestId: unknown, operations: Iter
 }
 // BRW-IDE-00 F3 — editor leve (gravar/buscar). As regras (só o dono, auditoria, protocolo mínimo)
 // vivem em ./fileEdit.ts; aqui só se injeta o Hub real.
+const fileDownloads = createFileDownloadService<WebSocket>({
+  localId: LOCAL_ID,
+  defaultRunner: activeRunner,
+  authorized: (ws, runnerId, explorer) => {
+    if (!auth.AUTH_ENABLED) return true;
+    const principal = principalOf(ws);
+    if (!principal || !canUseRunner(ws, runnerId)) return false;
+    if (principal.deviceId) {
+      const device = auth.listDevices().find((item) => item.id === principal.deviceId);
+      if (!device || (device.expiresAt !== undefined && device.expiresAt <= Date.now()) ||
+          (device.runners !== "*" && !device.runners.includes(runnerId))) return false;
+      if (explorer && device.role !== "owner") return false;
+    }
+    return !explorer || principal.role === "owner";
+  },
+  readLocal: (request) => readDownloadChunk(request.rootId
+    ? { ...request, path: localWorkspace.store.resolvePath(request.path, request.cwd, request.rootId, false).path, cwd: undefined }
+    : request),
+  runner: (id) => { const rc = runners.get(id); return rc?.ws?.readyState === WebSocket.OPEN
+    ? { connection: rc.ws, protocolVersion: rc.info.protocolVersion || 1 } : undefined; },
+  forward: (id, frame) => { const rc = runners.get(id); return !!rc && sendToRunner(rc, frame); },
+  send,
+});
 const fileEdit = createFileEditRouter<WebSocket>({
   localId: LOCAL_ID,
   isOwner: (ws) => !auth.AUTH_ENABLED || principalOf(ws)?.role === "owner",
@@ -4170,7 +4196,7 @@ function relayRunner(rc: RunnerConn, m: any): void {
     if (request?.metadata?.workspace) workspaceRouter.deliverRunnerReply(request.socket, rc.id, request.metadata.workspace, m);
     return;
   }
-  if (m.t === "filecontent") { const request = takePendingRequest(rc, m.reqId, ["readfile"]); if (request) send(request.socket, { t: "filecontent", reqId: m.reqId, runnerId: rc.id, path: m.path, rootId: m.rootId, name: m.name, content: m.content, size: m.size, mtimeMs: m.mtimeMs, truncated: m.truncated, error: m.error, image: m.image, mime: m.mime, readOnlyReason: m.readOnlyReason }); return; }
+  if (m.t === "filecontent") { const request = takePendingRequest(rc, m.reqId, ["readfile"]); if (request) send(request.socket, { t: "filecontent", reqId: m.reqId, runnerId: rc.id, path: m.path, rootId: m.rootId, name: m.name, content: m.content, size: m.size, mtimeMs: m.mtimeMs, truncated: m.truncated, error: m.error, image: m.image, binary: m.binary, mime: m.mime, readOnlyReason: m.readOnlyReason }); return; }
   if (m.t === "filesaved" || m.t === "searchresults") {
     const request = takePendingRequest(rc, m.reqId, [m.t === "filesaved" ? "writefile" : "searchfiles"]);
     if (request?.metadata?.fileEdit) fileEdit.deliverRunnerReply(request.socket, rc.id, request.metadata.fileEdit, m);
@@ -4478,6 +4504,7 @@ function handleRunnerConnection(ws: WebSocket, ip: string): void {
       // Quarantine is deliberately fail-closed: pong/update_done are the only accepted frames.
       return;
     }
+    if (fileDownloads.acceptReply(rid, ws, m)) return;
     const rc = runners.get(rid); if (!rc) return; rc.lastSeen = Date.now();
     // A malformed frame from a runner must never take the hub down (unhandled throw → process crash).
     try { relayRunner(rc, m); } catch (e) { console.error("[hub] erro no relay do runner", rid, "-", String((e as any)?.message ?? e)); }
@@ -7957,7 +7984,7 @@ async function broadcastVoiceState(): Promise<void> {
 // as soon as any critical asset is edited; connected clients then reload after their active turn.
 function webVersion(): string {
   let latest = 0;
-  for (const name of ["index.html", "app.js", "html-view.js", "conversation.js", "news.js", "sw.js"]) try { latest = Math.max(latest, statSync(join(WEB, name)).mtimeMs); } catch { /* missing asset contributes nothing */ }
+  for (const name of ["index.html", "app.js", "file-downloads.js", "html-view.js", "conversation.js", "news.js", "sw.js"]) try { latest = Math.max(latest, statSync(join(WEB, name)).mtimeMs); } catch { /* missing asset contributes nothing */ }
   return String(Math.floor(latest));
 }
 let lastWebVersion = webVersion();
@@ -9709,6 +9736,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     // shared viewers or non-owner principals.
     if ((msg.t === "listdir" || msg.t === "readfile") && msg.explorer === true && !requireOwner(ws)) return;
     // IDE-WS-01 — explorer, operações de arquivo, eventos e Git read-only (só o dono).
+    if (await fileDownloads.handleClient(ws, msg)) return;
     if (await workspaceRouter.handleClient(ws, msg)) return;
     // BRW-IDE-00 F3 — gravar/buscar arquivos (só o dono; ver ./fileEdit.ts).
     if (msg.t === "writefile" || msg.t === "searchfiles") { await fileEdit.handleClient(ws, msg); return; }

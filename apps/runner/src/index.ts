@@ -45,6 +45,7 @@ import {
 } from "@jarvis/core";
 import { ManagedExecutionService, type ManagedExecutionSecurity } from "@jarvis/core";
 import { SessionIndex, sessionIndexSupported, toSessionSearchHits, nativeTitleCached, type SessionIndexFilters } from "@jarvis/core";
+import { readDownloadChunk } from "@jarvis/core";
 
 const RUNNER_ROOT = fileURLToPath(new URL("../../../", import.meta.url)); // repo root from apps/runner/src
 import { RUNNER_PROTOCOL_VERSION, type ContextActor, type HubToRunner, type ModelValidationResult, type RunnerInfo, type RunnerSession, type RunnerToHub } from "@jarvis/protocol";
@@ -1805,6 +1806,17 @@ function connect(): void {
       // nenhuma sobre elas.
       if (m.t === "session_note" && typeof m.sessionId === "string" && typeof m.text === "string") {
         if (store.get(m.sessionId) && m.text.trim()) { store.add(m.sessionId, { role: "assistant", text: m.text, ts: Date.now(), agent: "jarvis" }); pushSessions(); }
+        return;
+      }
+      if (m.t === "file_download_read") {
+        try {
+          const path = m.explorer === true && !m.rootId ? m.path
+            : workspace.store.resolvePath(m.path, m.cwd, m.rootId, false).path;
+          const chunk = await readDownloadChunk({ ...m, path });
+          send({ t: "file_download_chunk", reqId: m.reqId, chunk });
+        } catch (error) {
+          send({ t: "file_download_chunk", reqId: m.reqId, error: workspaceError(error).error });
+        }
         return;
       }
       if (m.t === "readfile" && typeof m.path === "string") {

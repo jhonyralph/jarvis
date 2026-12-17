@@ -8,7 +8,7 @@
  * MESMA resolução de caminho da leitura e só aceita o que a leitura entregou íntegro: nada de
  * imagem, binário, arquivo truncado ou fora de UTF-8 (editar um buffer com perda destruiria o resto).
  */
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync, openSync, readSync, closeSync } from "node:fs";
 import { link, open, readFile, rename, stat, unlink, realpath, chmod } from "node:fs/promises";
 import { isAbsolute, join, basename, dirname, resolve } from "node:path";
 import { homedir } from "node:os";
@@ -24,6 +24,7 @@ export interface FileContent {
   truncated?: boolean;
   error?: string;
   image?: boolean; // content é base64 da imagem (não texto) — o viewer renderiza <img>
+  binary?: boolean; // offer the authorized download flow instead of the text editor
   mime?: string;
   /** F3 — por que o editor NÃO pode abrir este arquivo para edição (ausente = editável). O cliente
    *  mostra o motivo no botão "Editar" em vez de deixar o usuário descobrir só ao salvar. */
@@ -53,6 +54,10 @@ function textExtension(name: string): boolean {
 }
 
 function shouldTreatAsBinary(slice: Buffer, name: string): boolean {
+  if (!textExtension(name)) {
+    try { new TextDecoder("utf-8", { fatal: true }).decode(slice, { stream: true }); }
+    catch { return true; }
+  }
   let nul = 0;
   for (const b of slice) if (b === 0) nul++;
   if (!nul) return false;
@@ -91,10 +96,22 @@ export function readProjectFile(p: string, cwd?: string): FileContent {
       if (st.size > IMG_MAX) return { path: abs, name: basename(abs), size: st.size, mtimeMs: st.mtimeMs, error: "imagem grande demais para exibir (>8MB)" };
       return { path: abs, name: basename(abs), image: true, mime, content: readFileSync(abs).toString("base64"), size: st.size, mtimeMs: st.mtimeMs, readOnlyReason: "imagem não é editável aqui" };
     }
-    const buf = readFileSync(abs);
+    // A binary link may point to a multi-GB installer. Inspect only the viewer's bounded prefix.
+    const fd = openSync(abs, "r");
+    let buf: Buffer;
+    try {
+      const bytes = Buffer.alloc(Math.min(st.size, MAX));
+      let used = 0;
+      while (used < bytes.length) {
+        const read = readSync(fd, bytes, used, bytes.length - used, used);
+        if (!read) break;
+        used += read;
+      }
+      buf = bytes.subarray(0, used);
+    } finally { closeSync(fd); }
     const slice = buf.subarray(0, Math.min(buf.length, MAX));
     const name = basename(abs);
-    if (shouldTreatAsBinary(slice, name)) return { path: abs, name, size: st.size, mtimeMs: st.mtimeMs, error: "arquivo binário (não dá para exibir)" };
+    if (shouldTreatAsBinary(slice, name)) return { path: abs, name, binary: true, size: st.size, mtimeMs: st.mtimeMs, error: "arquivo binário (não dá para exibir)" };
     const readOnlyReason = textEditBlock(buf, st.size, st.mode);
     return { path: abs, name, content: slice.toString("utf8").replace(/\0/g, "\\0"), size: st.size, mtimeMs: st.mtimeMs, truncated: st.size > MAX, ...(readOnlyReason ? { readOnlyReason } : {}) };
   } catch (e: any) {

@@ -843,6 +843,17 @@ public class MainActivity extends BridgeActivity {
         // context menu for links loaded from the remote Hub origin. Keep the native
         // behavior for text/images, but provide the essential link actions explicitly.
         WebView webView = getBridge().getWebView();
+        // WebView does not save attachment responses by itself. Hand HTTP downloads to the
+        // system browser, which owns storage/progress and leaves the Jarvis activity intact.
+        webView.setDownloadListener((url, userAgent, disposition, mime, length) -> {
+            Uri target = Uri.parse(url);
+            if (!"https".equalsIgnoreCase(target.getScheme()) && !"http".equalsIgnoreCase(target.getScheme())) return;
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, target).addCategory(Intent.CATEGORY_BROWSABLE));
+            } catch (android.content.ActivityNotFoundException error) {
+                android.widget.Toast.makeText(MainActivity.this, "Nenhum navegador disponível para baixar o arquivo", android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
         webView.setLongClickable(true);
         webView.setOnLongClickListener(view -> {
             HitTestResult hit = ((WebView) view).getHitTestResult();

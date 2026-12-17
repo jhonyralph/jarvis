@@ -832,7 +832,7 @@
     // ---------- markdown ----------
     const esc = s => s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     function inl(s){ return s.replace(/!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g,(_,a,u)=>`<img alt="${a}" src="${u}">`)
-      .replace(/\[([^\]]+)\]\(([^)\s]+)[^)]*\)/g,(_,t,u)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`)
+      .replace(/\[([^\]]+)\]\((?:&lt;([^\n]*?)&gt;|([^)\s]+))[^)]*\)/g,(_,t,wrapped,plain)=>`<a href="${(wrapped||plain).replace(/ /g,'%20')}" target="_blank" rel="noopener">${t}</a>`)
       .replace(/`([^`]+)`/g,'<code>$1</code>')
       .replace(/\*\*\*([^*]+)\*\*\*/g,'<strong><em>$1</em></strong>')
       .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
@@ -2348,7 +2348,9 @@
     // Links renderizados no chat/arquivos respeitam a preferência do usuário. O padrão continua sendo
     // o navegador do sistema; o modo Jarvis usa o perfil persistente e isolado do Electron quando
     // disponível e cai para uma nova aba no browser simples/Capacitor.
-    document.addEventListener('click',e=>{ if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return; const a=e.target&&e.target.closest&&e.target.closest('a[href]'); if(!a)return; let url=''; try{url=new URL(a.href,location.href).toString();}catch{return;} if(!/^https?:$/i.test(new URL(url).protocol)||cfg.linkOpenMode!=='jarvis')return; e.preventDefault(); const open=window.jarvis&&window.jarvis.browser&&window.jarvis.browser.openJarvisBrowser; if(typeof open==='function')Promise.resolve(open(url)).catch(()=>window.open(url,'_blank','noopener')); else if(typeof brwOpenPanel==='function'&&typeof brwMachines==='function'&&brwMachines().length){ brw.pendingExternalUrl=url; brwOpenPanel(); } else window.open(url,'_blank','noopener'); },true);
+    const fileDownloads=window.JarvisFileDownloads.create({send:tx,notify:toast,document});
+    let downloadOnFileRead=false;
+    document.addEventListener('click',e=>{ if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return; const a=e.target&&e.target.closest&&e.target.closest('a[href]'); if(!a)return; if(window.JarvisFileDownloads.shouldBypassBrowser(a,E.log.contains(a))){if(window.__jarvisNative?.platform==='android'&&window.JarvisFileDownloads.isDownloadPath(a.getAttribute('href')))a.target='_self';return;} let url=''; try{url=new URL(a.href,location.href).toString();}catch{return;} if(!/^https?:$/i.test(new URL(url).protocol)||cfg.linkOpenMode!=='jarvis')return; e.preventDefault(); const open=window.jarvis&&window.jarvis.browser&&window.jarvis.browser.openJarvisBrowser; if(typeof open==='function')Promise.resolve(open(url)).catch(()=>window.open(url,'_blank','noopener')); else if(typeof brwOpenPanel==='function'&&typeof brwMachines==='function'&&brwMachines().length){ brw.pendingExternalUrl=url; brwOpenPanel(); } else window.open(url,'_blank','noopener'); },true);
     // Libs pesadas (Mermaid ~3MB, KaTeX) são EMPACOTADAS localmente em /vendor (offline, sem CDN) e
     // carregadas SOB DEMANDA só quando um markdown tem diagrama/fórmula — não pesam no boot.
     const _asset={};
@@ -2395,6 +2397,7 @@
     function fileOverlayCoversTree(){ return typeof matchMedia==='function' && matchMedia('(max-width:820px)').matches; }
     function openFile(path,action,opts){ if(typeof findRegion!=='undefined')findRegion='file'; const keep=!!(opts&&opts.keepWork), existingTab=opts&&opts.edTab?edTabs.find(t=>t.id===opts.edTab):null; if(E.workPanel&&!E.workPanel.classList.contains('hidden')&&!keep)closeWorkPanel(); if(!keep&&fileOverlayCoversTree()&&E.treePanel&&!E.treePanel.classList.contains('hidden'))closeTree(); setWorkFileSplit(keep); E.filePanel.classList.remove('hidden'); markFileOpen(); APP().classList.remove('tab-chat'); if(E.tabFileBtn){E.tabFileBtn.classList.add('on');E.tabChatBtn&&E.tabChatBtn.classList.remove('on');} E.fileName.textContent=path.split(/[\\/]/).pop()||path; E.fileName.title=path;
       curFilePath=path; curFileRootId=String(opts&&opts.rootId||existingTab&&existingTab.rootId||''); curFileRunnerId=String(opts&&opts.runnerId||existingTab&&existingTab.runnerId||treeRunner()||sessionRunner()||''); curFileExplorer=!!(opts&&opts.explorer)||!!(existingTab&&existingTab.explorer); curFileLine=Math.max(0,Number(opts&&opts.line)||0); curFileDiffable=(action==='edit' && !!currentSession && !curFileExplorer); curFileView=curFileDiffable?'diff':'full'; if(E.fileGitBar)E.fileGitBar.classList.add('hidden'); if(E.fileGitCommitSelect)E.fileGitCommitSelect.remove();
+      downloadOnFileRead=!!(opts&&opts.downloadBinary);
       if(edOnOpenFile(path,opts))return; // F3: aba em edição mostra o editor (sem reler)
       renderFileViewBtns(); loadFileView(); }
     function loadFileView(opts){ const silent=!!(opts&&opts.silent); fileLastLoadAt=Date.now(); if(!silent){ curFileSig=''; htmlViewDrop(); syncHtmlControls(false,false); E.fileStat.textContent=''; E.fileMeta.textContent=curFilePath; E.fileBody.className='filebody plain'; E.fileBody.textContent='Carregando…'; }
@@ -2467,6 +2470,13 @@
     function showFile(m,opts){ if(E.filePanel.classList.contains('hidden')||!fileMatchesOpen(m.path,m.rootId,m.runnerId))return; const sig=fileSig(m); if(!(opts&&opts.force)&&sig&&sig===curFileSig)return; curFileSig=sig; curFilePath=m.path||curFilePath; E.fileName.textContent=m.name||(m.path||'').split(/[\\/]/).pop()||'arquivo'; E.fileName.title=m.path||''; E.fileStat.textContent=''; E.fileBody.className='filebody plain';
       const htmlFile=!m.binary&&!m.error&&!(m.image&&m.content)&&isHtmlPageFile(m.name||m.path||''), pageMode=htmlFile&&curHtmlView==='page';
       if(!pageMode) htmlViewDrop(); syncHtmlControls(htmlFile,pageMode);
+      if(m.binary){
+        E.fileMeta.textContent=m.path||''; E.fileBody.textContent='Este arquivo deve ser baixado. ';
+        const path=curFilePath, context={runnerId:curFileRunnerId||sessionRunner(),cwd:curCwd,rootId:curFileRootId||undefined,explorer:curFileExplorer||undefined};
+        const button=document.createElement('button');button.textContent='Baixar arquivo';button.onclick=()=>fileDownloads.request(path,context);E.fileBody.appendChild(button);
+        if(downloadOnFileRead){downloadOnFileRead=false;fileDownloads.request(path,context);}return;
+      }
+      downloadOnFileRead=false;
       if(m.error){ E.fileMeta.textContent=m.path||''; E.fileBody.textContent='⚠ '+m.error; return; }
       const kb=m.size?(m.size<1024?m.size+' B':(m.size/1024).toFixed(1)+' KB'):''; E.fileMeta.textContent=(m.path||'')+(kb?' · '+kb:'')+(m.truncated?' · (primeiros 512KB)':'');
       if(m.image&&m.content){ const src='data:'+(m.mime||'image/*')+';base64,'+m.content; E.fileBody.className='filebody plain'; E.fileBody.innerHTML='';
@@ -6662,6 +6672,7 @@
         else if(m.t==='git_file_status_result'){ const p=gitPending.get(m.reqId); if(p)gitPending.delete(m.reqId); if(!p||fileMatchesOpen(p.path,p.rootId))renderGitStatus(m.result||m); }
         else if(m.t==='git_file_diff_result'){ const p=gitPending.get(m.reqId); if(p)gitPending.delete(m.reqId); if(!p||fileMatchesOpen(p.path,p.rootId))renderGitDiff(m.result||m); }
         else if(m.t==='git_file_history_result'){ const p=gitPending.get(m.reqId); if(p)gitPending.delete(m.reqId); if(!p||fileMatchesOpen(p.path,p.rootId))renderGitHistory(m.result||m); }
+        else if(m.t==='file_download_ready'){ fileDownloads.receive(m); }
         else if(m.t==='filecontent'){ edOnFileContent(m); showFile(m); edAfterShowFile(); }
         else if(m.t==='filesaved'){ edOnSaved(m); }
         else if(m.t==='searchresults'){ edOnSearchResults(m); }
@@ -7462,9 +7473,9 @@
     function parseFileHref(raw){
       let h=String(raw||'').trim(), line=0;
       try{ h=decodeURIComponent(h); }catch(e){}
-      h=h.replace(/^<|>$/g,'').replace(/^file:\/+/i,'').replace(/\\/g,'/');
+      h=h.replace(/^<|>$/g,'').replace(/^file:\/\//i,'').replace(/\\/g,'/');
       h=h.replace(/^\/([A-Za-z]:\/)/,'$1');
-      const m=h.match(/^(.*):(\d+)(?::\d+)?$/);
+      const m=h.match(/^(.*?):(\d+)(?::\d+)?$/);
       if(m&&m[1]){ h=m[1]; line=Number(m[2])||0; }
       return {path:h,line};
     }
@@ -7481,10 +7492,13 @@
       const match=e.target.closest('.match'); if(match){ if(match.dataset.action){ e.stopPropagation(); launchSuggestionInNewSession(match.dataset.action,{id:match.dataset.id,runnerId:match.dataset.runner}); return; } if(match.dataset.runner){ routedMachine=match.dataset.runner; tx({t:'runner',runnerId:routedMachine}); } openSession(match.dataset.id,match.dataset.runner); return; }
       // file references in the chat (markdown links) must NOT navigate away — open in the panel.
       const a=e.target.closest && e.target.closest('a'); if(a){ const href=a.getAttribute('href')||'';
-        if(/^(https?:|mailto:|tel:|#)/i.test(href)) return; // real links pass through
+        if(a.hasAttribute('download')||/^\/downloads\//.test(href)||/^(https?:|mailto:|tel:|#)/i.test(href)) return; // real links pass through
         e.preventDefault(); const parsed=parseFileHref(href), norm=s=>s.replace(/\\/g,'/'); const h=norm(parsed.path).replace(/^\.\//,''); const base=h.split('/').pop();
-        const f=curFiles.find(x=>norm(x.path).endsWith(h)) || curFiles.find(x=>norm(x.path).split('/').pop()===base);
-        if(f) openFile(f.path,f.action,{line:parsed.line}); else openFile(parsed.path,'read',{line:parsed.line}); }
+        const absolute=/^(?:[a-z]:\/|\/)/i.test(h);
+        const f=curFiles.find(x=>norm(x.path)===h) || (!absolute&&(curFiles.find(x=>norm(x.path).endsWith('/'+h)) || curFiles.find(x=>norm(x.path).split('/').pop()===base)));
+        const path=f?f.path:parsed.path;
+        if(window.JarvisFileDownloads.isDownloadPath(path)){fileDownloads.request(path,{runnerId:sessionRunner(),cwd:curCwd});return;}
+        openFile(path,f?f.action:'read',{line:parsed.line,runnerId:sessionRunner(),downloadBinary:true}); }
     });
     E.attach.onclick=()=>E.file.click();
     const readB64 = f => new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(f); });

@@ -95,6 +95,17 @@ Now every web change you deploy on the Hub is instantly live in the app — no s
 client's existing service worker; `./www` is the bundled fallback. (Trade-offs — remote-load review
 rules, first-launch reachability — are in `../docs/mobile.md`.)
 
+## File downloads
+
+Binary file links in chat (APK, ZIP, PDF, etc.) request a download from the file's machine.
+The Hub streams bounded chunks from local storage or a Runner with protocol v22+, using a
+five-minute download URL tied to the current file version and access grants. Text links still
+open the editor. Download responses bypass the offline app cache.
+On Android, the shell hands HTTP attachment responses to the system browser for saving;
+this native DownloadListener requires a newly installed APK. Updating only the Hub cannot add
+it to an older shell. Device validation should check that tapping a binary saves the original
+file and that returning to Jarvis preserves the open conversation.
+
 ## The three native capabilities (staged — each needs on-device testing)
 
 These are wired incrementally into the web client behind a feature-detected bridge (no-op in a plain

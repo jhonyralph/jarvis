@@ -30,8 +30,28 @@ export type RunnerOS = "linux" | "darwin" | "win32" | string;
  *  v20: validação explícita de modelos Gemini no processo da máquina selecionada (`validate_model` /
  *       `model_validated`) e catálogo retornado após o canary.
  *  v21: workspace explícito (`workspace_*`), operações owner-only, eventos de filesystem e Git
- *       read-only (`git_file_*`). */
-export const RUNNER_PROTOCOL_VERSION = 21;
+ *       read-only (`git_file_*`).
+ *  v22: file_download_read / file_download_chunk, bounded binary transfer. */
+export const RUNNER_PROTOCOL_VERSION = 22;
+
+/** v22: bounded binary downloads, pulled by the Hub with HTTP backpressure. */
+export interface FileDownloadRead {
+  path: string;
+  cwd?: string;
+  rootId?: string;
+  explorer?: boolean;
+  offset: number;
+  length: number;
+  expected?: { size: number; mtimeMs: number; ctimeMs: number };
+}
+export interface FileDownloadChunk {
+  path: string;
+  name: string;
+  size: number;
+  mtimeMs: number;
+  ctimeMs: number;
+  data: string;
+}
 
 /**
  * Em qual versão cada CAPACIDADE entrou. Comparar com número solto espalha a regra pelo código, e
@@ -55,6 +75,7 @@ export const RUNNER_CAPABILITY_SINCE = {
   /** BRW-IDE-00 F2 — "selecionar pontos": elemento sob o ponto + recorte, para o dono mandar à IA */ browserGrab: 19,
   /** v20 — validação curta de modelo no CLI da máquina selecionada */ geminiModelValidation: 20,
   /** v21 — raízes explícitas, eventos de arquivos, operações e diff Git somente leitura */ workspace: 21,
+  /** v22 — transferência binária em blocos, sem o limite do visualizador de texto */ fileDownload: 22,
 } as const;
 
 /** Sent by the Runner at `register` time and kept in the Hub registry. */
@@ -355,6 +376,7 @@ export interface BrowserGrabInfo {
 
 // --- Runner -> Hub ---
 export type RunnerToHub =
+  | { t: "file_download_chunk"; reqId: string; chunk?: FileDownloadChunk; error?: string }
   | { t: "register"; token: string; info: RunnerInfo }
   /** Resultado do update NESTA máquina. Sem isso o Hub só sabia que enviou o pedido, e um
    *  update abortado (repo sujo) ficava invisível — o dono achava que tinha atualizado. */
@@ -408,7 +430,7 @@ export type RunnerToHub =
   | { t: "debate_said"; reqId: string; ok: boolean; sessionId: string; debateId?: string; pending?: number; msgId?: string; message: string }
   | { t: "activity"; sessionId: string; name?: string; summary?: string; detail?: string; path?: string; adds?: number; dels?: number; rows?: DiffRowMeta[]; background?: boolean }
   /** `readOnlyReason` (v18, aditivo): por que o editor não pode editar este arquivo sem perda. */
-  | { t: "filecontent"; reqId: string; path: string; name: string; rootId?: string; content?: string; size?: number; mtimeMs?: number; truncated?: boolean; error?: string; image?: boolean; mime?: string; readOnlyReason?: string }
+  | { t: "filecontent"; reqId: string; path: string; name: string; rootId?: string; content?: string; size?: number; mtimeMs?: number; truncated?: boolean; error?: string; image?: boolean; binary?: boolean; mime?: string; readOnlyReason?: string }
   /** v18 (F3) — resultado de `writefile`. `conflict` = o disco não é mais a versão lida (a IA editou?):
    *  NADA foi gravado e vem a versão atual (`missing` = o arquivo sumiu; `exists` = criar por cima). */
   | { t: "filesaved"; reqId: string; path: string; rootId?: string; name?: string; ok: boolean; mtimeMs?: number; size?: number; created?: boolean; conflict?: FileSaveConflict; error?: string }
@@ -541,6 +563,7 @@ export type HubToRunner =
   | { t: "configure"; reqId: string; sessionId: string; agent?: string; cwd?: string }
   | { t: "delete"; reqId: string; sessionId?: string; sessionIds?: string[]; alsoNative?: boolean }
   | { t: "readfile"; reqId: string; path: string; cwd?: string; rootId?: string; /** owner-only arbitrary file browser */ explorer?: boolean }
+  | ({ t: "file_download_read"; reqId: string } & FileDownloadRead)
   /** v21 — workspace roots are explicit and the Runner enforces containment. */
   | { t: "workspace_list"; reqId: string }
   | { t: "workspace_add"; reqId: string; path: string; label?: string }

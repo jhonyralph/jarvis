@@ -9,8 +9,8 @@
 // straight through, untouched.
 // Bumped v1 → v2 when the app JS moved out of index.html into /app.js: the shell now MUST cache the
 // external script or an offline open would render an empty page.
-const CACHE = "jarvis-shell-v6";
-const SHELL = ["/", "/app.js", "/conversation.js", "/news.js", "/manifest.webmanifest", "/icon.svg", "/vendor/xterm/xterm.css", "/vendor/xterm/xterm.js", "/vendor/xterm/addon-fit.js", "/vendor/context/maplibre-gl.css", "/vendor/context/maplibre-gl.mjs", "/vendor/context/maplibre-gl-shared.mjs", "/vendor/context/maplibre-gl-worker.mjs", "/vendor/context/pmtiles.js"];
+const CACHE = "jarvis-shell-v7";
+const SHELL = ["/", "/app.js", "/file-downloads.js", "/conversation.js", "/news.js", "/manifest.webmanifest", "/icon.svg", "/vendor/xterm/xterm.css", "/vendor/xterm/xterm.js", "/vendor/xterm/addon-fit.js", "/vendor/context/maplibre-gl.css", "/vendor/context/maplibre-gl.mjs", "/vendor/context/maplibre-gl-shared.mjs", "/vendor/context/maplibre-gl-worker.mjs", "/vendor/context/pmtiles.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -56,7 +56,7 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;   // never touch cross-origin
-  if (url.pathname.startsWith("/pasted/")) return;    // user images: always live, never cached
+  if (url.pathname.startsWith("/pasted/") || url.pathname.startsWith("/downloads/")) return; // binaries must never replace the cached app shell
   // /ide/ era o VS Code da máquina (BRW-IDE-00 F4, removido em 2026-10-26). A regra FICA: o
   // network-first de navegação abaixo guarda a resposta como o "/" do Jarvis, e um favorito ou aba
   // antiga em /ide/<máquina>/ não pode trocar o app em cache pela resposta de uma rota que não existe.
@@ -70,7 +70,7 @@ self.addEventListener("fetch", (event) => {
   // app.js is the app CODE (the deploy artifact), not a static asset — same network-first-with-timeout
   // as the HTML so a normal online reload still ships the latest client, but a slow mobile link gets
   // the cached script instantly instead of hanging on the 287KB download.
-  if (url.pathname === "/app.js" || url.pathname === "/conversation.js" || url.pathname === "/news.js") {
+  if (url.pathname === "/app.js" || url.pathname === "/conversation.js" || url.pathname === "/news.js" || url.pathname === "/file-downloads.js") {
     event.respondWith(networkFirstWithTimeout(req, req));
     return;
   }

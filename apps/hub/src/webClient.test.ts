@@ -194,6 +194,7 @@ function loadClient(opts: { machine?: string; origin?: string; webviewServerUrl?
 
   // The epilogue is what makes the internals observable — app.js exports nothing by design.
   const src = readFileSync(fileURLToPath(new URL("../web/conversation.js", import.meta.url)), "utf8") +
+    "\n" + readFileSync(fileURLToPath(new URL("../web/file-downloads.js", import.meta.url)), "utf8") +
     "\nconst {createJarvisConversation, installJarvisVoiceDiagnostics} = window;\n" + readFileSync(APP_JS, "utf8") + `
 ;return {
   get currentMachine(){ return currentMachine; },
@@ -309,6 +310,32 @@ const MACHINES = [
   { id: "local", label: "Desktop", local: true, online: true, agents: ["claude-code"] },
   { id: "notebook-1", label: "Notebook", local: false, online: true, agents: ["claude-code"] },
 ];
+
+test("binary chat links download from the session's machine; unknown binaries do not repeat on refresh", async () => {
+  const client = loadClient();
+  const socket = await authenticate(client, MACHINES);
+  client.setSession("remote-session", "notebook-1");
+  function click(path: string) {
+    const anchor = client.makeEl("a");
+    anchor.getAttribute = (name: string) => name === "href" ? path : null;
+    anchor.closest = (selector: string) => selector === "a" ? anchor : null;
+    for (const listener of client.el("log")._on.click) listener({ target: anchor, preventDefault() {}, stopPropagation() {} });
+  }
+  click("/srv/build/app.apk");
+  let frames = socket.sent.filter((m) => m.t === "file_download");
+  assert.equal(frames.length, 1); assert.equal(frames[0].runnerId, "notebook-1");
+  assert.equal(frames[0].path, "/srv/build/app.apk");
+  socket.deliver({ t: "file_download_ready", reqId: frames[0].reqId, error: "test completed" });
+  click("/srv/build/unknown");
+  assert.equal(socket.sent.at(-1).t, "readfile");
+  const response = { t: "filecontent", runnerId: "notebook-1", path: "/srv/build/unknown", name: "unknown", binary: true, error: "arquivo binário", size: 99, mtimeMs: 1 };
+  socket.deliver(response); socket.deliver(response);
+  frames = socket.sent.filter((m) => m.t === "file_download");
+  assert.equal(frames.length, 2); assert.equal(frames[1].runnerId, "notebook-1");
+  socket.deliver({ t: "file_download_ready", reqId: frames[1].reqId, error: "test completed" });
+  click("/srv/source/main.ts:12");
+  assert.equal(socket.sent.at(-1).t, "readfile"); assert.equal(socket.sent.at(-1).path, "/srv/source/main.ts");
+});
 
 test("wake status distinguishes listener presence from active capture", () => {
   const client = loadClient();
