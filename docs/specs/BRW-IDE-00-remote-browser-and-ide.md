@@ -389,6 +389,12 @@ O screencast só liga com espectador.
   "Página" (ver `docs/file-explorer-and-review.md`), lido pela máquina do 🌐 via `readfile`; com a aba
   já aberta nesse endereço, uma faixa "Abrir no celular" oferece o mesmo. No computador o 🌐 segue
   navegando `file://` como antes.
+- **Adendo 2026-12-18 (computador)**: o "ajustar à tela" automático (uma vez por aba, reajustado no
+  resize do painel) passou a valer em QUALQUER largura — antes só em tela estreita, e no computador a
+  janela padrão do Chrome (~1264×701) ficava no meio do painel com borda preta. **Ctrl+roda** (e a
+  pinça do touchpad, que chega como wheel com `ctrlKey`) usa a mesma lupa local da pinça, ancorada no
+  cursor: 1,2× por clique da roda, proporcional na pinça; com zoom, a roda simples percorre a imagem
+  antes de rolar a página. Ctrl+roda não chega mais à página remota.
 
 ### 14.2 Desvios do esboço, com motivo
 

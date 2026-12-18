@@ -1553,8 +1553,11 @@
       brw.dims=d; brw.viewingPage=brw.pageId; tx({t:'browser_view',runnerId:brw.runnerId,pageId:brw.pageId,on:true,maxWidth:d.maxWidth,maxHeight:d.maxHeight}); }
     function brwUnview(){ if(brw.runnerId&&brw.viewingPage) tx({t:'browser_view',runnerId:brw.runnerId,pageId:brw.viewingPage,on:false}); brw.viewingPage=null; }
     function brwFitPayload(){ const r=BW.brwStage.getBoundingClientRect(); return { width:Math.max(200,Math.round(r.width||390)), height:Math.max(200,Math.round(r.height||700)), mobile:brwNarrow(), scale:Math.min(2,Math.max(1,window.devicePixelRatio||1)) }; }
-    // No celular a página "de desktop" (1280px) fica ilegível: ajusta o viewport à tela uma vez por aba.
-    function brwMaybeAutoFit(){ const p=brwPage(); if(!p||!brwNarrow()||p.viewport||brw.autoFit.has(p.pageId))return; brw.autoFit.add(p.pageId); brw.fitMine.add(p.pageId); tx({t:'browser_viewport',runnerId:brw.runnerId,pageId:p.pageId,...brwFitPayload()}); }
+    // Ajusta o viewport da aba à área do painel, uma vez por aba (o resize do painel reajusta, ver
+    // brwResizeObs). No celular a página "de desktop" (1280px) ficava ilegível; no computador a janela
+    // padrão do Chrome (~1264×701) ficava pequena no meio de um painel largo, com borda preta sobrando
+    // (2026-12-18). O 📱 desfaz. `mobile` segue a largura (brwFitPayload).
+    function brwMaybeAutoFit(){ const p=brwPage(); if(!p||p.viewport||brw.autoFit.has(p.pageId))return; brw.autoFit.add(p.pageId); brw.fitMine.add(p.pageId); tx({t:'browser_viewport',runnerId:brw.runnerId,pageId:p.pageId,...brwFitPayload()}); }
     function brwSelectPage(pageId,user){
       if(!pageId||!brw.runnerId)return; const changed=pageId!==brw.pageId; brw.pageId=pageId;
       if(user&&changed) tx({t:'browser_tab',runnerId:brw.runnerId,op:'activate',pageId});
@@ -1675,7 +1678,17 @@
       const pt=brwPoint(e); if(!pt)return; brwFlushMove();
       brwInput({kind:'mouse',type:'up',x:pt.x,y:pt.y,button:BRW_BTN[e.button]||'left',buttons:e.buttons,clickCount:brw.lastDown?brw.lastDown.count:1,modifiers:brwMods(e)});
     }
-    function brwWheel(e){ e.preventDefault(); const pt=brwPoint(e); if(!pt)return; if(brw.grab.on) brwMarksClear(); /* rolou: as marcas ficariam no lugar errado */ const k=e.deltaMode===1?40:e.deltaMode===2?800:1; brwQueueWheel(pt,e.deltaX*k,e.deltaY*k); }
+    function brwWheel(e){ e.preventDefault(); const pt=brwPoint(e); if(!pt)return; const k=e.deltaMode===1?40:e.deltaMode===2?800:1;
+      // Ctrl+roda — e a pinça do touchpad, que o navegador entrega como wheel com ctrlKey — amplia a
+      // imagem sob o cursor (mesma lupa da pinça do celular), em vez de chegar à página como rolagem.
+      // A pinça manda deltas pequenos e contínuos (zoom proporcional); o "clique" da roda do mouse
+      // manda saltos de ~100 — esses andam 1,2× por clique (proporcional seria 2,7× de uma vez).
+      if(e.ctrlKey){ const dy=e.deltaY*k; brwZoomAt(e.clientX,e.clientY,Math.abs(dy)>=40?(dy<0?1.2:1/1.2):Math.exp(-dy*0.01)); return; }
+      if(brw.grab.on) brwMarksClear(); /* rolou: as marcas ficariam no lugar errado */
+      let dx=e.deltaX*k, dy=e.deltaY*k;
+      // ampliado: a roda primeiro percorre a imagem; só o que sobra na borda rola a página
+      if(brwZ.s>1){ const left=brwZoomPan(-dx,-dy); dx=-left.dx; dy=-left.dy; if(Math.abs(dx)<0.5&&Math.abs(dy)<0.5)return; }
+      brwQueueWheel(pt,dx,dy); }
     // ---- pinça no celular (2026-12-14): amplia a IMAGEM da página, como o zoom de um browser de
     // celular numa página sem layout de celular. É só local (transform no canvas, nada vai à máquina):
     // brwPoint mede o canvas com getBoundingClientRect, que já inclui a escala, então o toque continua
@@ -1694,6 +1707,9 @@
     // o ponto da imagem que estava entre os dedos fica entre os dedos (zoom + arrasto com dois dedos)
     function brwPinchMove(){ if(!brwPinch)return; const m=brwPinchMid(), s=Math.min(BRW_ZMAX,Math.max(1,brwPinch.s0*m.d/brwPinch.d0));
       brwZ.s=s; brwZ.tx=m.x-brwPinch.px*s; brwZ.ty=m.y-brwPinch.py*s; brwZoomApply(); }
+    // zoom ancorado num ponto da tela (cursor do Ctrl+roda): o ponto da imagem sob ele não se move
+    function brwZoomAt(cx,cy,f){ if(!(f>0))return; const b=brwZoomBase(), x=cx-b.left, y=cy-b.top, px=(x-brwZ.tx)/brwZ.s, py=(y-brwZ.ty)/brwZ.s;
+      const s=Math.min(BRW_ZMAX,Math.max(1,brwZ.s*f)); brwZ.s=s; brwZ.tx=x-px*s; brwZ.ty=y-py*s; brwZoomApply(); }
     function brwZoomClear(){ brwPinch=null; brwPtrs.clear(); if(brwZ.s===1&&!brwZ.tx&&!brwZ.ty)return; brwZ.s=1; brwZ.tx=0; brwZ.ty=0; brwZoomApply(); }
     // arrasto de um dedo com zoom: devolve o que NÃO coube no passeio da lupa (vira rolagem da página)
     function brwZoomPan(dx,dy){ if(brwZ.s<=1)return {dx,dy}; const tx0=brwZ.tx, ty0=brwZ.ty; brwZ.tx+=dx; brwZ.ty+=dy; brwZoomApply(); return {dx:dx-(brwZ.tx-tx0), dy:dy-(brwZ.ty-ty0)}; }
