@@ -1143,6 +1143,9 @@
       .routine-actions > button { width:100%; }
     }
     .pop { max-height:calc(var(--safe-height) - 16px); }
+    /* Seletor aberto de DENTRO de uma janela (Configurações: pasta do Framework, das rotinas) ficava
+       atrás dela (popover 120 < modal 220) e o clique caía na janela. Acima do modal, abaixo do diálogo. */
+    #pop.pop-in-modal { z-index:calc(var(--z-modal) + 10); }
     /* file-tree (Orca #1): linhas com indentação por profundidade, ícone pasta/arquivo, hover. */
     #treeBody .trow { display:flex; align-items:center; gap:6px; padding:4px 6px; border-radius:7px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     #treeBody .trow:hover { background:#ffffff0d; }
@@ -3410,7 +3413,7 @@
               <div class="mut" style="font-size:12px;margin-bottom:8px">Escolha uma fonte. Tudo passa por <b>prévia</b> (scan de segurança + diff + custo de token) — <b>nada é escrito sem a sua confirmação</b>.</div>
               <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
                 <button id="fwSeed" class="ghost" type="button">Pacote base</button>
-                <button id="fwImport" class="ghost" type="button">Desta máquina</button>
+                <button id="fwImport" class="ghost" type="button" title="Copia o CLAUDE.md / AGENTS.md / GEMINI.md globais do computador do Hub">Instruções globais do Hub</button>
                 <input type="file" id="fwZip" accept=".zip,application/zip" style="display:none">
                 <button id="fwZipBtn" class="ghost" type="button">Subir .zip…</button>
               </div>
@@ -3419,11 +3422,12 @@
                 <button id="fwGhBtn" class="ghost" type="button">Baixar do GitHub</button>
               </div>
               <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px">
-                <input id="fwDir" placeholder="C:\Users\voce\Workspace\meu-framework (pasta nesta máquina)" autocomplete="off" style="flex:1;min-width:180px">
+                <input id="fwDir" placeholder="C:\Users\voce\Workspace\meu-framework (pasta no computador do Hub)" autocomplete="off" style="flex:1;min-width:180px">
+                <button id="fwDirPick" class="ghost" type="button" title="Navegar pelas pastas do computador do Hub">Escolher pasta…</button>
                 <button id="fwDirBtn" class="ghost" type="button">Importar da pasta</button>
               </div>
-              <div class="mut" style="font-size:11.5px;margin-top:4px">A pasta é lida <b>nesta máquina</b> e passa pela mesma prévia do zip. É o caminho para um framework que não está no GitHub — e para importar <b>um pacote por vez</b> de um repositório que tem vários (aponte para a subpasta).</div>
-              <div class="mut" style="font-size:11.5px;margin-top:4px"><b>Pacote base</b>: conjunto pronto (review, pesquisa, segurança, digest…). <b>Desta máquina</b>: copia CLAUDE.md/AGENTS.md/GEMINI.md desta máquina.</div>
+              <div class="mut" style="font-size:11.5px;margin-top:4px">A pasta é lida no <b>computador do Hub</b> (<b id="fwHubHost">servidor</b>) — não no aparelho em que você está — e passa pela mesma prévia do zip. É o caminho para um framework que não está no GitHub — e para importar <b>um pacote por vez</b> de um repositório que tem vários (aponte para a subpasta).</div>
+              <div class="mut" style="font-size:11.5px;margin-top:4px"><b>Pacote base</b>: conjunto pronto (review, pesquisa, segurança, digest…). <b>Instruções globais do Hub</b>: copia o CLAUDE.md/AGENTS.md/GEMINI.md globais do computador do Hub (não é uma pasta de framework).</div>
               <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px;border-top:1px solid #ffffff14;padding-top:8px">
                 <span class="mut" style="font-size:11.5px;flex:1;min-width:180px">Vai montar um framework do zero? Baixe o <b>modelo</b>: um pacote válido e comentado (manifesto, skill, comando, fluxo) — copiar e editar é mais rápido que ler a especificação.</span>
                 <button id="fwTplBtn" class="ghost" type="button" style="font-size:11px;padding:2px 8px">Baixar modelo</button>

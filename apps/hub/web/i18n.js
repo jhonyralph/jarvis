@@ -61,8 +61,10 @@
       var idx = order.indexOf(Number(n));
       var v = idx >= 0 ? captures[idx] : "";
       // A lacuna pode ser outra frase do catálogo (ex.: "Erro: {0}" com {0} vindo do servidor).
-      var t = depth < 2 ? translateCore(v, lang, compiled, depth + 1) : null;
-      return t === null ? v : t;
+      // A lacuna pode trazer espaço nas pontas (" Encontrado: x."): traduz o miolo e devolve o espaço.
+      var sp = /^(\s*)([\s\S]*?)(\s*)$/.exec(v);
+      var t = depth < 2 && sp[2] ? translateCore(sp[2], lang, compiled, depth + 1) : null;
+      return t === null ? v : sp[1] + t + sp[3];
     });
   }
 

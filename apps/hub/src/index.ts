@@ -10647,11 +10647,19 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       try {
         const dir = String(msg.path).trim();
         if (!dir) throw new Error("informe o caminho da pasta");
+        // A pasta é do computador do HUB: nomeá-lo no erro desfaz o engano mais comum (caminho do
+        // celular/outro PC digitado aqui).
+        if (!existsSync(dir)) throw new Error(`a pasta não existe no computador do Hub (${hostname()}): ${dir}`);
         const read = readPackDir(dir);
         const { files, skipped, outOfScope, outOfScopeSample, manifest, mapped, excluded } = extractFrameworkFiles(read.entries);
         const allSkipped = [...read.skipped, ...skipped];
         if (outOfScope) allSkipped.push(`${outOfScope} arquivo(s) fora do escopo do framework (esperado skills/, commands/, flows/, reference/ ou instructions.md): ${outOfScopeSample.join(", ")}${outOfScope > outOfScopeSample.length ? ", …" : ""}`);
-        if (!files.length) throw new Error(`nenhum arquivo de framework encontrado em ${dir} (esperado commands/…, skills/… ou instructions.md, ou um jarvis.pack.json com projeção)`);
+        if (!files.length) {
+          // Mostra o que HÁ na pasta: quase sempre é a pasta errada (um nível acima/abaixo do pacote).
+          let found = "";
+          try { const names = readdirSync(dir).slice(0, 12); found = names.length ? ` Encontrado: ${names.join(", ")}${readdirSync(dir).length > names.length ? ", …" : ""}.` : " A pasta está vazia."; } catch { /* sem listagem, só a mensagem base */ }
+          throw new Error(`nenhum arquivo de framework encontrado em ${dir} (esperado commands/…, skills/…, flows/…, reference/… ou instructions.md, ou um jarvis.pack.json com projeção).${found}`);
+        }
         const current = readCanonicalFramework(frameworkRoot()).files;
         const preview = buildImportPreview(files, allSkipped, current, manifest, { mapped, excluded });
         sweepPendingImports();

@@ -19,6 +19,7 @@ const C = compile({
   "Falha: {0}": ["Failure: {0}", "Fallo: {0}"],
   "{0}{1}": ["{0}{1}", "{0}{1}"],
   "há {0} min": ["{0} min ago", "hace {0} min"],
+  "Nada aqui.{0}": ["Nothing here.{0}", "Nada aquí.{0}"],
   "+ {0} indisponíveis (mostrar)": ["+ {0} unavailable (show)", "+ {0} no disponibles (mostrar)"],
 });
 
@@ -71,4 +72,8 @@ test("frases coladas e partes com · são traduzidas pedaço a pedaço", () => {
 test("seta ou ícone no fim também passa", () => {
   assert.equal(translate("Salvar →", "en", C), "Save →");
   assert.equal(translate("Salvar ▾", "es", C), "Guardar ▾");
+});
+
+test("lacuna com espaço nas pontas ainda é traduzida por dentro", () => {
+  assert.equal(translate("Nada aqui. Erro: máquina offline", "en", C), "Nothing here. Error: machine offline");
 });
