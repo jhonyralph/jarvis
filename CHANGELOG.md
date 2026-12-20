@@ -1,3 +1,10 @@
+## [0.69.1](https://github.com/jhonyralph/jarvis/compare/v0.69.0...v0.69.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **framework:** escolher a pasta do import no computador do Hub + textos e erro mais claros ([96d4802](https://github.com/jhonyralph/jarvis/commit/96d48026433857c45cd9e74a33209c542927ce26))
+
 # [0.69.0](https://github.com/jhonyralph/jarvis/compare/v0.68.0...v0.69.0) (2026-12-20)
 
 
