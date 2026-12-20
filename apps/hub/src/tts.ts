@@ -14,6 +14,7 @@ import { createInterface, Interface } from "node:readline";
 import { log } from "./logger.js";
 import { pythonBin } from "./python.js";
 import { voiceDeadline } from "./voiceDeadline.js";
+import { providerFetch } from "./providerFetch.js";
 
 const SERVICE = fileURLToPath(new URL("../../../services/voice/piper_service.py", import.meta.url));
 const VOICES = join(homedir(), ".jarvis", "voices");
@@ -539,7 +540,7 @@ async function synthesizeOpenAi(text: string, voice: string): Promise<Buffer> {
   const profile = openAiProfile(voice);
   if (!profile) throw new Error(`voz OpenAI desconhecida: ${voice}`);
   if (!CLOUD_TTS_READY) throw new Error("OPENAI_API_KEY nao configurada para OpenAI TTS (ou defina JARVIS_TTS_URL)");
-  const response = await fetch(CLOUD_TTS_URL, {
+  const response = await providerFetch("OpenAI TTS", CLOUD_TTS_URL, {
     signal: AbortSignal.timeout(12_000),
     method: "POST",
     headers: {
