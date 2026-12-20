@@ -1,3 +1,11 @@
+## [0.69.5](https://github.com/jhonyralph/jarvis/compare/v0.69.4...v0.69.5) (2026-12-20)
+
+
+### Bug Fixes
+
+* **hub:** erro de rede do provedor mostra a causa real (certificado, DNS, timeout) ([08fb294](https://github.com/jhonyralph/jarvis/commit/08fb294cbc8a034da526945ad8351e20d05fdf47))
+* **live:** GPT-Live não fica preso em "já existe uma conexão" ([a391aa9](https://github.com/jhonyralph/jarvis/commit/a391aa98f1340f5a9dcd9ece97d52f64df6b8860))
+
 ## [0.69.4](https://github.com/jhonyralph/jarvis/compare/v0.69.3...v0.69.4) (2026-12-20)
 
 
