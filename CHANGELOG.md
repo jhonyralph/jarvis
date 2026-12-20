@@ -1,3 +1,15 @@
+# [0.68.0](https://github.com/jhonyralph/jarvis/compare/v0.67.0...v0.68.0) (2026-12-20)
+
+
+### Bug Fixes
+
+* **hub:** browser remoto ocupa o painel no computador + zoom por Ctrl+roda/pinça do touchpad ([6573e6c](https://github.com/jhonyralph/jarvis/commit/6573e6cf5b20815bc94efcac30d5bcd138412344))
+
+
+### Features
+
+* **i18n:** aplicação inteira em inglês e espanhol (tela, push, desktop e celular) ([e77baf5](https://github.com/jhonyralph/jarvis/commit/e77baf55f8d755f071e795c4f0402340b5388ee4))
+
 # [0.67.0](https://github.com/jhonyralph/jarvis/compare/v0.66.0...v0.67.0) (2026-12-17)
 
 
