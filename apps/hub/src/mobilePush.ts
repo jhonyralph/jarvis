@@ -66,7 +66,12 @@ function b64url(x: string | Buffer): string {
   return Buffer.from(x).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/** Traduz título/corpo para o idioma do aparelho (o Hub injeta; padrão = sem tradução). */
+export type PushLocalizer = (deviceId: string | undefined, text: string) => string;
+
 export class MobilePush {
+  private localize: PushLocalizer = (_d, text) => text;
+  setLocalizer(fn: PushLocalizer): void { this.localize = fn; }
   private file: string;
   private tokens: MobileToken[] = [];
   private sa?: { client_email: string; private_key: string; project_id: string };
@@ -179,7 +184,7 @@ export class MobilePush {
       const message = {
         message: {
           token: t.token,
-          notification: { title: payload.title, body: payload.body },
+          notification: { title: this.localize(t.deviceId, payload.title), body: this.localize(t.deviceId, payload.body) },
           data: { tag: payload.tag, kind: payload.kind, sid: payload.sid || "", url: payload.url || "" },
           android: { notification: { tag: payload.tag } },
         },

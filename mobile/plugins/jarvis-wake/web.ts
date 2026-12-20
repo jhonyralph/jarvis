@@ -1,5 +1,5 @@
 import { WebPlugin } from "@capacitor/core";
-import type { JarvisWakePlugin } from "./definitions";
+import type { JarvisNativeLanguage, JarvisWakePlugin } from "./definitions";
 
 /**
  * Browser / no-native fallback. A plain web context can't run the native wake listener, so this is a
@@ -24,6 +24,9 @@ export class JarvisWakeWeb extends WebPlugin implements JarvisWakePlugin {
   }
   async setHubOrigin(_options: { url: string }): Promise<void> {
     /* no-op on web */
+  }
+  async setLanguage(_options: { lang: JarvisNativeLanguage }): Promise<void> {
+    /* no-op on web: there is no native text to translate */
   }
   async start(_options?: { keyword?: string; mode?: "disabled" | "foreground" }): Promise<void> {
     /* no-op on web */

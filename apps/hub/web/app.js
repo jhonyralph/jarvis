@@ -748,6 +748,16 @@
     Object.assign(I18N.en,{hWake:'The Hub remains the voice gateway and router. The selected listener receives one lease; Android foreground uses the same ownership control.',hWakeLocked:'With the app open and authorized, Android uses the native Jarvis model and sends the request audio to the Hub. Minimizing, locking or losing the lease stops listening.',helpWakeLockedTitle:'Phone trigger',wakeAndroidHubOnly:'Android: the current APK detects Jarvis locally while the app is open and leased; requests go to the Hub',wakeAndroidForeground:'Jarvis (app open)',wakeAndroidBackground:'background not used'});
     Object.assign(I18N.es,{hWake:'El Hub sigue siendo la puerta de voz y el router. El listener seleccionado recibe un único lease; Android en primer plano usa el mismo control.',hWakeLocked:'Con la app abierta y autorizada, Android usa el modelo nativo Jarvis y envía el audio al Hub. Al minimizar, bloquear o perder el lease, la escucha se detiene.',helpWakeLockedTitle:'Activador del teléfono',wakeAndroidHubOnly:'Android: el APK actual detecta Jarvis con la app abierta y con lease; los pedidos van al Hub',wakeAndroidForeground:'Jarvis (app abierta)',wakeAndroidBackground:'segundo plano no usado'});
     let lang = cfg.lang || (navigator.language||'pt').slice(0,2); if(!I18N[lang]) lang='pt';
+    // Tradução da aplicação inteira (i18n.js + i18n-catalog.js): o que não está na tabela I18N — texto
+    // escrito direto no código e mensagens do Hub — é traduzido na hora em que aparece. O CONTEÚDO
+    // (mensagens, texto das IAs, arquivos, terminal) fica de fora: segue o idioma da conversa.
+    const I18N_CONTENT='.msg.me,.strtext,.msg.bot>div:not([class]),.tdetail,.tdiff,.dline,.satitle,.askq,.askopt,.searchcard-title,.searchcard-body,.shit-title,.shit-snip,.summary-result-body,.errsummary,.errdetail,.conversation-log p,.conversation-task strong,.conversation-task p,#fileBody,#fileName,#xpandBody,#fileEditor,.cm-editor,#termBody,.xterm,.brwtab .tlbl,#brwDialog span.msg,#brwGrabList .sel,#brwGrabList .txt,.news-story,.news-sources,.mermaid,.katex,.mdview,.pageview', I18N_CONTENT_CHROME='.codeacts,.mdtable-actions';
+    const uiLocale=()=>({pt:'pt-BR',en:'en-US',es:'es-ES'})[lang]||'pt-BR';
+    document.documentElement.lang=uiLocale();
+    try{ if(window.JarvisI18n&&window.JarvisI18n.dom) window.JarvisI18n.dom.start(window.JARVIS_I18N_CATALOG||{},{lang,exclude:I18N_CONTENT,include:I18N_CONTENT_CHROME}); }catch(e){ console.warn('[i18n]',e); }
+    // Os shells nativos traduzem o PRÓPRIO texto (notificação do serviço, canal, bandeja, menus, janelas), que a página não alcança: avisa o idioma a cada troca e na abertura. App/desktop antigo sem o método rejeita — engolido, o texto nativo só continua em português.
+    function nativeSetLanguage(l){ const P=(window.Capacitor&&window.Capacitor.Plugins)||{}; for(const plug of [P.JarvisWake,P.JarvisLive]){ try{ if(plug&&typeof plug.setLanguage==='function') Promise.resolve(plug.setLanguage({lang:l})).catch(()=>{}); }catch(e){} } try{ const J=window.jarvis; if(J&&typeof J.setLanguage==='function') Promise.resolve(J.setLanguage(l)).catch(()=>{}); }catch(e){} }
+    nativeSetLanguage(lang);
     const t = k => (I18N[lang]&&I18N[lang][k]) || I18N.pt[k] || k;
     Object.assign(I18N.pt,{hAi:'Agrupa agente, modelo e esforço da IA para a próxima mensagem.'});
     Object.assign(I18N.en,{hAi:'Groups AI agent, model and effort for the next message.'});
@@ -826,7 +836,7 @@
       updateSettingsHelpButton(settingsCurrentPanel());
     }
     function applyI18n(){ document.querySelectorAll('[data-i18n]').forEach(el=>{ el.textContent=t(el.dataset.i18n); }); document.querySelectorAll('[data-i18n-ph]').forEach(el=>{ el.placeholder=t(el.dataset.i18nPh); }); document.querySelectorAll('[data-i18n-title]').forEach(el=>{ el.title=t(el.dataset.i18nTitle); }); document.querySelectorAll('[data-i18n-aria]').forEach(el=>{ el.setAttribute('aria-label',t(el.dataset.i18nAria)); }); installHelp(); }
-    function setLang(l){ if(!I18N[l])return; lang=l; cfg.lang=l; saveCfg(); applyI18n(); if(typeof refreshComposer==='function') refreshComposer(); if(typeof renderVoiceCatalog==='function') renderVoiceCatalog(); if(typeof personalSourceTypeUi==='function')personalSourceTypeUi(); if(typeof renderPersonalSourceEnvironment==='function')renderPersonalSourceEnvironment(); if(typeof renderPersonalState==='function'&&personalState)renderPersonalState(); if(typeof renderPersonalTurnSuggestionForCurrent==='function')renderPersonalTurnSuggestionForCurrent(true); }
+    function setLang(l){ if(!I18N[l])return; lang=l; cfg.lang=l; saveCfg(); document.documentElement.lang=uiLocale(); applyI18n(); try{ window.JarvisI18n&&window.JarvisI18n.dom&&window.JarvisI18n.dom.setLang(l); }catch(e){} if(typeof tx==='function') tx({t:'set_lang',lang:l}); nativeSetLanguage(l); if(typeof refreshComposer==='function') refreshComposer(); if(typeof renderVoiceCatalog==='function') renderVoiceCatalog(); if(typeof personalSourceTypeUi==='function')personalSourceTypeUi(); if(typeof renderPersonalSourceEnvironment==='function')renderPersonalSourceEnvironment(); if(typeof renderPersonalState==='function'&&personalState)renderPersonalState(); if(typeof renderPersonalTurnSuggestionForCurrent==='function')renderPersonalTurnSuggestionForCurrent(true); }
     applyI18n();
 
     // ---------- markdown ----------
@@ -3383,7 +3393,7 @@
     function planRemaining(w){ return Math.min(100,Math.max(0,Math.round(Number.isFinite(Number(w?.remainingPct))?Number(w.remainingPct):(100-planUsed(w))))); }
     function planPctText(w){ return `${planUsed(w)}% usado · ${planRemaining(w)}% restante`; }
     function pctBar(w){ const p=planUsed(w), col=p>=90?'#f43f5e':p>=70?'#f59e0b':'#22c55e';
-      return `<div style="background:#ffffff14;border-radius:5px;height:7px;overflow:hidden;margin-top:2px"><div style="width:${p}%;height:100%;background:${col}"></div></div><div class="mut" style="font-size:10.5px">${planPctText(w)}${w?.resetsAt?' · reseta '+new Date(w.resetsAt).toLocaleString('pt-BR',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}):''}</div>`; }
+      return `<div style="background:#ffffff14;border-radius:5px;height:7px;overflow:hidden;margin-top:2px"><div style="width:${p}%;height:100%;background:${col}"></div></div><div class="mut" style="font-size:10.5px">${planPctText(w)}${w?.resetsAt?' · reseta '+new Date(w.resetsAt).toLocaleString(uiLocale(),{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}):''}</div>`; }
     function renderFleet(m){ if(!E.fleetBody)return; const T=m.totals||{}; const mm=m.machines||[]; let h='';
       const agLabel=a=>({'claude-code':'Claude','codex':'Codex','gemini':'Gemini','cursor':'Cursor','copilot':'Copilot','opencode':'OpenCode','cline':'Cline','qwen':'Qwen','continue':'Continue','kiro':'Kiro','antigravity':'Antigravity','aider':'Aider','legacy-unattributed':'Legado não atribuído','unknown':'Legado não atribuído','remote-unknown':'Remoto não atribuído','outro':'Outros'})[a]||a;
       h+='<div class="sec" style="margin:0 0 4px">Configuração nas máquinas</div>';
@@ -3616,7 +3626,7 @@
       var Bio=P.NativeBiometric;
       if(Bio){
         N.biometricAvailable=async function(){ try{ var r=await Bio.isAvailable(); return !!(r&&r.isAvailable); }catch(e){ return false; } };
-        N.unlock=async function(){ try{ await Bio.verifyIdentity({reason:'Desbloquear o Jarvis',title:'Jarvis',subtitle:'Confirme sua identidade',description:''}); return true; }catch(e){ return false; } };
+        N.unlock=async function(){ try{ const T=x=>(window.JarvisI18n&&window.JarvisI18n.dom)?window.JarvisI18n.dom.t(x):x; await Bio.verifyIdentity({reason:T('Desbloquear o Jarvis'),title:'Jarvis',subtitle:T('Confirme sua identidade'),description:''}); return true; }catch(e){ return false; } };
       }
       // ---- share OUT (@capacitor/share) ----
       if(P.Share){ N.share=async function(text,title){ try{ await P.Share.share({title:title||'Jarvis',text:text||''}); return true; }catch(e){ return false; } }; }
@@ -4028,7 +4038,7 @@
         o.innerHTML='🤖 '+esc(c.label||c.name)+(c.name===currentAgent?'<span class="r">atual</span>':(!ok?'<span class="r">indisponível</span>':(state?'<span class="r">'+esc(state)+'</span>':'')));
         if(ok) o.onclick=()=>{ closePop(); if(currentSession==null){ cfg.agent=c.name; currentAgent=c.name; saveCfg(); syncModelEffort(); return; } const prev=currentAgent, np=Object.assign({},pref,{agent:c.name}); sessionPrefs[prefKey]=np; saveSessionPrefs(); currentAgent=c.name; sessDeclModel=null; sessDeclEffort=null; syncModelEffort(); if(c.name!==prev) tx({t:'configure',sessionId:currentSession,agent:c.name}); else renderControls(); };
         p.appendChild(o); });
-      if(hidden.length&&!agentPopShowAll){ const t=document.createElement('div'); t.className='opt mut'; t.style.fontSize='12px'; t.textContent='+ '+hidden.length+' indisponíve'+(hidden.length>1?'is':'l')+' (mostrar)'; t.onclick=()=>{ agentPopShowAll=true; buildAgentPop(p); }; p.appendChild(t); } }
+      if(hidden.length&&!agentPopShowAll){ const t=document.createElement('div'); t.className='opt mut'; t.style.fontSize='12px'; t.textContent=hidden.length>1?`+ ${hidden.length} indisponíveis (mostrar)`:'+ 1 indisponível (mostrar)'; t.onclick=()=>{ agentPopShowAll=true; buildAgentPop(p); }; p.appendChild(t); } }
 
     function buildModelPop(p){ const c=capsFor(currentAgent), control=modelControlOf(c), prefKey=sessionStateKey(currentSession,currentSessionRunner), defaultScope=currentSession==null; p.appendChild(ph(defaultScope?'Modelo padrão':'Modelo'));
       // Sincronizar (dono): rebusca o catálogo de TODAS as IAs (a atual primeiro) e realoca modelos
@@ -5229,7 +5239,7 @@
     let fwProbOpen=false, fwSrcOpen=false;
     // Registro visível "O que foi feito": cada ação anota início e resultado, e um watchdog avisa quando
     // o Hub não responde (Hub desatualizado — as ações novas só existem após reiniciar o Hub).
-    function fwLog(html,color){ if(!E.fwLog) return; if(!fwLogSeeded){ E.fwLog.innerHTML=''; fwLogSeeded=true; } const line=document.createElement('div'); line.style.cssText='margin:2px 0'; const ts=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); line.innerHTML='<span class="mut" style="font-size:10.5px">'+ts+'</span> <span'+(color?(' style="color:'+color+'"'):'')+'>'+html+'</span>'; E.fwLog.insertBefore(line,E.fwLog.firstChild); while(E.fwLog.childNodes.length>30) E.fwLog.removeChild(E.fwLog.lastChild); }
+    function fwLog(html,color){ if(!E.fwLog) return; if(!fwLogSeeded){ E.fwLog.innerHTML=''; fwLogSeeded=true; } const line=document.createElement('div'); line.style.cssText='margin:2px 0'; const ts=new Date().toLocaleTimeString(uiLocale(),{hour:'2-digit',minute:'2-digit',second:'2-digit'}); line.innerHTML='<span class="mut" style="font-size:10.5px">'+ts+'</span> <span'+(color?(' style="color:'+color+'"'):'')+'>'+html+'</span>'; E.fwLog.insertBefore(line,E.fwLog.firstChild); while(E.fwLog.childNodes.length>30) E.fwLog.removeChild(E.fwLog.lastChild); }
     // Enquanto uma ação está em andamento, TRAVA os botões (feedback claro de "executando" + impede
     // reenvio/spam). fwArrived() é o ponto único que TODA resposta do framework chama → destrava lá;
     // o watchdog também destrava ao desistir (senão o botão ficava clicável e sem feedback).
@@ -5516,7 +5526,7 @@
     };
     if(E.setFastMode) E.setFastMode.onchange=()=>{ setFastCheckbox(E.setFastMode,E.setAgent.value,E.setFastMode.checked); cfg.fastMode=checkedFast(E.setFastMode); saveCfg(); syncModelEffort(); };
     // IA secundária (fallback de limite/crédito) — owner.
-    const fbFmt=(ms)=>{ try{ return new Date(ms).toLocaleString('pt-BR',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}); }catch(e){ return ''; } };
+    const fbFmt=(ms)=>{ try{ return new Date(ms).toLocaleString(uiLocale(),{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}); }catch(e){ return ''; } };
     function fillFallbackModels(agent,model,effort){ const c=capsFor(agent), ms=selectableModels(c); const m=(model&&ms.some(x=>x.id===model)&&model)||(ms.some(x=>x.id===c.defaultModel)&&c.defaultModel)||(ms[0]||{}).id||''; fillSel(E.fallbackModel,modelControlOf(c)==='per_turn'?ms:[],m); fillEfforts(E.fallbackEffort,agent,E.fallbackModel.value,effort); }
     function renderFallback(m){ const cfg=m.cfg||{}; const agentList=(caps||[]).map(c=>({id:c.name,label:c.label||c.name})); fillSel(E.fallbackAgent,agentList,cfg.agent||''); fillFallbackModels(cfg.agent||E.fallbackAgent.value,cfg.model,cfg.effort); if(E.fallbackEnabled)E.fallbackEnabled.checked=!!cfg.enabled;
       const blocks=m.blocks||[]; E.fallbackBlocks.innerHTML=blocks.length?('<div style="margin-bottom:2px">Sem crédito agora (usando a secundária):</div>'+blocks.map(b=>'<div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-top:2px"><span>⚠ '+esc(b.agent)+' — até '+fbFmt(b.blockedUntil)+'</span><button class="ghost fb-clear" data-agent="'+esc(b.agent)+'" type="button" style="font-size:11px;padding:2px 8px">Tentar agora</button></div>').join('')):''; }
@@ -5711,7 +5721,7 @@
         const icon=m.state==='ok'||m.state==='verified'?'✓':m.state==='fail'||m.state==='blocked'?'✗':m.state==='queued'?'◷':'⏳';
         // Tentativas + horário transformam "falhou" em "está em loop" — que é outra decisão.
         const repeticao=m.failures>1?(' · '+m.failures+' tentativas'):'';
-        const quando=m.at?(' · '+new Date(m.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})):'';
+        const quando=m.at?(' · '+new Date(m.at).toLocaleTimeString(uiLocale(),{hour:'2-digit',minute:'2-digit'})):'';
         d.innerHTML='<span>'+icon+'</span><span class="nm">'+esc(m.label||id)+'</span>'+(m.why?'<span class="why">'+esc(m.why+repeticao+quando)+'</span>':'');
         // O RASTRO do updater é o que identifica a causa (foi ele que mostrou o `git` sem argumentos).
         // Fica atrás de um clique porque são 1500 caracteres, mas existir na tela é o que importa.
@@ -5821,7 +5831,7 @@
     // (avatar + título + agente·modelo) e linhas ícone/rótulo/valor, badges de estado e ID em mono.
     function relTimeLabel(ts){ if(!ts)return ''; const d=Math.max(0,Date.now()-ts), min=60000,h=3600000,day=86400000;
       if(d<min)return 'agora mesmo'; if(d<h)return 'há '+Math.floor(d/min)+' min'; if(d<day)return 'há '+Math.floor(d/h)+' h';
-      const dd=Math.floor(d/day); if(dd<7)return 'há '+dd+' dia'+(dd>1?'s':''); return new Date(ts).toLocaleDateString('pt-BR'); }
+      const dd=Math.floor(d/day); if(dd<7)return 'há '+dd+' dia'+(dd>1?'s':''); return new Date(ts).toLocaleDateString(uiLocale()); }
     function sessionInfoRows(){ const rows=[], add=(ic,k,v,extra)=>{ if(v!=null&&v!=='') rows.push(Object.assign({ic,k,v},extra||{})); };
       const cap=(caps||[]).find(c=>c.name===currentAgent); add('🤖','Agente',(cap&&(cap.label||cap.name))||currentAgent);
       const model=curModel||sessDeclModel; add('🧠','Modelo', model?modelLabel(currentAgent,model):'Automático');
@@ -5829,7 +5839,7 @@
       if(curFastMode) add('⚡','Modo rápido','Ligado');
       const runner=currentSessionRunner||selectedRunner(); if((machines&&machines.length>1)||(runner&&runner!=='local')) add('🖥️','Máquina', machineLabel(runner));
       if(curCwd) add('📁','Pasta', projectLabelOf(curCwd), {sub:curCwd});
-      const s=(sessions||[]).find(x=>x.id===currentSession); if(s&&s.updatedAt) add('🕑','Atualizada', relTimeLabel(s.updatedAt), {sub:new Date(s.updatedAt).toLocaleString('pt-BR')});
+      const s=(sessions||[]).find(x=>x.id===currentSession); if(s&&s.updatedAt) add('🕑','Atualizada', relTimeLabel(s.updatedAt), {sub:new Date(s.updatedAt).toLocaleString(uiLocale())});
       const badges=[]; if(curNative)badges.push({t:'nativa'}); if(currentSession)badges.push({t:curStarted?'em andamento':'nova',soft:true}); if(badges.length) add('⚑','Estado', badges);
       if(currentSession) add('🔑','ID', currentSession, {mono:true});
       return rows; }
@@ -6114,7 +6124,7 @@
         if(workTranscriptCursor.get(n.executionId))E.workDetailBody.insertAdjacentHTML('beforeend','<button type="button" class="ghost" data-transcript-more style="width:100%;margin-top:8px">Carregar mais</button>');
         bindWorkDetail(n,events); scheduleAutoPager(maybeAutoMoreWorkDetail); return; }
       else if(workTab==='transcript'){ const level=cap.transcript||'none'; h+=`<div class="worknotice">Mensagens publicadas pelo adapter: <b>${esc(level)}</b>. O painel nunca apresenta raciocínio privado.</div>`; if(n.prompt)h+=`<div class="worksection">Instrução delegada</div><div class="workevent"><div class="wetext">${esc(String(n.prompt))}</div></div>`; const transcript=events.filter(e=>e.kind==='message'||e.kind==='summary'||(e.kind==='thinking'&&e.published)); h+=transcript.length?transcript.map(workEventHtml).join(''):`<div class="workempty"><span class="weicon">💬</span><span>${level==='none'?'Este adapter não fornece mensagens publicáveis.':'Nenhuma mensagem publicada ainda.'}</span></div>`; if(workTranscriptCursor.get(n.executionId))h+='<button type="button" class="ghost" data-transcript-more style="width:100%;margin-top:8px">Carregar mais mensagens</button>'; }
-      else if(workTab==='files'){ const arts=events.filter(e=>e.kind==='artifact'&&e.artifact).map(e=>e.artifact), conflicts=workArtifactConflicts(n); if(conflicts.size)h+=`<div class="worknotice"><b>Possível conflito:</b> ${conflicts.size} arquivo${conflicts.size===1?' aparece':'s aparecem'} em mais de um descendente. Confira os worktrees antes de integrar.</div>`; h+=arts.length?arts.map(a=>{const path=workArtifactPath(n,a),disabled=!path||a.redacted,key=String(a.relativePath||'').replace(/\\/g,'/').toLowerCase(),conflict=conflicts.has(key),counts=(a.adds||a.dels)?`<span class="fadd">+${workNum(a.adds)}</span><span class="fdel">-${workNum(a.dels)}</span>`:'';return `<button type="button" class="workfile" data-artifact="${esc(String(a.artifactId||''))}" ${disabled?`disabled title="${a.redacted?'Conteúdo redigido pelo provider':'O provider publicou somente metadados'}"`:''}><span>${a.kind==='diff'?'±':'📄'}</span><span class="wfname">${esc(String(a.name||a.relativePath||'arquivo'))}</span>${counts}<span class="wfmeta">${conflict?'⚠ conflito · ':''}${a.redacted?'redigido':a.size?kfmt(a.size):a.kind||''}</span></button>`;}).join(''):`<div class="workempty"><span class="weicon">📄</span><span>${cap.files==='none'?'Este adapter não publica arquivos.':'Nenhum arquivo atribuído a este trabalho.'}</span></div>`; }
+      else if(workTab==='files'){ const arts=events.filter(e=>e.kind==='artifact'&&e.artifact).map(e=>e.artifact), conflicts=workArtifactConflicts(n); if(conflicts.size)h+=`<div class="worknotice"><b>Possível conflito:</b> ${conflicts.size===1?'1 arquivo aparece':`${conflicts.size} arquivos aparecem`} em mais de um descendente. Confira os worktrees antes de integrar.</div>`; h+=arts.length?arts.map(a=>{const path=workArtifactPath(n,a),disabled=!path||a.redacted,key=String(a.relativePath||'').replace(/\\/g,'/').toLowerCase(),conflict=conflicts.has(key),counts=(a.adds||a.dels)?`<span class="fadd">+${workNum(a.adds)}</span><span class="fdel">-${workNum(a.dels)}</span>`:'';return `<button type="button" class="workfile" data-artifact="${esc(String(a.artifactId||''))}" ${disabled?`disabled title="${a.redacted?'Conteúdo redigido pelo provider':'O provider publicou somente metadados'}"`:''}><span>${a.kind==='diff'?'±':'📄'}</span><span class="wfname">${esc(String(a.name||a.relativePath||'arquivo'))}</span>${counts}<span class="wfmeta">${conflict?'⚠ conflito · ':''}${a.redacted?'redigido':a.size?kfmt(a.size):a.kind||''}</span></button>`;}).join(''):`<div class="workempty"><span class="weicon">📄</span><span>${cap.files==='none'?'Este adapter não publica arquivos.':'Nenhum arquivo atribuído a este trabalho.'}</span></div>`; }
       else { const row=(k,v)=>v!=null&&v!==''?`<div class="workevent"><div class="wetop"><b>${k}</b></div><div class="wetext">${esc(String(v))}</div></div>`:''; h+=workMetricsHtml(n)+row('IA',n.agent)+row('Modelo',n.model)+row('Esforço',n.effort)+row('Máquina',n.runnerId)+row('Sessão',n.sessionId)+row('Origem',n.origin)+row('Certificação',n.certification)+row('Aquisição',n.acquisitionSurface)+row('Dependências',(n.dependsOn||[]).join(', '))+row('Workspace isolado',cap.isolatedWorkspace)+row('Pasta',n.worktree||n.cwd)+workCapabilitiesHtml(n); }
       E.workDetailBody.innerHTML=h; bindWorkDetail(n,events); scheduleAutoPager(maybeAutoMoreWorkDetail); }
     function bindWorkDetail(n,events){ E.workDetailBody.querySelectorAll('[data-control]').forEach(b=>b.onclick=()=>workControl(n,b.dataset.control)); E.workDetailBody.querySelectorAll('[data-input]').forEach(b=>b.onclick=()=>workAnswer(n,workLatestInput(events),b.dataset.input,b.dataset.answer)); E.workDetailBody.querySelectorAll('[data-artifact]').forEach(b=>b.onclick=()=>{const ev=events.find(e=>e.kind==='artifact'&&e.artifact&&e.artifact.artifactId===b.dataset.artifact),p=ev&&workArtifactPath(n,ev.artifact);if(!p)return;if(n.runnerId&&n.runnerId!==routedMachine){routedMachine=n.runnerId;tx({t:'runner',runnerId:n.runnerId});}openFile(p,ev.artifact.kind==='diff'?'edit':'read',{keepWork:true});}); const more=E.workDetailBody.querySelector('[data-transcript-more]');if(more)more.onclick=()=>{more.disabled=true;more.textContent='Carregando…';loadMoreWorkTranscript(n.executionId);}; }
@@ -6137,7 +6147,7 @@
       // Ela vive fora de #workDetailBody justamente por isto: redesenhar aqui não mexe na rolagem da
       // conversa nem depende de o usuário estar no fim dela (onde o "N novos eventos" segura o render).
       if(workQueueTouches(ev.executionId)&&!E.workPanel.classList.contains('hidden'))renderWorkQueue();
-      if(workSelected===ev.executionId&&!E.workPanel.classList.contains('hidden')){const atEnd=E.workDetailBody.scrollHeight-E.workDetailBody.scrollTop-E.workDetailBody.clientHeight<45;if(atEnd){renderWorkDetail();E.workDetailBody.scrollTop=E.workDetailBody.scrollHeight;}else{workUnseen++;E.workNew.textContent=workUnseen+' novo'+(workUnseen===1?' evento':'s eventos');E.workNew.classList.remove('hidden');}} if(ev.kind==='input_requested')workAnnounce('Um trabalho precisa de você.'); }
+      if(workSelected===ev.executionId&&!E.workPanel.classList.contains('hidden')){const atEnd=E.workDetailBody.scrollHeight-E.workDetailBody.scrollTop-E.workDetailBody.clientHeight<45;if(atEnd){renderWorkDetail();E.workDetailBody.scrollTop=E.workDetailBody.scrollHeight;}else{workUnseen++;E.workNew.textContent=workUnseen===1?'1 novo evento':workUnseen+' novos eventos';E.workNew.classList.remove('hidden');}} if(ev.kind==='input_requested')workAnnounce('Um trabalho precisa de você.'); }
     function workApplySnapshot(m){ workLoaded=true;workLoadError='';if(m.scope==='all'&&!workLoadingMore){workNodes.clear();workCollapsed.clear();workAutoCollapsed.clear();}workLoadingMore=false;workNextCursor=m.nextCursor||'';E.workMore.classList.toggle('hidden',!workNextCursor);E.workMore.disabled=false;E.workMore.textContent='Mostrar mais';(Array.isArray(m.nodes)?m.nodes:[]).forEach(n=>{if(n&&n.executionId){workNodes.set(n.executionId,n);workSyncInlineNode(n);}});workRenderBadge();workUpdateScopes();renderWorkTree();renderWorkQueue();scheduleAutoPager(maybeAutoMoreWork);const wanted=hashWork();if(wanted&&workNodes.has(wanted)&&workSelected!==wanted){if(E.workPanel.classList.contains('hidden'))openWorkPanel({fromHash:true});openWorkNode(wanted,{fromHash:true});}else if(workSelected&&!workNodes.has(workSelected)){workSelected='';renderWorkDetail();} }
     // ---------- cockpit híbrido ----------
     // A camada é deliberadamente local: ela reorganiza o estado que o Hub já entrega sem criar uma
@@ -6202,14 +6212,14 @@
       E.cockpitTitle.textContent='O que está rolando?';
       E.cockpitMeta.textContent='Sessões, trabalhos e decisões em uma única leitura; abra o detalhe somente quando fizer sentido.';
       E.cockpitSessionCount.textContent=sessions.length===1?'1 sessão disponível':`${sessions.length} sessões disponíveis`;
-      E.cockpitActivityCount.textContent=live.length?`${live.length} em andamento`:(nodes.length?`${nodes.length} registrad${nodes.length===1?'o':'os'}`:'sem trabalho carregado');
+      E.cockpitActivityCount.textContent=live.length?`${live.length} em andamento`:(nodes.length?(nodes.length===1?'1 registrado':`${nodes.length} registrados`):'sem trabalho carregado');
       E.cockpitIdeState.textContent=E.filePanel&&!E.filePanel.classList.contains('hidden')?'arquivo em foco':E.termPanel&&!E.termPanel.classList.contains('hidden')?'terminal em foco':'editor · terminal · preview';
       const brief=k=>E.cockpitBriefingGrid&&E.cockpitBriefingGrid.querySelector(`[data-briefing-copy="${k}"]`);
-      if(brief('now'))brief('now').textContent=live.length?`${live.length} atividade${live.length===1?'':'s'} em andamento`:'Abrir acompanhamento de trabalhos';
+      if(brief('now'))brief('now').textContent=live.length?(live.length===1?'1 atividade em andamento':`${live.length} atividades em andamento`):'Abrir acompanhamento de trabalhos';
       if(brief('agenda'))brief('agenda').textContent='Consultar fonte autorizada';
       if(brief('news'))brief('news').textContent=E.newsBtn&&!E.newsBtn.classList.contains('hidden')?'Radar disponível nesta conta':'Fonte opcional · configure no Hub';
-      if(brief('attention'))brief('attention').textContent=waiting?`${waiting} decisão${waiting===1?'':'ões'} aguardando`:'Nenhuma decisão pendente';
-      if(E.cockpitBriefingMeta)E.cockpitBriefingMeta.textContent=waiting?`${waiting} item${waiting===1?'':'s'} precisa${waiting===1?'':'m'} de uma escolha.`:live.length?`${live.length} trabalho${live.length===1?'':'s'} em andamento; escolha por onde acompanhar.`:'Veja decisões e perguntas pendentes na conversa de tarefas.';
+      if(brief('attention'))brief('attention').textContent=waiting?(waiting===1?'1 decisão aguardando':`${waiting} decisões aguardando`):'Nenhuma decisão pendente';
+      if(E.cockpitBriefingMeta)E.cockpitBriefingMeta.textContent=waiting?(waiting===1?'1 item precisa de uma escolha.':`${waiting} itens precisam de uma escolha.`):live.length?(live.length===1?'1 trabalho em andamento; escolha por onde acompanhar.':`${live.length} trabalhos em andamento; escolha por onde acompanhar.`):'Veja decisões e perguntas pendentes na conversa de tarefas.';
       if(E.cockpitNext){const nextAction=waiting?'conversation':live.length?'activity':'sessions';E.cockpitNext.dataset.cockpitAction=nextAction;E.cockpitNext.textContent=(waiting?'Responder agora':live.length?'Acompanhar agora':'Ver sessões')+' →';}
       const recent=sessions.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,6); E.cockpitSessions.innerHTML='';
       if(!recent.length)E.cockpitSessions.innerHTML='<div class="cockpit-empty">Nenhuma sessão carregada ainda.</div>';
@@ -6440,7 +6450,7 @@
       if(currentMachine!=='local'&&currentMachine!=='all'){ restoringMachine=true; }
       else if(currentSession) openSession(currentSession,currentSessionRunner);
       if(cfg.push) enablePush(); requestCommands(); if(hashWork())openWorkPanel({fromHash:true}); }
-    function enter(){ if(enteredConn)return; enteredConn=true; authed=true; hideGate(); tx({t:'speech_caps',queue:1}); if((location.hash||'').indexOf('invite=')>=0){ try{ history.replaceState(null,'','/'); }catch(e){} } postAuth(); resendPendingVoice(); initializePersonalNativeBridge();setTimeout(()=>{if(!consumePendingPersonalDeepLink())applyDeepLink();},0); if(window.__jarvisNative){ if(window.__jarvisNative.reregister&&cfg.push) window.__jarvisNative.reregister(); if(window.__jarvisNative.platform==='android') void registerNativeVoiceDevice(); else if(cfg.mobileWakeMode!=='disabled'&&window.__jarvisNative.wakeStart) void applyNativeWakeMode(cfg.mobileWakeMode,false); else if(window.__jarvisNative.wakeStop) void applyNativeWakeMode('disabled',false); if(nativeLivePlugin()){ tx({t:'live_status'}); void window.__jarvisNative.liveStatus?.(); } } }
+    function enter(){ if(enteredConn)return; enteredConn=true; authed=true; hideGate(); tx({t:'speech_caps',queue:1}); tx({t:'set_lang',lang}); if((location.hash||'').indexOf('invite=')>=0){ try{ history.replaceState(null,'','/'); }catch(e){} } postAuth(); resendPendingVoice(); initializePersonalNativeBridge();setTimeout(()=>{if(!consumePendingPersonalDeepLink())applyDeepLink();},0); if(window.__jarvisNative){ if(window.__jarvisNative.reregister&&cfg.push) window.__jarvisNative.reregister(); if(window.__jarvisNative.platform==='android') void registerNativeVoiceDevice(); else if(cfg.mobileWakeMode!=='disabled'&&window.__jarvisNative.wakeStart) void applyNativeWakeMode(cfg.mobileWakeMode,false); else if(window.__jarvisNative.wakeStop) void applyNativeWakeMode('disabled',false); if(nativeLivePlugin()){ tx({t:'live_status'}); void window.__jarvisNative.liveStatus?.(); } } }
 
     function connect(){ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
       ws.binaryType='arraybuffer'; // frames do browser remoto (BRW-IDE-00) chegam binários
@@ -7999,7 +8009,7 @@
           // Fora da classe `.wfs`: aquela linha significa "pular para este passo" e herdaria o clique.
           +((ocultos||wfAllSteps)?('<button class="wfact wf-allsteps" type="button" style="margin:2px 0 0" title="'
             +(wfAllSteps?'Mostrar de novo só o passo em foco e o que ficou devendo evidência':'Abrir a lista inteira para marcar, anexar evidência ou pular')+'">'
-            +(wfAllSteps?'▾ ocultar os outros passos':'▸ ver todos os '+steps.length+' passos ('+ocultos+' oculto'+(ocultos===1?'':'s')+')')+'</button>'):'');
+            +(wfAllSteps?'▾ ocultar os outros passos':'▸ ver todos os '+steps.length+' passos ('+(ocultos===1?'1 oculto':ocultos+' ocultos')+')')+'</button>'):'');
         })()
         // A porta de saída. Fora da classe `.wfs` de propósito: aquela linha é clicável e significa
         // "pular para este passo" — um rodapé com o mesmo nome herdaria o clique errado.

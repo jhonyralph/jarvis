@@ -136,7 +136,7 @@ final class JarvisLiveRuntime: NSObject {
 
     private func connect(ticket: String?, url: URL? = nil) {
         guard !closed, let url = url ?? webSocketURL() else {
-            fail(code: "live_native_unavailable", reason: "O endereço do Hub é inválido")
+            fail(code: "live_native_unavailable", reason: JarvisLiveI18n.tr("invalid_hub_address"))
             return
         }
         let task = urlSession.webSocketTask(with: url)
@@ -178,7 +178,7 @@ final class JarvisLiveRuntime: NSObject {
         delegationWorkItems.removeAll()
         emit(JarvisLiveStatus(state: "reconnecting", liveSessionId: options.liveSessionId, sessionId: options.sessionId, runnerId: options.runnerId, reason: reason))
         if reconnectAttempts >= 5 {
-            fail(code: "live_network", reason: "não consegui reconectar o Live após cinco tentativas")
+            fail(code: "live_network", reason: JarvisLiveI18n.tr("reconnect_failed"))
             return
         }
         let delay: TimeInterval = [1.0, 2.0, 4.0, 8.0, 10.0][min(reconnectAttempts, 4)]
@@ -209,7 +209,7 @@ final class JarvisLiveRuntime: NSObject {
             createPeerConnection()
         case "live_answer":
             guard let sdp = message["sdp"] as? String, !sdp.isEmpty else {
-                fail(code: "live_invalid_offer", reason: "resposta SDP vazia")
+                fail(code: "live_invalid_offer", reason: JarvisLiveI18n.tr("sdp_answer_empty"))
                 return
             }
             let answer = RTCSessionDescription(type: .answer, sdp: sdp)
@@ -277,12 +277,12 @@ final class JarvisLiveRuntime: NSObject {
             sendData(["type": "response.create"])
         case "live_error":
             let code = message["code"] as? String ?? "live_network"
-            if code == "live_network" { connectionLost(message["message"] as? String ?? "Live indisponível", task: task) }
-            else { fail(code: code, reason: message["message"] as? String ?? "Live indisponível") }
+            if code == "live_network" { connectionLost(message["message"] as? String ?? JarvisLiveI18n.tr("live_unavailable"), task: task) }
+            else { fail(code: code, reason: message["message"] as? String ?? JarvisLiveI18n.tr("live_unavailable")) }
         case "live_close_request":
             requestGracefulClose(reason: message["reason"] as? String ?? "hub_request")
         case "live_idle_warning":
-            emit(JarvisLiveStatus(state: paused ? "paused" : "active", liveSessionId: options.liveSessionId, sessionId: options.sessionId, runnerId: options.runnerId, reason: message["message"] as? String ?? "Live será encerrado por inatividade"))
+            emit(JarvisLiveStatus(state: paused ? "paused" : "active", liveSessionId: options.liveSessionId, sessionId: options.sessionId, runnerId: options.runnerId, reason: message["message"] as? String ?? JarvisLiveI18n.tr("idle_warning")))
         case "live_idle_timeout":
             requestGracefulClose(reason: "idle_timeout")
         case "live_pong":
@@ -318,7 +318,7 @@ final class JarvisLiveRuntime: NSObject {
             peer.offer(for: mediaConstraints) { [weak self, weak peer] description, error in
                 guard let self, let peer, !self.closed else { return }
                 if let error { self.fail(code: "live_invalid_offer", reason: error.localizedDescription); return }
-                guard let description else { self.fail(code: "live_invalid_offer", reason: "oferta SDP vazia"); return }
+                guard let description else { self.fail(code: "live_invalid_offer", reason: JarvisLiveI18n.tr("sdp_offer_empty")); return }
                 peer.setLocalDescription(description) { [weak self] localError in
                     guard let self, !self.closed else { return }
                     if let localError { self.fail(code: "live_invalid_offer", reason: localError.localizedDescription); return }
@@ -348,7 +348,7 @@ final class JarvisLiveRuntime: NSObject {
         guard let event = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
         if event["type"] as? String == "error" {
             let error = event["error"] as? [String: Any]
-            fail(code: "live_provider_unavailable", reason: error?["message"] as? String ?? "GPT-Live retornou um erro")
+            fail(code: "live_provider_unavailable", reason: error?["message"] as? String ?? JarvisLiveI18n.tr("provider_error"))
             return
         }
         if event["type"] as? String == "session.closed" {
@@ -594,9 +594,9 @@ private enum JarvisLiveRuntimeError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL: return "O endereço do Hub é inválido"
-        case .peerUnavailable: return "PeerConnection indisponível"
-        case .dataChannelUnavailable: return "Data channel WebRTC indisponível"
+        case .invalidURL: return JarvisLiveI18n.tr("invalid_hub_address")
+        case .peerUnavailable: return JarvisLiveI18n.tr("peer_unavailable")
+        case .dataChannelUnavailable: return JarvisLiveI18n.tr("data_channel_unavailable")
         }
     }
 }

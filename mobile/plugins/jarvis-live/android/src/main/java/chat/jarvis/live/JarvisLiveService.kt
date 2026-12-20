@@ -51,6 +51,22 @@ class JarvisLiveService : Service() {
 
         private const val NOTIFICATION_ID = 4221
         private const val CHANNEL_ID = "jarvis_live_v1"
+
+        // O Android guarda o nome do canal na primeira criação; recriar com o mesmo id é a forma
+        // permitida de renomeá-lo quando o idioma muda (importância e som existentes não mudam).
+        internal fun refreshChannel(context: Context, createIfMissing: Boolean) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            if (!createIfMissing && manager.getNotificationChannel(CHANNEL_ID) == null) return
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, JarvisLiveI18n.tr(context, "channel_name"), NotificationManager.IMPORTANCE_LOW).apply {
+                    description = JarvisLiveI18n.tr(context, "channel_description")
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                },
+            )
+        }
     }
 
     private var runtime: LiveRuntime? = null
@@ -65,11 +81,11 @@ class JarvisLiveService : Service() {
                 val sessionId = intent.getStringExtra(EXTRA_SESSION_ID)
                 val runnerId = intent.getStringExtra(EXTRA_RUNNER_ID)
                 if (listOf(hubUrl, liveSessionId, ticket, resumeToken, sessionId, runnerId).any { it.isNullOrBlank() }) {
-                    JarvisLiveEvents.broadcast(this, "error", liveSessionId, sessionId, runnerId, "live_invalid_command", "opções nativas incompletas")
+                    JarvisLiveEvents.broadcast(this, "error", liveSessionId, sessionId, runnerId, "live_invalid_command", JarvisLiveI18n.tr(this, "options_incomplete"))
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                startForegroundCompat(notification("Conectando ao Jarvis Live…", "pause"))
+                startForegroundCompat(notification(JarvisLiveI18n.tr(this, "notification_connecting"), "pause"))
                 runtime?.close("replaced", notify = false)
                 runtime = LiveRuntime(applicationContext) { state, code, reason ->
                     updateNotification(state, reason)
@@ -115,12 +131,12 @@ class JarvisLiveService : Service() {
     private fun updateNotification(state: String, reason: String?) {
         val action = if (state == "paused") "resume" else "pause"
         val text = when (state) {
-            "active" -> "Live ativo · fale naturalmente"
-            "paused" -> "Live pausado"
-            "reconnecting", "starting" -> "Live conectando…"
-            "stopping" -> "Live encerrando…${reason?.let { " · $it" } ?: ""}"
-            "error" -> "Live encerrado${reason?.let { " · $it" } ?: ""}"
-        else -> "Live parado"
+            "active" -> JarvisLiveI18n.tr(this, "notification_active")
+            "paused" -> JarvisLiveI18n.tr(this, "notification_paused")
+            "reconnecting", "starting" -> JarvisLiveI18n.tr(this, "notification_reconnecting")
+            "stopping" -> "${JarvisLiveI18n.tr(this, "notification_stopping")}${reason?.let { " · $it" } ?: ""}"
+            "error" -> "${JarvisLiveI18n.tr(this, "notification_ended")}${reason?.let { " · $it" } ?: ""}"
+        else -> JarvisLiveI18n.tr(this, "notification_stopped")
         }
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         manager.notify(NOTIFICATION_ID, notification(text, action))
@@ -157,24 +173,13 @@ class JarvisLiveService : Service() {
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .addAction(0, if (toggle == "resume") "Retomar" else "Pausar", toggleAction)
-            .addAction(0, "Parar", stop)
+            .addAction(0, JarvisLiveI18n.tr(this, if (toggle == "resume") "action_resume" else "action_pause"), toggleAction)
+            .addAction(0, JarvisLiveI18n.tr(this, "action_stop"), stop)
             .build()
     }
 
-    private fun ensureChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Jarvis Live", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Mantém a conversa de voz do Jarvis ativa."
-                setSound(null, null)
-                enableVibration(false)
-                setShowBadge(false)
-            },
-        )
-    }
+    // Recria sempre: além de criar na primeira vez, renomeia o canal se o idioma mudou.
+    private fun ensureChannel() = refreshChannel(this, createIfMissing = true)
 }
 
 private class LiveRuntime(
@@ -299,7 +304,7 @@ private class LiveRuntime(
         cancelDelegationJobs()
         state("reconnecting", reason)
         if (reconnectAttempts >= 5) {
-            fail("live_network", "não consegui reconectar o Live após cinco tentativas")
+            fail("live_network", JarvisLiveI18n.tr(context, "reconnect_failed"))
             return
         }
         val delay = when (reconnectAttempts) {
@@ -411,7 +416,7 @@ private class LiveRuntime(
             }
             "live_answer" -> {
                 val sdp = message.optString("sdp")
-                if (sdp.isBlank()) fail("live_invalid_offer", "resposta SDP vazia")
+                if (sdp.isBlank()) fail("live_invalid_offer", JarvisLiveI18n.tr(context, "sdp_answer_empty"))
                 else {
                     peer?.setRemoteDescription(NoOpSdpObserver(), SessionDescription(SessionDescription.Type.ANSWER, sdp))
                     if (paused) webSocket.send(JSONObject().put("t", "live_control").put("liveSessionId", liveSessionId).put("command", "pause").toString())
@@ -454,11 +459,11 @@ private class LiveRuntime(
             }
             "live_error" -> {
                 val code = message.optString("code", "live_network")
-                if (code == "live_network") connectionLost(message.optString("message", "Live indisponível"))
-                else fail(code, message.optString("message", "Live indisponível"))
+                if (code == "live_network") connectionLost(message.optString("message", JarvisLiveI18n.tr(context, "live_unavailable")))
+                else fail(code, message.optString("message", JarvisLiveI18n.tr(context, "live_unavailable")))
             }
             "live_close_request" -> requestGracefulClose(message.optString("reason", "hub_request"))
-            "live_idle_warning" -> state(if (paused) "paused" else "active", reason = message.optString("message", "Live será encerrado por inatividade"))
+            "live_idle_warning" -> state(if (paused) "paused" else "active", reason = message.optString("message", JarvisLiveI18n.tr(context, "idle_warning")))
             "live_idle_timeout" -> requestGracefulClose("idle_timeout")
             "live_pong" -> Unit
         }
@@ -486,18 +491,18 @@ private class LiveRuntime(
                 listOf(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()),
             )
             peer = factory?.createPeerConnection(configuration, observer())
-                ?: throw IllegalStateException("PeerConnection indisponível")
+                ?: throw IllegalStateException(JarvisLiveI18n.tr(context, "peer_unavailable"))
             microphone = factory!!.createAudioTrack(
                 "jarvis-live-microphone",
                 factory!!.createAudioSource(MediaConstraints()),
-            ) ?: throw IllegalStateException("microfone WebRTC indisponível")
+            ) ?: throw IllegalStateException(JarvisLiveI18n.tr(context, "microphone_unavailable"))
             peer?.addTrack(microphone, listOf("jarvis-live-stream"))
             dataChannel = peer?.createDataChannel("oai-events", DataChannel.Init())
-                ?: throw IllegalStateException("data channel WebRTC indisponível")
+                ?: throw IllegalStateException(JarvisLiveI18n.tr(context, "data_channel_unavailable"))
             dataChannel?.registerObserver(dataObserver(webSocket))
             peer?.createOffer(object : SdpObserver {
                 override fun onCreateSuccess(description: SessionDescription?) {
-                    if (description == null) { fail("live_invalid_offer", "oferta SDP nativa vazia"); return }
+                    if (description == null) { fail("live_invalid_offer", JarvisLiveI18n.tr(context, "sdp_offer_empty")); return }
                     if (closed || socket !== webSocket) return
                     peer?.setLocalDescription(NoOpSdpObserver(), description)
                     pendingOfferSocket = webSocket
@@ -505,11 +510,11 @@ private class LiveRuntime(
                     sendPendingOfferIfReady()
                 }
                 override fun onSetSuccess() = Unit
-                override fun onCreateFailure(error: String?) { fail("live_invalid_offer", error ?: "não consegui criar a oferta SDP") }
+                override fun onCreateFailure(error: String?) { fail("live_invalid_offer", error ?: JarvisLiveI18n.tr(context, "sdp_offer_failed")) }
                 override fun onSetFailure(error: String?) = Unit
             }, MediaConstraints())
         } catch (error: Exception) {
-            fail("live_native_unavailable", error.message ?: "não consegui inicializar o WebRTC nativo")
+            fail("live_native_unavailable", error.message ?: JarvisLiveI18n.tr(context, "webrtc_init_failed"))
         }
     }
 
@@ -536,7 +541,7 @@ private class LiveRuntime(
     private fun handleLiveEvent(webSocket: WebSocket, event: JSONObject?) {
         if (event == null) return
         if (event.optString("type") == "error") {
-            fail("live_provider_unavailable", event.optJSONObject("error")?.optString("message") ?: "GPT-Live retornou um erro")
+            fail("live_provider_unavailable", event.optJSONObject("error")?.optString("message") ?: JarvisLiveI18n.tr(context, "provider_error"))
             return
         }
         if (event.optString("type") == "session.closed") {

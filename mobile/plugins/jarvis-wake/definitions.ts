@@ -1,5 +1,8 @@
 import type { PluginListenerHandle } from "@capacitor/core";
 
+/** Languages the native text tables know; anything else is rejected by setLanguage. */
+export type JarvisNativeLanguage = "pt" | "en" | "es";
+
 /**
  * Custom Capacitor plugin contract: an on-device "Jarvis" trigger while the app is open.
  * The Android implementation uses a foreground service only as the microphone host; the app
@@ -22,6 +25,11 @@ export interface JarvisWakePlugin {
   recordDiagnostic(options: { event: string; detail?: string }): Promise<void>;
   /** Remember the selected Hub origin so the generic Android shell can restore Capacitor on it. */
   setHubOrigin(options: { url: string }): Promise<void>;
+  /**
+   * Persist the language picked in the web UI so native text (notification, channel name, errors)
+   * follows it, including services started later or after a reboot. Rejects any other value.
+   */
+  setLanguage(options: { lang: JarvisNativeLanguage }): Promise<void>;
   /** Start the "Jarvis" trigger while the app is visible. */
   start(options?: { keyword?: "jarvis"; mode?: "disabled" | "foreground" }): Promise<void>;
   /** Stop listening and release the mic. */

@@ -18,6 +18,11 @@ const { registerBrowserIpc } = require("./src/browser/register-browser-ipc")
 const { registerUpdaterIpc } = require("./src/updater/register-updater-ipc")
 const { createTray } = require("./src/control/tray")
 const { createLogger } = require("./src/shared/logger")
+// Texto nativo (menus, diálogos, bandeja, tela de endereço) no idioma escolhido na UI web. O idioma
+// fica em userData/preferences.json e vale desde o boot, antes de haver Hub; sem escolha gravada,
+// segue o idioma do SO (ver src/shared/i18n.js e src/shared/register-lang-ipc.js).
+const { t, translate, getLang, setLang, readSavedLang, resolveInitialLang } = require("./src/shared/i18n")
+const { registerLangIpc } = require("./src/shared/register-lang-ipc")
 
 // Log em ARQUIVO, não só no console. Aberto por duplo clique não existe stdout, então todo
 // `console.log` daqui sempre se perdeu — e um "do nada fechou" ficava sem UMA linha do app para ler
@@ -35,13 +40,19 @@ let log = createLogger({ dir: "", io: { mkdir() {}, append() {}, size: () => 0, 
 // O passo do runner existe porque numa máquina só-runner não há Hub em 127.0.0.1:4577; o primeiro
 // existe porque, sem ele, corrigir o endereço exigia sair do app e rodar PowerShell.
 const { normalizeHubUrl, readRunnerHubUrl, DEFAULT_HUB_URL } = require("./src/shared/hub-url")
-const { readSavedHubUrl, resolveHubTarget } = require("./src/shared/hub-config")
+const { readSavedHubUrl, resolveHubTarget, sourceLabel } = require("./src/shared/hub-config")
 const { registerSetupIpc, probe } = require("./src/setup/register-setup-ipc")
 
 /** Estado mutável: salvar um endereço novo na tela de configuração re-resolve tudo sem reiniciar. */
-let hubTarget = { url: "http://127.0.0.1:4577", source: "fallback", sourceLabel: "padrão", usedFallback: true, candidates: [] }
-/** Último erro de carga, para a tela de configuração explicar o que aconteceu. */
-let lastLoadError
+let hubTarget = { url: "http://127.0.0.1:4577", source: "fallback", sourceLabel: sourceLabel("fallback"), usedFallback: true, candidates: [] }
+/** Último erro de carga ({code, desc}), para a tela de configuração explicar o que aconteceu. Guarda
+ *  os dados crus, não a frase: a frase é montada na leitura, no idioma vigente naquele momento. */
+let lastLoadFailure
+function describeLoadFailure() {
+  if (!lastLoadFailure) return undefined
+  const { code, desc } = lastLoadFailure
+  return `${t("load.errorCode", { code })}${desc ? " — " + desc : ""}`
+}
 /** Esta maquina HOSPEDA um Hub? So o loopback responder prova isso — e prova barato (recusa de
  *  conexao volta na hora quando nao ha nada escutando). Nunca lanca: sem resposta = nao hospeda. */
 async function detectLocalHub() {
@@ -76,9 +87,23 @@ const JARVIS_BROWSER_PARTITION = "persist:jarvis-browser"
 const browserDownloadSessions = new WeakSet()
 let reloadTimer = null
 let reloadDelay = RELOAD_BASE_MS
-/** @type {{destroy:()=>void}|null} */
+/** @type {{destroy:()=>void, refresh?:()=>void}|null} */
 let tray = null
 app.isQuitting = false
+
+/**
+ * A UI web trocou o idioma (window.jarvis.setLanguage): redesenha o que o main JÁ pôs na tela.
+ * Menu de contexto, diálogos e notificações são montados na hora do uso e não precisam de nada; a
+ * tela de endereço lê o idioma ao abrir.
+ */
+function onLanguageChanged(lang, prev) {
+  log.info("idioma_trocado", { de: prev, para: lang })
+  if (tray && tray.refresh) tray.refresh()
+  // O título do navegador do Jarvis só é nosso até a página impor o dela; troca apenas se ainda
+  // for o texto padrão do idioma anterior, para não apagar o título de um site.
+  const w = jarvisBrowserWindow
+  if (w && !w.isDestroyed() && w.getTitle() === translate(prev, "browser.title")) w.setTitle(t("browser.title"))
+}
 
 /** Show/focus the window (recreating it if it was destroyed) — used by the tray and notifications. */
 function showWindow() {
@@ -101,24 +126,26 @@ function webUrl(value) {
 function installNativeContextMenu(win) {
   if (!win || win.isDestroyed()) return
   win.webContents.on("context-menu", (_event, params) => {
+    // Montado a cada clique, então já sai no idioma corrente. Os itens com `role` levam `label`
+    // próprio: o rótulo padrão do Electron é inglês fixo, e o menu saía misturado.
     const items = []
-    if (params.isEditable) items.push({ role: "cut" }, { role: "copy" }, { role: "paste" }, { type: "separator" }, { role: "selectAll" })
-    else if (params.selectionText) items.push({ role: "copy" })
+    if (params.isEditable) items.push({ role: "cut", label: t("ctx.cut") }, { role: "copy", label: t("ctx.copy") }, { role: "paste", label: t("ctx.paste") }, { type: "separator" }, { role: "selectAll", label: t("ctx.selectAll") })
+    else if (params.selectionText) items.push({ role: "copy", label: t("ctx.copy") })
     if (params.linkURL) {
       if (items.length) items.push({ type: "separator" })
-      items.push({ label: "Copiar link", click: () => clipboard.writeText(params.linkURL) })
-      items.push({ label: "Abrir link no navegador do sistema", click: () => { const u = webUrl(params.linkURL); if (u) void shell.openExternal(u) } })
+      items.push({ label: t("ctx.copyLink"), click: () => clipboard.writeText(params.linkURL) })
+      items.push({ label: t("ctx.openLink"), click: () => { const u = webUrl(params.linkURL); if (u) void shell.openExternal(u) } })
     }
     if (params.mediaType === "image" && params.srcURL) {
       if (items.length) items.push({ type: "separator" })
-      items.push({ label: "Copiar imagem", click: () => { try { win.webContents.copyImageAt(params.x, params.y) } catch { clipboard.writeText(params.srcURL) } } })
-      items.push({ label: "Abrir imagem no navegador do sistema", click: () => { const u = webUrl(params.srcURL); if (u) void shell.openExternal(u) } })
+      items.push({ label: t("ctx.copyImage"), click: () => { try { win.webContents.copyImageAt(params.x, params.y) } catch { clipboard.writeText(params.srcURL) } } })
+      items.push({ label: t("ctx.openImage"), click: () => { const u = webUrl(params.srcURL); if (u) void shell.openExternal(u) } })
     }
     if (process.env.NODE_ENV !== "production") {
       if (items.length) items.push({ type: "separator" })
-      items.push({ role: "toggleDevTools" })
+      items.push({ role: "toggleDevTools", label: t("ctx.devTools") })
     }
-    if (!items.length) items.push({ role: "reload" })
+    if (!items.length) items.push({ role: "reload", label: t("ctx.reload") })
     Menu.buildFromTemplate(items).popup({ window: win })
   })
 }
@@ -144,7 +171,7 @@ function installBrowserWindow(win) {
     browserSession.on("will-download", (event, item, contents) => {
       const owner = BrowserWindow.fromWebContents(contents) || jarvisBrowserWindow || win
       const defaultPath = path.join(app.getPath("downloads"), item.getFilename())
-      void dialog.showSaveDialog(owner, { defaultPath, title: "Salvar download" }).then(({ canceled, filePath }) => {
+      void dialog.showSaveDialog(owner, { defaultPath, title: t("dialog.saveDownload") }).then(({ canceled, filePath }) => {
         if (canceled || !filePath) { item.cancel(); return }
         item.setSavePath(filePath)
       }).catch(() => item.cancel())
@@ -155,7 +182,7 @@ function installBrowserWindow(win) {
 
 async function openJarvisBrowser(url) {
   const safe = webUrl(url)
-  if (!safe) return { ok: false, error: "URL inválida; o navegador do Jarvis aceita apenas http(s)." }
+  if (!safe) return { ok: false, error: t("browser.invalidUrl") }
   if (!jarvisBrowserWindow || jarvisBrowserWindow.isDestroyed()) {
     jarvisBrowserWindow = new BrowserWindow({
       show: false,
@@ -163,7 +190,7 @@ async function openJarvisBrowser(url) {
       height: 860,
       minWidth: 800,
       minHeight: 600,
-      title: "Navegador Jarvis",
+      title: t("browser.title"),
       autoHideMenuBar: false,
       webPreferences: { partition: JARVIS_BROWSER_PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
     })
@@ -183,23 +210,29 @@ async function openJarvisBrowser(url) {
 let showingError = false
 function showSetupPage(code, desc) {
   if (!mainWindow || mainWindow.isDestroyed()) return
-  lastLoadError = code === undefined ? undefined : `erro ${code}${desc ? " — " + desc : ""}`
+  lastLoadFailure = code === undefined ? undefined : { code, desc }
   showingError = true
   // Fica em src/setup/ e não na raiz de propósito: o electron-builder empacota `main.js`,
   // `preload.js` e `src/**/*` — um arquivo solto na raiz NÃO entraria no instalador, e a tela de
   // recuperação existiria só no `npm start` de desenvolvimento.
-  mainWindow.loadFile(path.join(__dirname, "src", "setup", "setup.html")).catch((e) => {
+  // O idioma vai na query: a tela abre antes de haver Hub (logo, antes de a UI web dizer o idioma)
+  // e lê os textos do mesmo src/shared/i18n.js, carregado como <script> na própria página.
+  mainWindow.loadFile(path.join(__dirname, "src", "setup", "setup.html"), { query: { lang: getLang() } }).catch((e) => {
     // Se até a tela de recuperação falhar, o pior desfecho possível é a janela preta de novo. Um
     // texto mínimo, sem arquivo e sem script, ainda diz onde mexer.
     log.error("setup_page_falhou", { detail: e && e.message })
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))
-    const html = `<!doctype html><meta charset="utf-8"><title>Jarvis</title>
+    const failure = describeLoadFailure()
+    // Os valores entram já escapados e as frases são constantes do i18n.js — nada vindo de fora
+    // chega cru ao HTML.
+    const tried = t("offline.tried", { url: `<b style="color:#7ecbff;word-break:break-all">${esc(hubUrl())}</b>`, source: esc(sourceLabel(hubTarget.source)) })
+    const hint = t("offline.hint", { menu: `<b>${esc(t("tray.hubConfig"))}</b>`, env: "<code>JARVIS_APP_HUB_URL</code>" })
+    const html = `<!doctype html><html lang="${esc(getLang())}"><meta charset="utf-8"><title>Jarvis</title>
       <body style="margin:0;background:#0b0b0d;color:#e6e6e6;font:15px/1.6 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh">
       <div style="max-width:620px;padding:32px">
-      <h1 style="font-size:19px;margin:0 0 10px">Não consegui falar com o Hub</h1>
-      <p>Tentei <b style="color:#7ecbff;word-break:break-all">${esc(hubUrl())}</b> (${esc(hubTarget.sourceLabel)})${lastLoadError ? " — " + esc(lastLoadError) : ""}.</p>
-      <p style="color:#9aa4b2;font-size:13.5px">A tela de configuração não abriu. Use o ícone do Jarvis na bandeja →
-      <b>Configurar endereço do Hub…</b>, ou defina <code>JARVIS_APP_HUB_URL</code>.</p></div>`
+      <h1 style="font-size:19px;margin:0 0 10px">${esc(t("offline.heading"))}</h1>
+      <p>${tried}${failure ? " — " + esc(failure) : ""}.</p>
+      <p style="color:#9aa4b2;font-size:13.5px">${hint}</p></div>`
     mainWindow.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html)).catch(() => {})
   })
 }
@@ -215,7 +248,7 @@ function scheduleReload() {
     if (!mainWindow || mainWindow.isDestroyed()) return
     await resolveHub() // o Hub local pode ter subido agora; ele tem precedencia sobre o do runner
     const alive = await probe(hubUrl(), 3000)
-    if (alive.ok) { showingError = false; lastLoadError = undefined; mainWindow.loadURL(hubUrl()).catch(() => {}) }
+    if (alive.ok) { showingError = false; lastLoadFailure = undefined; mainWindow.loadURL(hubUrl()).catch(() => {}) }
     else scheduleReload()
   }, reloadDelay)
   reloadDelay = Math.min(reloadDelay * 2, RELOAD_MAX_MS)
@@ -228,7 +261,7 @@ async function rereadAndReload() {
   reloadDelay = RELOAD_BASE_MS
   if (!mainWindow || mainWindow.isDestroyed()) return createWindow(true)
   showingError = false
-  lastLoadError = undefined
+  lastLoadFailure = undefined
   mainWindow.loadURL(hubUrl()).catch(() => {})
 }
 
@@ -374,18 +407,23 @@ app.whenReady().then(async () => {
   // morte não aparece em `render-process-gone`.
   app.on("child-process-gone", (_e, d) => log.error("child_process_gone", { type: d && d.type, name: d && d.name, reason: d && d.reason, exitCode: d && d.exitCode }))
   app.on("before-quit", () => log.info("app_quit", { uptimeS: Math.round(process.uptime()) }))
+  // Idioma ANTES do primeiro texto nativo (bandeja, tela de endereço): o que o usuário escolheu na
+  // UI web e ficou gravado, senão o do SO. `getLocale` também exige o app pronto.
+  setLang(resolveInitialLang({ saved: readSavedLang(app.getPath("userData")), locale: app.getLocale() }))
+  log.info("idioma", { lang: getLang(), locale: app.getLocale() })
   await resolveHub() // precisa do app pronto para `getPath("userData")`; define o alvo antes da 1a janela
   registerSetupIpc({
     ipcMain,
     userDataDir: app.getPath("userData"),
     hubState: () => hubTarget,
-    lastError: () => lastLoadError,
+    lastError: describeLoadFailure,
     rereadAndReload,
   })
+  registerLangIpc({ ipcMain, userDataDir: app.getPath("userData"), onChange: onLanguageChanged })
   ipcMain.handle("jarvis:browser:openJarvisBrowser", (_event, url) => openJarvisBrowser(url))
   ipcMain.handle("jarvis:files:chooseDirectory", async (event) => {
     const owner = BrowserWindow.fromWebContents(event.sender) || mainWindow
-    const result = await dialog.showOpenDialog(owner, { title: "Adicionar pasta ao Explorer", properties: ["openDirectory", "createDirectory"] })
+    const result = await dialog.showOpenDialog(owner, { title: t("dialog.addFolder"), properties: ["openDirectory", "createDirectory"] })
     return result.canceled ? "" : (result.filePaths[0] || "")
   })
   registerBrowserIpc({ ipcMain, webContents })

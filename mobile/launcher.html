@@ -33,20 +33,90 @@
 </head>
 <body>
   <div class="card">
-    <h1>Conectar ao seu Jarvis</h1>
-    <p class="sub">Informe o endereço do <b>seu</b> Hub (na sua rede privada / Tailscale). Fica salvo neste app.</p>
-    <label for="url">URL do servidor</label>
+    <h1 data-i18n="heading">Conectar ao seu Jarvis</h1>
+    <p class="sub" data-i18n="sub">Informe o endereço do <b>seu</b> Hub (na sua rede privada / Tailscale). Fica salvo neste app.</p>
+    <label for="url" data-i18n="label">URL do servidor</label>
     <input id="url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"
       placeholder="https://jarvis.sua-tailnet.ts.net">
     <div class="err" id="err"></div>
-    <button id="connect">Conectar</button>
-    <button id="cancel" class="ghost" hidden>Editar endereço</button>
-    <p class="hint">Ex.: <code>https://jarvis.sua-tailnet.ts.net</code> ou <code>http://192.168.0.10:4577</code>.
+    <button id="connect" data-i18n="connect">Conectar</button>
+    <button id="cancel" class="ghost" data-i18n="edit" hidden>Editar endereço</button>
+    <p class="hint" data-i18n="hint">Ex.: <code>https://jarvis.sua-tailnet.ts.net</code> ou <code>http://192.168.0.10:4577</code>.
       Sem esquema, assumimos <code>https://</code>.</p>
   </div>
+<script>
+  // Textos do launcher no idioma do aparelho. Ele abre ANTES do Hub (outra origem), então não
+  // enxerga o idioma escolhido na UI web; navigator.language é o melhor sinal disponível aqui.
+  // Script clássico (não module) para trocar o texto antes da primeira pintura, sem piscar o pt.
+  // Os valores são constantes deste arquivo; innerHTML só é usado para manter <b>/<code>.
+  (function () {
+    var nav = String(navigator.language || "").toLowerCase();
+    var lang = nav.indexOf("es") === 0 ? "es" : nav.indexOf("en") === 0 ? "en" : "pt";
+    var T = {
+      pt: {
+        htmlLang: "pt-BR",
+        title: "Jarvis — servidor",
+        heading: "Conectar ao seu Jarvis",
+        sub: "Informe o endereço do <b>seu</b> Hub (na sua rede privada / Tailscale). Fica salvo neste app.",
+        label: "URL do servidor",
+        placeholder: "https://jarvis.sua-tailnet.ts.net",
+        connect: "Conectar",
+        edit: "Editar endereço",
+        hint: "Ex.: <code>https://jarvis.sua-tailnet.ts.net</code> ou <code>http://192.168.0.10:4577</code>. Sem esquema, assumimos <code>https://</code>.",
+        connectingIn: "Conectando em {n}…",
+        err_empty: "Informe a URL do servidor.",
+        err_invalid: "Endereço inválido.",
+        err_no_host: "Falta o host no endereço."
+      },
+      en: {
+        htmlLang: "en",
+        title: "Jarvis — server",
+        heading: "Connect to your Jarvis",
+        sub: "Enter the address of <b>your</b> Hub (on your private network / Tailscale). It stays saved in this app.",
+        label: "Server URL",
+        placeholder: "https://jarvis.your-tailnet.ts.net",
+        connect: "Connect",
+        edit: "Edit address",
+        hint: "E.g. <code>https://jarvis.your-tailnet.ts.net</code> or <code>http://192.168.0.10:4577</code>. Without a scheme, we assume <code>https://</code>.",
+        connectingIn: "Connecting in {n}…",
+        err_empty: "Enter the server URL.",
+        err_invalid: "Invalid address.",
+        err_no_host: "The address is missing a host."
+      },
+      es: {
+        htmlLang: "es",
+        title: "Jarvis — servidor",
+        heading: "Conéctate a tu Jarvis",
+        sub: "Ingresa la dirección de <b>tu</b> Hub (en tu red privada / Tailscale). Queda guardada en esta app.",
+        label: "URL del servidor",
+        placeholder: "https://jarvis.tu-tailnet.ts.net",
+        connect: "Conectar",
+        edit: "Editar dirección",
+        hint: "Ej.: <code>https://jarvis.tu-tailnet.ts.net</code> o <code>http://192.168.0.10:4577</code>. Sin esquema, asumimos <code>https://</code>.",
+        connectingIn: "Conectando en {n}…",
+        err_empty: "Ingresa la URL del servidor.",
+        err_invalid: "Dirección no válida.",
+        err_no_host: "Falta el host en la dirección."
+      }
+    };
+    var t = function (key) { return T[lang][key] || T.pt[key] || ""; };
+    window.__launcherI18n = { lang: lang, t: t };
+    if (lang === "pt") return; // o HTML acima já está em pt
+    document.documentElement.lang = t("htmlLang");
+    document.title = t("title");
+    var nodes = document.querySelectorAll("[data-i18n]");
+    for (var i = 0; i < nodes.length; i++) nodes[i].innerHTML = t(nodes[i].getAttribute("data-i18n"));
+    document.getElementById("url").placeholder = t("placeholder");
+  })();
+</script>
 <script type="module">
   import { normalizeHubUrlWeb as normalize } from "./hub-url-web.mjs";
   var KEY = "jarvis.hubUrl";
+  // Sem a tabela (script acima falhou), cai no texto pt original em vez de mostrar vazio.
+  var tr = function (key, fallback) {
+    var value = window.__launcherI18n && window.__launcherI18n.t(key);
+    return value || fallback;
+  };
   var $ = function (id) { return document.getElementById(id); };
 
   function go(url) { window.location.replace(url); }
@@ -59,12 +129,12 @@
   if (stored) input.value = stored;
 
   var timer = null;
-  function stopCountdown() { if (timer) { clearInterval(timer); timer = null; } connect.textContent = "Conectar"; connect.disabled = false; cancel.hidden = true; }
+  function stopCountdown() { if (timer) { clearInterval(timer); timer = null; } connect.textContent = tr("connect", "Conectar"); connect.disabled = false; cancel.hidden = true; }
 
   function submit() {
     stopCountdown();
     var r = normalize(input.value);
-    if (r.error) { err.textContent = r.error; return; }
+    if (r.error) { err.textContent = tr("err_" + r.code, r.error); return; }
     err.textContent = "";
     try { localStorage.setItem(KEY, r.url); } catch (e) {}
     // Generic APKs start on this local launcher. Register the selected Hub origin before leaving it
@@ -90,7 +160,7 @@
     cancel.hidden = false;
     connect.disabled = true;
     var tick = function () {
-      connect.innerHTML = 'Conectando em <span class="count">' + left + 's</span>…';
+      connect.innerHTML = tr("connectingIn", "Conectando em {n}…").replace("{n}", '<span class="count">' + left + 's</span>');
       if (left <= 0) { stopCountdown(); submit(); return; }
       left--;
     };

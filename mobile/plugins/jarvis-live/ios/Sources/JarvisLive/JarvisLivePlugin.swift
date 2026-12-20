@@ -14,6 +14,7 @@ public final class JarvisLivePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "pause", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "resume", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setLanguage", returnType: CAPPluginReturnPromise),
     ]
 
     private var runtime: JarvisLiveRuntime?
@@ -29,7 +30,7 @@ public final class JarvisLivePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc public func start(_ call: CAPPluginCall) {
         guard UIApplication.shared.applicationState == .active else {
-            call.reject("O Live só pode ser iniciado com o aplicativo visível", "live_native_unavailable")
+            call.reject(JarvisLiveI18n.tr("app_not_visible"), "live_native_unavailable")
             return
         }
         do {
@@ -37,7 +38,7 @@ public final class JarvisLivePlugin: CAPPlugin, CAPBridgedPlugin {
             requestMicrophonePermission { [weak self] granted in
                 guard let self else { return }
                 guard granted else {
-                    call.reject("Permissão de microfone negada. Autorize o microfone para usar o Live.", "live_permission_required")
+                    call.reject(JarvisLiveI18n.tr("mic_denied"), "live_permission_required")
                     return
                 }
                 self.begin(options, call: call)
@@ -45,6 +46,18 @@ public final class JarvisLivePlugin: CAPPlugin, CAPBridgedPlugin {
         } catch {
             call.reject(error.localizedDescription, "live_invalid_command", error)
         }
+    }
+
+    // A UI web chama isto ao abrir e a cada troca de idioma. Persistir em UserDefaults (e não só em
+    // memória) garante que um Live iniciado depois, ou após reabrir o app, já use o idioma escolhido.
+    @objc public func setLanguage(_ call: CAPPluginCall) {
+        let raw = call.getString("lang") ?? ""
+        guard let lang = JarvisLiveI18n.normalize(raw) else {
+            call.reject(JarvisLiveI18n.tr("lang_unsupported", raw), "live_invalid_command")
+            return
+        }
+        JarvisLiveI18n.set(lang)
+        call.resolve()
     }
 
     @objc public func pause(_ call: CAPPluginCall) {
@@ -117,10 +130,10 @@ struct JarvisLiveOptions {
     init(call: CAPPluginCall) throws {
         let rawHub = (call.getString("hubUrl") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard let parsed = URL(string: rawHub), let scheme = parsed.scheme?.lowercased(), ["http", "https"].contains(scheme), parsed.host != nil else {
-            throw JarvisLivePluginError.invalid("hubUrl deve usar http ou https e conter um host")
+            throw JarvisLivePluginError.invalid(JarvisLiveI18n.tr("hub_url_scheme_host"))
         }
         guard parsed.path.isEmpty || parsed.path == "/", parsed.query == nil, parsed.fragment == nil else {
-            throw JarvisLivePluginError.invalid("hubUrl deve ser uma origem sem caminho, query ou fragmento")
+            throw JarvisLivePluginError.invalid(JarvisLiveI18n.tr("hub_url_origin"))
         }
         self.hubURL = parsed
         self.liveSessionId = try Self.required(call.getString("liveSessionId"), name: "liveSessionId")
@@ -128,13 +141,13 @@ struct JarvisLiveOptions {
         self.resumeToken = try Self.required(call.getString("resumeToken"), name: "resumeToken")
         self.sessionId = try Self.required(call.getString("sessionId"), name: "sessionId")
         self.runnerId = try Self.required(call.getString("runnerId"), name: "runnerId")
-        guard (16...512).contains(ticket.count) else { throw JarvisLivePluginError.invalid("ticket inválido") }
-        guard (16...512).contains(resumeToken.count) else { throw JarvisLivePluginError.invalid("resumeToken inválido") }
+        guard (16...512).contains(ticket.count) else { throw JarvisLivePluginError.invalid(JarvisLiveI18n.tr("ticket_invalid")) }
+        guard (16...512).contains(resumeToken.count) else { throw JarvisLivePluginError.invalid(JarvisLiveI18n.tr("resume_token_invalid")) }
     }
 
     private static func required(_ value: String?, name: String) throws -> String {
         guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
-            throw JarvisLivePluginError.invalid("\(name) é obrigatório")
+            throw JarvisLivePluginError.invalid(JarvisLiveI18n.tr("field_required", name))
         }
         return value
     }

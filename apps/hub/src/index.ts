@@ -20,6 +20,7 @@ import { homedir, hostname } from "node:os";
 import { join, normalize, dirname, basename, relative, resolve, sep } from "node:path";
 import QRCode from "qrcode";
 import { PushCenter, type PushActor } from "./push.js";
+import { DeviceLangStore, ServerTranslator } from "./i18nServer.js";
 import { RunnerListWaiters } from "./runnerListWaiters.js";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, WebSocket } from "ws";
@@ -1089,6 +1090,11 @@ const IMPORT_TTL_MS = 15 * 60 * 1000;
 const MAX_IMPORT_B64 = 25 * 1024 * 1024; // ~18 MB decoded — a framework pack is far smaller
 function sweepPendingImports(): void { const now = Date.now(); for (const [k, v] of pendingFrameworkImports) if (now - v.createdAt > IMPORT_TTL_MS) pendingFrameworkImports.delete(k); }
 const push = new PushCenter(JARVIS_DIR);
+// Notificações no idioma de cada aparelho: o cliente avisa o idioma (`set_lang`) ao conectar e ao
+// trocar; o tradutor usa o MESMO catálogo da tela (apps/hub/web/i18n-catalog.js).
+const deviceLangs = new DeviceLangStore(JARVIS_DIR);
+const serverI18n = new ServerTranslator(join(WEB, "i18n-catalog.js"));
+push.setLocalizer((deviceId, text) => serverI18n.translate(text, deviceLangs.get(deviceId)));
 function reconcilePushDevices(): void {
   if (!auth.AUTH_ENABLED) return;
   auth.pruneExpiredDevices();
@@ -7984,7 +7990,7 @@ async function broadcastVoiceState(): Promise<void> {
 // as soon as any critical asset is edited; connected clients then reload after their active turn.
 function webVersion(): string {
   let latest = 0;
-  for (const name of ["index.html", "app.js", "file-downloads.js", "html-view.js", "conversation.js", "news.js", "sw.js"]) try { latest = Math.max(latest, statSync(join(WEB, name)).mtimeMs); } catch { /* missing asset contributes nothing */ }
+  for (const name of ["index.html", "app.js", "i18n.js", "i18n-catalog.js", "file-downloads.js", "html-view.js", "conversation.js", "news.js", "sw.js"]) try { latest = Math.max(latest, statSync(join(WEB, name)).mtimeMs); } catch { /* missing asset contributes nothing */ }
   return String(Math.floor(latest));
 }
 let lastWebVersion = webVersion();
@@ -9556,6 +9562,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     if (msg.t === "voice_stream_open") { if (!liveAudioActive() && listenerFrameHasCurrentLease(ws, msg)) void voiceStreams.start(ws, msg.streamId, { lang: typeof msg.lang === "string" ? msg.lang : undefined }); return; }
     if (msg.t === "voice_stream_chunk") { if (!liveAudioActive() && listenerFrameHasCurrentLease(ws, msg)) voiceStreams.push(ws, msg.streamId, msg.pcm); return; }
     if (msg.t === "voice_stream_close") { if (!liveAudioActive() && listenerFrameHasCurrentLease(ws, msg)) voiceStreams.stop(ws, msg.streamId); return; }
+    if (msg.t === "set_lang") { deviceLangs.set(principalOf(ws)?.deviceId || "local", msg.lang); return; }
     if (msg.t === "voice_client") {
       voiceTurns.client(msg.vtid, ws, { recMs: msg.recMs, endpointMs: msg.endpointMs, encodeMs: msg.encodeMs, stopToFirstAudioMs: msg.stopToFirstAudioMs });
       return;

@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const req = createRequire(import.meta.url);
-const { resolveHubTarget, readSavedHubUrl, writeSavedHubUrl, hubConfigPath, FILE_NAME } = req("./hub-config.js");
+const { resolveHubTarget, readSavedHubUrl, writeSavedHubUrl, hubConfigPath, FILE_NAME, relabelHubTarget } = req("./hub-config.js");
 const { normalizeHubUrl, DEFAULT_HUB_URL } = req("./hub-url.js");
+const { setLang } = req("./i18n.js");
 
 const resolve = (opts) => resolveHubTarget({ normalize: normalizeHubUrl, ...opts });
 
@@ -119,4 +120,23 @@ test("arquivo corrompido não impede o app de abrir", () => {
 test("falha de escrita devolve false em vez de derrubar o processo", () => {
   const io = { join: (...p) => p.join("/"), mkdir: () => { throw new Error("EACCES"); }, writeFile: () => {}, readFile: () => "" };
   assert.equal(writeSavedHubUrl("/somente-leitura", "https://x.ts.net", io), false);
+});
+
+test("rótulos seguem o idioma: o alvo resolvido antes da troca é reescrito na leitura", () => {
+  // O alvo é resolvido no boot; se a UI trocar o idioma depois, a tela de endereço não pode
+  // continuar mostrando "configurado no app" para quem escolheu inglês.
+  const r = resolve({ saved: "https://salvo.ts.net", runner: "wss://runner.ts.net" });
+  try {
+    setLang("en");
+    const en = relabelHubTarget(r);
+    assert.equal(en.sourceLabel, "set in the app");
+    assert.deepEqual(en.candidates.map((c) => c.label), ["set in the app", "this machine's runner (~/.jarvis/runner.env)"]);
+    assert.equal(en.url, r.url, "só os rótulos mudam");
+    assert.equal(r.sourceLabel, "configurado no app", "não muta o original");
+    setLang("es");
+    assert.equal(relabelHubTarget(resolve({})).sourceLabel, "predeterminado");
+    assert.equal(relabelHubTarget(undefined), undefined);
+  } finally {
+    setLang("pt");
+  }
 });

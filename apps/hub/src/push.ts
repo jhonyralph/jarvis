@@ -90,6 +90,9 @@ export function sanitizeSub(sub: any): { endpoint: string; keys: { p256dh: strin
 export const cleanText = cleanNotifyText;
 
 export class PushCenter {
+  private localize: (deviceId: string | undefined, text: string) => string = (_d, text) => text;
+  /** Idioma por aparelho nas notificações (web e celular). O Hub injeta o tradutor do catálogo. */
+  setLocalizer(fn: (deviceId: string | undefined, text: string) => string): void { this.localize = fn; this.mobile.setLocalizer(fn); }
   private readonly vapidFile: string;
   private readonly subsFile: string;
   private vapid: { publicKey: string; privateKey: string };
@@ -178,7 +181,9 @@ export class PushCenter {
       mobileTokens: this.mobile.purgeUnknownDevices(authenticated.devices, true),
     };
   }
-  private async sendPush(sub: any, payload: object): Promise<boolean> {
+  private async sendPush(sub: any, rawPayload: object): Promise<boolean> {
+    const p = rawPayload as { title?: unknown; body?: unknown };
+    const payload = { ...rawPayload, ...(typeof p.title === "string" ? { title: this.localize(sub?.deviceId, p.title) } : {}), ...(typeof p.body === "string" ? { body: this.localize(sub?.deviceId, p.body) } : {}) };
     try {
       await webpush.sendNotification(sub, JSON.stringify(payload));
       return true;

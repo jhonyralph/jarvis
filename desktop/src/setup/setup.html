@@ -39,25 +39,28 @@
 </head>
 <body>
 <div class="c">
-  <h1>Endereço do Hub</h1>
-  <p class="sub">Este app é só a janela: quem guarda tudo é o Hub. Aponte para a máquina onde ele roda.</p>
+  <h1 data-i18n="setup.heading">Endereço do Hub</h1>
+  <p class="sub" data-i18n="setup.sub">Este app é só a janela: quem guarda tudo é o Hub. Aponte para a máquina onde ele roda.</p>
   <p class="e" id="err" hidden></p>
 
-  <label for="url">Endereço (ex.: <code>https://meu-hub.ts.net</code> ou <code>192.168.0.10:4577</code>)</label>
+  <label for="url" id="urlLabel">Endereço (ex.: <code>https://meu-hub.ts.net</code> ou <code>192.168.0.10:4577</code>)</label>
   <input id="url" type="text" spellcheck="false" autocomplete="off" placeholder="https://meu-hub.ts.net" />
   <div class="row">
-    <button id="save">Salvar e conectar</button>
-    <button id="test" class="ghost">Testar conexão</button>
-    <button id="clear" class="ghost">Usar o padrão do sistema</button>
-    <button id="retry" class="ghost">Tentar de novo</button>
+    <button id="save" data-i18n="setup.save">Salvar e conectar</button>
+    <button id="test" class="ghost" data-i18n="setup.test">Testar conexão</button>
+    <button id="clear" class="ghost" data-i18n="setup.clear">Usar o padrão do sistema</button>
+    <button id="retry" class="ghost" data-i18n="setup.retry">Tentar de novo</button>
   </div>
   <div class="msg" id="msg"></div>
 
   <div class="cands">
-    <h2>Endereços que encontrei nesta máquina</h2>
+    <h2 data-i18n="setup.candidatesHeading">Endereços que encontrei nesta máquina</h2>
     <div id="cands" class="mut" style="font-size:13px">—</div>
   </div>
 </div>
+<!-- Textos: a MESMA tabela do main (src/shared/i18n.js), carregada como script clássico; o idioma
+     chega na query (?lang=). O HTML acima fica em pt como conteúdo inicial e o setup.js o troca. -->
+<script src="../shared/i18n.js"></script>
 <script src="setup.js"></script>
 </body>
 </html>

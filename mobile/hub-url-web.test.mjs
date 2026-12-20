@@ -24,3 +24,9 @@ test("empty / malformed → a friendly error, never a blank redirect", () => {
   assert.ok(n("   ").error);
   assert.ok(n("http://").error, "no host is an error");
 });
+test("each error carries a stable code so the launcher can translate it", () => {
+  assert.equal(n("").code, "empty");
+  assert.equal(n("http://").code, "invalid");
+  assert.equal(n("https://exa mple.com").code, "invalid");
+  assert.equal(n("https://jarvis.ts.net").code, undefined);
+});

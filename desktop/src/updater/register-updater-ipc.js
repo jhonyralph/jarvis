@@ -12,6 +12,8 @@
 //
 // States: idle | checking | available | downloading | downloaded | none | error | unsupported
 
+const { t } = require("../shared/i18n.js");
+
 const UNSUPPORTED = { state: "unsupported" };
 
 /**
@@ -47,15 +49,15 @@ function describeUpdaterError(e) {
     // Só no macOS o updater filtra por arquitetura; dizer isso no Windows mandaria o usuário
     // procurar um DMG que não existe para ele.
     if (process.platform === "darwin") {
-      return `esta versão não traz instalador para a arquitetura deste Mac (${process.arch}). Baixe o pacote certo na página de releases — a atualização automática volta a funcionar na próxima versão que publicar as duas.`;
+      return t("updater.noArchMac", { arch: process.arch });
     }
-    return "esta versão não traz um instalador aplicável a esta máquina. Baixe o pacote na página de releases.";
+    return t("updater.noInstaller");
   }
   // Sem assinatura de código, o Squirrel.Mac recusa aplicar o pacote já baixado. É esperado
   // enquanto o projeto não tiver Developer ID (ver desktop/README.md), e dizer isso evita que o
   // dono procure um bug que não existe.
   if (/code signature|not signed|Could not get code signature/i.test(raw)) {
-    return "a atualização baixada não pôde ser aplicada porque o app não é assinado — no macOS a atualização é MANUAL: baixe o novo DMG na página de releases.";
+    return t("updater.unsigned");
   }
   return raw.slice(0, 300);
 }
@@ -126,7 +128,7 @@ function registerUpdaterIpc({ ipcMain, isPackaged, getWindow, loadUpdater, log }
   ipcMain.handle("jarvis:updater:install", () => {
     const u = get();
     if (!u) return UNSUPPORTED;
-    if (!downloaded) return { ok: false, error: "nenhuma atualização baixada ainda" };
+    if (!downloaded) return { ok: false, error: t("updater.nothingDownloaded") };
     setImmediate(() => u.quitAndInstall()); // let the IPC reply flush before the app dies
     return { ok: true };
   });

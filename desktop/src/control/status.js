@@ -8,6 +8,10 @@
 //                   systemd unit (Linux) — see runnerService() in actions.js.
 // Runner-only (e.g. Notebook) = hasRunnerTask && !hasHub → Hub controls hidden, "update" becomes git-pull.
 
+// Textos via src/shared/i18n.js: a bandeja segue o idioma escolhido na UI web. Os rótulos são
+// montados a cada rebuild (e o tooltip por tooltipFor), então trocar o idioma só exige redesenhar.
+const { t } = require("../shared/i18n.js");
+
 const HUB_HEALTH_URL = "http://127.0.0.1:4577/health";
 const HUB_ADMIN_URL = "http://127.0.0.1:4578";
 const RUNNER_TASK = "JarvisRunner";
@@ -32,11 +36,21 @@ function classify(s) {
   else if (runner.present && runner.up === false) level = runnerOnly ? "down" : "warn";
   if (!hub.present && !runner.present) level = "down"; // nothing detected — likely nothing running
 
+  const st = { level, hub, runner, runnerOnly };
+  return { ...st, tooltip: tooltipFor(st) };
+}
+
+/**
+ * Tooltip da bandeja no idioma corrente. Separado de classify() porque o estado é sondado a cada 3 s
+ * mas o idioma pode trocar entre duas sondagens: a bandeja recalcula o texto a partir do estado.
+ * @param {{hub:{present:boolean,up:boolean,version:string}, runner:{present:boolean,up:boolean|null}}} st
+ */
+function tooltipFor(st) {
   const parts = [];
-  if (hub.present) parts.push(`Hub ${hub.up ? `no ar${hub.version ? ` ${hub.version}` : ""}` : "OFFLINE"}`);
-  if (runner.present) parts.push(`Runner ${runner.up ? "ativo" : "parado"}`);
-  if (!parts.length) parts.push("Jarvis não detectado nesta máquina");
-  return { level, hub, runner, runnerOnly, tooltip: `Jarvis — ${parts.join(" · ")}` };
+  if (st.hub.present) parts.push(st.hub.up ? `${t("status.hubUp")}${st.hub.version ? ` ${st.hub.version}` : ""}` : t("status.hubDown"));
+  if (st.runner.present) parts.push(t(st.runner.up ? "status.runnerUp" : "status.runnerDown"));
+  if (!parts.length) parts.push(t("status.nothing"));
+  return `Jarvis — ${parts.join(" · ")}`;
 }
 
 /** Detect the up→down transition of a PRESENT hub (for a one-shot offline notification). */
@@ -55,38 +69,38 @@ function trayTemplate(st, opts = {}) {
   // Sempre habilitado: a janela é um CLIENTE, e pode apontar para um Hub remoto. Enquanto isto
   // dependia de haver Hub/Runner local, uma máquina que só usa o Jarvis de outra máquina não
   // conseguia nem abrir a janela para dizer onde o Hub fica — e a janela hoje tem essa tela.
-  items.push({ id: "open", label: "Abrir Jarvis", enabled: true });
+  items.push({ id: "open", label: t("tray.open"), enabled: true });
   items.push({ type: "separator" });
 
   if (st.hub.present) {
-    items.push({ id: "hub-header", label: st.hub.up ? `● Hub no ar${st.hub.version ? ` (${st.hub.version})` : ""}` : "○ Hub OFFLINE", enabled: false });
+    items.push({ id: "hub-header", label: st.hub.up ? `● ${t("status.hubUp")}${st.hub.version ? ` (${st.hub.version})` : ""}` : `○ ${t("status.hubDown")}`, enabled: false });
     // "Reiniciar" usa a API admin do PROPRIO Hub — com ele fora, so "Iniciar" (pelo servico) funciona.
-    if (st.hub.up) items.push({ id: "hub-restart", label: "Reiniciar Hub", enabled: true });
-    else items.push({ id: "hub-start", label: "Iniciar Hub", enabled: true });
-    items.push({ id: "update-runners", label: "Atualizar máquinas", enabled: st.hub.up });
-    items.push({ id: "logs-hub", label: "Abrir log do Hub", enabled: true });
+    if (st.hub.up) items.push({ id: "hub-restart", label: t("tray.hubRestart"), enabled: true });
+    else items.push({ id: "hub-start", label: t("tray.hubStart"), enabled: true });
+    items.push({ id: "update-runners", label: t("tray.updateRunners"), enabled: st.hub.up });
+    items.push({ id: "logs-hub", label: t("tray.logsHub"), enabled: true });
     items.push({ type: "separator" });
   }
 
   if (st.runner.present) {
-    items.push({ id: "runner-header", label: st.runner.up ? "● Runner ativo" : "○ Runner parado", enabled: false });
-    items.push({ id: st.runner.up ? "runner-stop" : "runner-start", label: st.runner.up ? "Parar Runner" : "Iniciar Runner", enabled: true });
-    if (st.runnerOnly) items.push({ id: "runner-update", label: "Atualizar esta máquina (git pull + reiniciar)", enabled: true });
-    items.push({ id: "logs-runner", label: "Abrir log do Runner", enabled: true });
+    items.push({ id: "runner-header", label: st.runner.up ? `● ${t("status.runnerUp")}` : `○ ${t("status.runnerDown")}`, enabled: false });
+    items.push({ id: st.runner.up ? "runner-stop" : "runner-start", label: st.runner.up ? t("tray.runnerStop") : t("tray.runnerStart"), enabled: true });
+    if (st.runnerOnly) items.push({ id: "runner-update", label: t("tray.runnerUpdate"), enabled: true });
+    items.push({ id: "logs-runner", label: t("tray.logsRunner"), enabled: true });
     items.push({ type: "separator" });
   }
 
   if (!st.hub.present && !st.runner.present) {
-    items.push({ id: "none", label: "Nada rodando — inicie o Hub/Runner", enabled: false });
+    items.push({ id: "none", label: t("tray.none"), enabled: false });
     items.push({ type: "separator" });
   }
 
   // Sempre presente: é o conserto de "o app abre e não carrega nada", e quem precisa dele é
   // justamente quem não tem Hub local para o menu mostrar.
-  items.push({ id: "hub-config", label: "Configurar endereço do Hub…", enabled: true });
-  items.push({ id: "login", label: "Iniciar no logon", type: "checkbox", checked: !!opts.openAtLogin, enabled: true });
-  items.push({ id: "quit", label: "Sair", enabled: true });
+  items.push({ id: "hub-config", label: t("tray.hubConfig"), enabled: true });
+  items.push({ id: "login", label: t("tray.login"), type: "checkbox", checked: !!opts.openAtLogin, enabled: true });
+  items.push({ id: "quit", label: t("tray.quit"), enabled: true });
   return items;
 }
 
-module.exports = { classify, hubWentOffline, trayTemplate, HUB_HEALTH_URL, HUB_ADMIN_URL, RUNNER_TASK };
+module.exports = { classify, tooltipFor, hubWentOffline, trayTemplate, HUB_HEALTH_URL, HUB_ADMIN_URL, RUNNER_TASK };

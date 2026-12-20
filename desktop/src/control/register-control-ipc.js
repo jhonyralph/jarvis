@@ -7,6 +7,7 @@
 const { spawn } = require("node:child_process");
 const { existsSync, readFileSync } = require("node:fs");
 const { classify, hubWentOffline, HUB_HEALTH_URL, HUB_ADMIN_URL } = require("./status.js");
+const { t } = require("../shared/i18n.js");
 const { runnerService, repoRootFromUnixService, logPath, taskStateArgs, taskControlArgs } = require("./actions.js");
 
 const POLL_MS = 3000;
@@ -92,7 +93,7 @@ function startControl({ onState, notify }) {
 
   const tick = async () => {
     const st = await probe();
-    if (prev && hubWentOffline(prev, st) && notify) notify("Jarvis — Hub offline", "O Hub parou de responder. Clique para abrir e verificar.");
+    if (prev && hubWentOffline(prev, st) && notify) notify(t("notify.hubOfflineTitle"), t("notify.hubOfflineBody"));
     emit(st);
   };
 

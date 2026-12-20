@@ -10,6 +10,8 @@
 // Nada aqui requer `electron`: o diretório e o acesso a disco entram por parâmetro, então a
 // precedência é testável em node puro.
 
+const { t } = require("./i18n.js");
+
 const FILE_NAME = "hub-config.json";
 
 /** Caminho do arquivo de config dentro do userData do Electron (`app.getPath("userData")`). */
@@ -51,14 +53,28 @@ function writeSavedHubUrl(dir, hubUrl, { writeFile, mkdir, join } = {}) {
   }
 }
 
-/** Rótulo humano de cada origem — aparece na janela e no log, para o endereço nunca ser um mistério. */
-const SOURCE_LABELS = {
-  app: "configurado no app",
-  env: "JARVIS_APP_HUB_URL",
-  local: "Hub desta máquina (127.0.0.1)",
-  runner: "runner desta máquina (~/.jarvis/runner.env)",
-  fallback: "padrão",
-};
+/** Origens conhecidas do endereço, na ordem de precedência (mais o loopback de último recurso). */
+const SOURCES = ["app", "env", "local", "runner", "fallback"];
+
+/** Rótulo humano de cada origem — aparece na janela e no log, para o endereço nunca ser um mistério.
+ *  Função (e não tabela fixa) porque o texto segue o idioma escolhido na UI (src/shared/i18n.js). */
+function sourceLabel(source) {
+  return SOURCES.includes(source) ? t(`source.${source}`) : String(source || "");
+}
+
+/**
+ * Recalcula os rótulos de um alvo JÁ resolvido no idioma corrente. O alvo é resolvido no boot e a
+ * cada reconexão; sem isto, trocar o idioma na UI deixava a tela de endereço com os rótulos do
+ * idioma anterior até a próxima resolução.
+ */
+function relabelHubTarget(target) {
+  if (!target) return target;
+  return {
+    ...target,
+    sourceLabel: sourceLabel(target.source),
+    candidates: (target.candidates || []).map((c) => ({ ...c, label: sourceLabel(c.source) })),
+  };
+}
 
 /**
  * Precedência: **o que o usuário salvou no app** > env > Hub DESTA máquina > Hub do runner desta
@@ -88,7 +104,7 @@ function resolveHubTarget({ saved, env, localHub, runner, normalize }) {
 
   const evaluated = raw
     .filter((c) => c.value)
-    .map((c) => ({ ...c, label: SOURCE_LABELS[c.source], ...normalize(c.value) }));
+    .map((c) => ({ ...c, label: sourceLabel(c.source), ...normalize(c.value) }));
 
   // Um valor MALFORMADO não pode consumir a vez: se o que foi salvo no app está quebrado e existe
   // uma env válida, cair no loopback seria perder a única configuração boa da máquina. Pega a
@@ -100,11 +116,11 @@ function resolveHubTarget({ saved, env, localHub, runner, normalize }) {
   return {
     url: chosen ? chosen.url : fallbackUrl,
     source,
-    sourceLabel: SOURCE_LABELS[source],
+    sourceLabel: sourceLabel(source),
     usedFallback: !chosen,
     warning: skipped.length ? skipped.join(" · ") : undefined,
     candidates: evaluated.map(({ source: s, value, label, url, usedFallback }) => ({ source: s, value, label, url, invalid: usedFallback })),
   };
 }
 
-module.exports = { hubConfigPath, readSavedHubUrl, writeSavedHubUrl, resolveHubTarget, SOURCE_LABELS, FILE_NAME };
+module.exports = { hubConfigPath, readSavedHubUrl, writeSavedHubUrl, resolveHubTarget, sourceLabel, relabelHubTarget, FILE_NAME };

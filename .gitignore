@@ -50,3 +50,6 @@ Thumbs.db
 
 # log de `npm test` redirecionado para arquivo (regenerável; já vazou pro working tree uma vez)
 testout.txt
+# i18n: entrada/saída intermediária da tradução em lote (o resultado vive em apps/hub/web/i18n-catalog.js)
+scripts/i18n/work/
+scripts/i18n/source.json

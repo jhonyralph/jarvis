@@ -64,11 +64,11 @@ class JarvisLivePlugin : Plugin() {
     @PluginMethod
     fun start(call: PluginCall) {
         val options = runCatching { parseOptions(call) }.getOrElse {
-            call.reject(it.message ?: "Opções de Live inválidas", "live_invalid_command")
+            call.reject(it.message ?: JarvisLiveI18n.tr(context, "invalid_options"), "live_invalid_command")
             return
         }
         if (!appIsForeground()) {
-            call.reject("O Live só pode ser iniciado com o aplicativo visível", "live_native_unavailable")
+            call.reject(JarvisLiveI18n.tr(context, "app_not_visible"), "live_native_unavailable")
             return
         }
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
@@ -84,14 +84,30 @@ class JarvisLivePlugin : Plugin() {
         val pending = pendingStart
         pendingStart = null
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
-            call.reject("Permissão de microfone negada. Autorize o microfone para usar o Live.", "live_permission_required")
+            call.reject(JarvisLiveI18n.tr(context, "mic_denied"), "live_permission_required")
             return
         }
         val options = runCatching { parseOptions(call) }.getOrElse {
-            pending?.reject(it.message ?: "Opções de Live inválidas", "live_invalid_command")
+            pending?.reject(it.message ?: JarvisLiveI18n.tr(context, "invalid_options"), "live_invalid_command")
             return
         }
         startService(options, pending ?: call)
+    }
+
+    // A UI web chama isto ao abrir e a cada troca de idioma. Persistir nas prefs (e não só em
+    // memória) garante que o serviço do Live, iniciado depois ou após um reboot, já use o idioma.
+    @PluginMethod
+    fun setLanguage(call: PluginCall) {
+        val raw = call.getString("lang", "").orEmpty()
+        val lang = JarvisLiveI18n.normalize(raw)
+        if (lang == null) {
+            call.reject(JarvisLiveI18n.tr(context, "lang_unsupported", raw), "live_invalid_command")
+            return
+        }
+        JarvisLiveI18n.setLang(context, lang)
+        // Renomear o canal é cosmético; se falhar, o idioma já ficou salvo para a próxima notificação.
+        runCatching { JarvisLiveService.refreshChannel(context, createIfMissing = false) }
+        call.resolve()
     }
 
     @PluginMethod
@@ -132,7 +148,7 @@ class JarvisLivePlugin : Plugin() {
             )
             call.resolve(status.toJs())
         } catch (error: Exception) {
-            call.reject(error.message ?: "Não consegui iniciar o host nativo do Live", "live_native_unavailable", error)
+            call.reject(error.message ?: JarvisLiveI18n.tr(context, "native_start_failed"), "live_native_unavailable", error)
         }
     }
 
@@ -147,24 +163,24 @@ class JarvisLivePlugin : Plugin() {
         val resumeToken = required(call.getString("resumeToken"), "resumeToken")
         val sessionId = required(call.getString("sessionId"), "sessionId")
         val runnerId = required(call.getString("runnerId"), "runnerId")
-        require(ticket.length in 16..512) { "ticket inválido" }
-        require(resumeToken.length in 16..512) { "resumeToken inválido" }
+        require(ticket.length in 16..512) { JarvisLiveI18n.tr(context, "ticket_invalid") }
+        require(resumeToken.length in 16..512) { JarvisLiveI18n.tr(context, "resume_token_invalid") }
         return LiveOptions(hubUrl, liveSessionId, ticket, resumeToken, sessionId, runnerId)
     }
 
     private fun normalizeHubUrl(raw: String?): String {
         val uri = Uri.parse(raw?.trim().orEmpty())
         val scheme = uri.scheme?.lowercase() ?: ""
-        require(scheme == "http" || scheme == "https") { "hubUrl deve usar http ou https" }
-        require(!uri.host.isNullOrBlank()) { "hubUrl precisa ter um host" }
-        require(uri.path.isNullOrEmpty() || uri.path == "/") { "hubUrl deve ser uma origem" }
-        require(uri.query == null && uri.fragment == null) { "hubUrl não pode conter query ou fragmento" }
+        require(scheme == "http" || scheme == "https") { JarvisLiveI18n.tr(context, "hub_url_scheme") }
+        require(!uri.host.isNullOrBlank()) { JarvisLiveI18n.tr(context, "hub_url_host") }
+        require(uri.path.isNullOrEmpty() || uri.path == "/") { JarvisLiveI18n.tr(context, "hub_url_origin") }
+        require(uri.query == null && uri.fragment == null) { JarvisLiveI18n.tr(context, "hub_url_query") }
         val authority = if (uri.port >= 0) "${uri.host}:${uri.port}" else uri.host!!
         return "$scheme://$authority"
     }
 
     private fun required(value: String?, name: String): String =
-        value?.trim()?.takeIf { it.isNotEmpty() } ?: throw IllegalArgumentException("$name é obrigatório")
+        value?.trim()?.takeIf { it.isNotEmpty() } ?: throw IllegalArgumentException(JarvisLiveI18n.tr(context, "field_required", name))
 
     private fun appIsForeground(): Boolean {
         val process = ActivityManager.RunningAppProcessInfo()

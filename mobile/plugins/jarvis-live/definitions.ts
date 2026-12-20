@@ -46,8 +46,16 @@ export interface LiveStartOptions {
   runnerId: string;
 }
 
+/** Languages the native text tables know; anything else is rejected by setLanguage. */
+export type LiveLanguage = "pt" | "en" | "es";
+
 export interface JarvisLivePlugin {
   isSupported(): Promise<{ supported: boolean; reason?: string }>;
+  /**
+   * Persist the language picked in the web UI so native text (notification, channel name, errors)
+   * follows it, including a Live started later or after a reboot. Rejects any other value.
+   */
+  setLanguage(options: { lang: LiveLanguage }): Promise<void>;
   status(): Promise<LiveStatus>;
   start(options: LiveStartOptions): Promise<LiveStatus>;
   pause(): Promise<LiveStatus>;

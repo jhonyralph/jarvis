@@ -18,7 +18,21 @@ export interface JarvisBridge {
   /** Present in Electron; callers still feature-detect it for browser/Capacitor shells. */
   browser?: BrowserBridge
   files?: FilesBridge
+  /**
+   * Tell the shell which language the user picked in the web UI, so the NATIVE text (tray, menus,
+   * dialogs, notifications, Hub-address screen) follows it. Persisted in userData/preferences.json.
+   * IPC channel: "jarvis:lang:set". Optional: callers feature-detect (`window.jarvis?.setLanguage?.(lang)`).
+   */
+  setLanguage?(lang: JarvisLang): Promise<SetLanguageResult>
 }
+
+export type JarvisLang = "pt" | "en" | "es"
+
+export type SetLanguageResult =
+  /** `changed` is false when it already was that language; `persisted` is false if the disk write failed. */
+  | { ok: true; lang: JarvisLang; changed: boolean; persisted: boolean }
+  /** Anything outside pt/en/es (e.g. "pt-BR") is rejected and nothing changes. */
+  | { ok: false; error: string }
 
 export interface Rect {
   x: number

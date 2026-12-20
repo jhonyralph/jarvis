@@ -11,6 +11,10 @@
 // Devolve sempre { url, warning } — nunca lança: o app precisa subir e EXPLICAR o problema, não
 // morrer no boot.
 
+// Os avisos aparecem na tela de endereço, então seguem o idioma escolhido. Na CLI dos instaladores
+// (fim deste arquivo) ninguém escolhe idioma: fica o pt padrão do i18n, como sempre foi.
+const { t } = require("./i18n.js");
+
 const DEFAULT_HUB_URL = "http://127.0.0.1:4577";
 
 /**
@@ -30,7 +34,7 @@ function normalizeHubUrl(raw, fallback = DEFAULT_HUB_URL) {
   try {
     parsed = new URL(withScheme);
   } catch {
-    return { url: fallback, usedFallback: true, warning: `JARVIS_APP_HUB_URL inválida (${value}); usando ${fallback}` };
+    return { url: fallback, usedFallback: true, warning: t("hubUrl.invalid", { value, fallback }) };
   }
 
   // ws:// é o endereço que o RUNNER usa; a janela carrega uma página, então converte para http(s)
@@ -39,10 +43,10 @@ function normalizeHubUrl(raw, fallback = DEFAULT_HUB_URL) {
   else if (parsed.protocol === "wss:") parsed.protocol = "https:";
 
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return { url: fallback, usedFallback: true, warning: `JARVIS_APP_HUB_URL precisa ser http(s) (recebi ${parsed.protocol}//); usando ${fallback}` };
+    return { url: fallback, usedFallback: true, warning: t("hubUrl.badScheme", { protocol: parsed.protocol, fallback }) };
   }
   if (!parsed.hostname) {
-    return { url: fallback, usedFallback: true, warning: `JARVIS_APP_HUB_URL sem host (${value}); usando ${fallback}` };
+    return { url: fallback, usedFallback: true, warning: t("hubUrl.noHost", { value, fallback }) };
   }
 
   // Normaliza para a origem: o app sempre carrega a raiz da UI, e origin é o que comparamos em

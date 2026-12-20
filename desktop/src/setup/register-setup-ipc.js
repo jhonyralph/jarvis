@@ -8,15 +8,16 @@
 
 const http = require("node:http");
 const https = require("node:https");
-const { readSavedHubUrl, writeSavedHubUrl } = require("../shared/hub-config.js");
+const { readSavedHubUrl, writeSavedHubUrl, relabelHubTarget } = require("../shared/hub-config.js");
 const { normalizeHubUrl } = require("../shared/hub-url.js");
+const { t } = require("../shared/i18n.js");
 
 /** GET <url>/health com timeout curto. Nunca rejeita: devolve {ok:false,error} para a tela mostrar. */
 function probe(url, timeoutMs = 4000) {
   return new Promise((resolve) => {
     let target;
     try { target = new URL("/health", url.endsWith("/") ? url : url + "/"); }
-    catch (e) { return resolve({ ok: false, url, error: "endereço inválido" }); }
+    catch (e) { return resolve({ ok: false, url, error: t("net.invalidAddress") }); }
     const lib = target.protocol === "https:" ? https : http;
     let done = false;
     const finish = (r) => { if (!done) { done = true; resolve(r); } };
@@ -27,23 +28,23 @@ function probe(url, timeoutMs = 4000) {
         const status = res.statusCode || 0;
         // Qualquer resposta HTTP prova que ALGUÉM atendeu naquele endereço; 401/403 continua sendo
         // um Hub vivo (só não autenticado ainda), e é exatamente o que o usuário precisa saber aqui.
-        finish(status > 0 ? { ok: status < 500, url, status } : { ok: false, url, error: "sem resposta" });
+        finish(status > 0 ? { ok: status < 500, url, status } : { ok: false, url, error: t("net.noResponse") });
       });
     } catch (e) {
       return finish({ ok: false, url, error: String((e && e.message) || e) });
     }
-    req.on("timeout", () => { req.destroy(); finish({ ok: false, url, error: `sem resposta em ${timeoutMs} ms` }); });
+    req.on("timeout", () => { req.destroy(); finish({ ok: false, url, error: t("net.timeout", { ms: timeoutMs }) }); });
     req.on("error", (e) => finish({ ok: false, url, error: friendly(e) }));
   });
 }
 
-/** Mensagens de rede do Node são siglas; a tela precisa de português. */
+/** Mensagens de rede do Node são siglas; a tela precisa de texto no idioma escolhido. */
 function friendly(e) {
   const code = e && e.code;
-  if (code === "ECONNREFUSED") return "conexão recusada (nada escutando nessa porta)";
-  if (code === "ENOTFOUND") return "nome não resolvido (o Tailscale desta máquina está conectado?)";
-  if (code === "ETIMEDOUT" || code === "ECONNRESET") return "sem resposta (host inalcançável)";
-  if (code === "CERT_HAS_EXPIRED" || code === "ERR_TLS_CERT_ALTNAME_INVALID") return "certificado inválido";
+  if (code === "ECONNREFUSED") return t("net.refused");
+  if (code === "ENOTFOUND") return t("net.notFound");
+  if (code === "ETIMEDOUT" || code === "ECONNRESET") return t("net.unreachable");
+  if (code === "CERT_HAS_EXPIRED" || code === "ERR_TLS_CERT_ALTNAME_INVALID") return t("net.badCert");
   return String((e && e.message) || e);
 }
 
@@ -58,7 +59,8 @@ function friendly(e) {
  *        endereço do runner); sem esperar, a tela devolveria o estado ANTERIOR à sua própria ação.
  */
 function registerSetupIpc({ ipcMain, userDataDir, hubState, lastError, rereadAndReload }) {
-  const state = () => ({ ...hubState(), saved: readSavedHubUrl(userDataDir) || "", lastError: lastError() });
+  // Rótulos recalculados a cada leitura: o alvo foi resolvido talvez noutro idioma.
+  const state = () => ({ ...relabelHubTarget(hubState()), saved: readSavedHubUrl(userDataDir) || "", lastError: lastError() });
 
   ipcMain.handle("jarvis:hub:get", () => state());
 
@@ -70,15 +72,15 @@ function registerSetupIpc({ ipcMain, userDataDir, hubState, lastError, rereadAnd
 
   ipcMain.handle("jarvis:hub:set", async (_e, value) => {
     const r = normalizeHubUrl(String(value || ""));
-    if (r.usedFallback) return { ok: false, error: r.warning || "endereço vazio" };
+    if (r.usedFallback) return { ok: false, error: r.warning || t("setup.emptyAddress") };
     // Guarda a URL já normalizada: o que a tela mostra depois é exatamente o que o app vai carregar.
-    if (!writeSavedHubUrl(userDataDir, r.url)) return { ok: false, error: "não consegui gravar a configuração" };
+    if (!writeSavedHubUrl(userDataDir, r.url)) return { ok: false, error: t("setup.writeFailed") };
     await rereadAndReload();
     return { ok: true, url: r.url, state: state() };
   });
 
   ipcMain.handle("jarvis:hub:clear", async () => {
-    if (!writeSavedHubUrl(userDataDir, "")) return { ok: false, error: "não consegui gravar a configuração" };
+    if (!writeSavedHubUrl(userDataDir, "")) return { ok: false, error: t("setup.writeFailed") };
     await rereadAndReload();
     return { ok: true, state: state() };
   });

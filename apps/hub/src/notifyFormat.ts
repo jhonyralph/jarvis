@@ -143,7 +143,7 @@ export function formatGroupedPushPayload(items: GroupedNotifyItem[]): PushNotifi
   const safe = items.map((i) => ({ kind: i.kind, title: cleanNotifyText(i.title), body: cleanNotifyText(i.body) })).filter((i) => i.title || i.body);
   const n = safe.length;
   const lines = safe.slice(-4).map((i) => {
-    const prefix = i.kind === "ask" ? "Decisao" : i.kind === "error" ? "Falha" : i.kind === "machine" ? "Sistema" : i.kind === "personal" ? "Sugestão" : "Ok";
+    const prefix = i.kind === "ask" ? "Decisão" : i.kind === "error" ? "Falha" : i.kind === "machine" ? "Sistema" : i.kind === "personal" ? "Sugestão" : "Ok";
     return `${prefix}: ${i.title || i.body}`;
   });
   const payload: PushNotificationPayload = {

@@ -3,7 +3,8 @@
 // notification fires when the Hub goes offline. Left-click opens the app; right-click shows the menu.
 
 const { Tray, Menu, nativeImage, shell, Notification, app } = require("electron");
-const { trayTemplate } = require("./status.js");
+const { trayTemplate, tooltipFor } = require("./status.js");
+const { t } = require("../shared/i18n.js");
 const { dataUrl } = require("./tray-icons.js");
 const { startControl } = require("./register-control-ipc.js");
 
@@ -25,12 +26,12 @@ function createTray({ showWindow, quit, openHubSetup }) {
     switch (id) {
       case "open": return showWindow();
       case "hub-config": return openHubSetup && openHubSetup();
-      case "hub-restart": notify("Jarvis", "Reiniciando o Hub…"); return a && a.restartHub();
-      case "hub-start": notify("Jarvis", "Iniciando o Hub… o boot pode levar alguns minutos."); return a && a.startHub();
-      case "update-runners": notify("Jarvis", "Enviando atualização às máquinas…"); return a && a.updateRunners();
+      case "hub-restart": notify("Jarvis", t("notify.hubRestarting")); return a && a.restartHub();
+      case "hub-start": notify("Jarvis", t("notify.hubStarting")); return a && a.startHub();
+      case "update-runners": notify("Jarvis", t("notify.updatingRunners")); return a && a.updateRunners();
       case "runner-start": return a && a.runnerControl("start");
       case "runner-stop": return a && a.runnerControl("stop");
-      case "runner-update": notify("Jarvis", "Atualizando esta máquina (git pull + reiniciar)…"); return a && a.runnerSelfUpdate();
+      case "runner-update": notify("Jarvis", t("notify.runnerUpdating")); return a && a.runnerSelfUpdate();
       case "logs-hub": return shell.openPath(a && a.logPath("hub"));
       case "logs-runner": return shell.openPath(a && a.logPath("runner"));
       case "login": {
@@ -47,7 +48,7 @@ function createTray({ showWindow, quit, openHubSetup }) {
   function rebuild(st) {
     if (!st) return;
     tray.setImage(iconFor(st.level));
-    tray.setToolTip(st.tooltip);
+    tray.setToolTip(tooltipFor(st)); // recalculado: o idioma pode ter mudado desde a sondagem
     const template = trayTemplate(st, { openAtLogin: app.getLoginItemSettings().openAtLogin }).map((i) => {
       if (i.type === "separator") return { type: "separator" };
       const item = { label: i.label, enabled: i.enabled !== false, click: () => void onClick(i.id) };
@@ -60,7 +61,12 @@ function createTray({ showWindow, quit, openHubSetup }) {
   tray.on("click", () => showWindow());
   control = startControl({ onState: rebuild, notify });
 
-  return { destroy: () => { if (control) control.stop(); tray.destroy(); } };
+  return {
+    destroy: () => { if (control) control.stop(); tray.destroy(); },
+    // Troca de idioma (window.jarvis.setLanguage): redesenha menu e tooltip já, com o último estado
+    // sondado, em vez de esperar a próxima mudança de estado — que pode nunca vir.
+    refresh: () => { const st = control && control.actions.getState(); if (st) rebuild(st); },
+  };
 }
 
 module.exports = { createTray };

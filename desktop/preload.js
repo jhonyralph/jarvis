@@ -52,6 +52,10 @@ const bridge = {
   files: {
     chooseDirectory: () => ipcRenderer.invoke("jarvis:files:chooseDirectory"),
   },
+  // Idioma escolhido na UI web ("pt" | "en" | "es"). O main grava e redesenha o texto NATIVO
+  // (bandeja, menus, diálogos, tela de endereço), que a tradução da página não alcança. A UI chama
+  // no boot e a cada troca, sempre via window.jarvis?.setLanguage?.(lang) — LEI 2.
+  setLanguage: (lang) => ipcRenderer.invoke("jarvis:lang:set", lang),
   // Auto-update surfaced IN the web UI: check on demand, listen to progress, install when the user
   // says so. Every method resolves to {state:"unsupported"} in a dev run / plain browser, so the UI
   // just hides the controls (LEI 2: absent capability is a detectable no-op).

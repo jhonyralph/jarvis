@@ -149,6 +149,9 @@ final class JarvisWakeEvents {
     static final String PREF_LAST_HEARD = "lastHeard";
     static final String PREF_LAST_COMMAND = "lastCommand";
     static final String PREF_HUB_ORIGIN = "hubOrigin";
+    // Idioma escolhido na UI web (pt/en/es). Fica no mesmo arquivo de prefs para que o serviço,
+    // iniciado depois ou após reboot, já nasça no idioma certo sem depender do WebView.
+    static final String PREF_LANG = "lang";
     static final String EXTRA_AT = "at";
     static final String EXTRA_HEARD = "heard";
     static final String EXTRA_COMMAND = "command";
@@ -239,6 +242,91 @@ final class JarvisWakeEvents {
 }
 `);
 
+// Textos nativos visíveis (notificação, toasts, erros devolvidos à UI) seguem o idioma escolhido na
+// UI web, não o do aparelho. A tabela fica no código porque o projeto Android é gerado por este
+// script: pastas values-xx também teriam de ser geradas e o Android as escolheria pelo aparelho.
+write(join(javaDir, "JarvisI18n.java"), `package chat.jarvis.app;
+
+import android.content.Context;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+final class JarvisI18n {
+    private static final String[] LANGS = { "pt", "en", "es" };
+    private static final Map<String, String[]> TABLE = new HashMap<>();
+
+    static {
+        // Ordem fixa: pt, en, es. Frases faladas pela voz do Jarvis NÃO entram aqui.
+        put("wake_notification_listening", "Escutando %s", "Listening for %s", "Escuchando %s");
+        put("wake_action_stop", "Parar", "Stop", "Detener");
+        put("wake_channel_name", "Palavra de ativação do Jarvis", "Jarvis wake word", "Palabra de activación de Jarvis");
+        put("wake_channel_description", "Mantém o microfone escutando Jarvis.", "Keeps the microphone listening for Jarvis.", "Mantiene el micrófono escuchando a Jarvis.");
+        put("wake_only_jarvis", "O único gatilho do APK é Jarvis.", "Jarvis is the only wake word in this app.", "Jarvis es la única palabra de activación de esta app.");
+        put("wake_foreground_only", "O listener do Android só funciona com o app aberto.", "The Android listener only works while the app is open.", "El listener de Android solo funciona con la app abierta.");
+        put("wake_model_load_failed", "não foi possível carregar o modelo Jarvis", "could not load the Jarvis model", "no se pudo cargar el modelo Jarvis");
+        put("wake_model_missing", "modelo Jarvis não está instalado ou é inválido", "the Jarvis model is not installed or is invalid", "el modelo Jarvis no está instalado o no es válido");
+        put("wake_invalid_hub", "Endereço do Hub inválido.", "Invalid Hub address.", "Dirección del Hub no válida.");
+        put("wake_mic_denied", "Permissão de microfone negada.", "Microphone permission denied.", "Permiso de micrófono denegado.");
+        put("wake_mic_denied_detail", "Permissão de microfone negada. Abra as configurações do Android para permitir o microfone.", "Microphone permission denied. Open Android settings to allow the microphone.", "Permiso de micrófono denegado. Abre la configuración de Android para permitir el micrófono.");
+        put("wake_start_failed", "Não consegui iniciar o serviço de escuta: %s", "Couldn't start the listening service: %s", "No pude iniciar el servicio de escucha: %s");
+        put("lang_unsupported", "Idioma não suportado: %s. Use pt, en ou es.", "Unsupported language: %s. Use pt, en or es.", "Idioma no compatible: %s. Usa pt, en o es.");
+        put("activity_no_browser", "Nenhum navegador disponível para baixar o arquivo", "No browser available to download the file", "No hay ningún navegador disponible para descargar el archivo");
+        put("activity_copy_link", "Copiar link", "Copy link", "Copiar enlace");
+        put("activity_open_link", "Abrir link", "Open link", "Abrir enlace");
+        put("activity_link_copied", "Link copiado", "Link copied", "Enlace copiado");
+        put("activity_link_open_failed", "Não foi possível abrir o link", "Couldn't open the link", "No se pudo abrir el enlace");
+    }
+
+    private JarvisI18n() {}
+
+    private static void put(String key, String pt, String en, String es) {
+        TABLE.put(key, new String[] { pt, en, es });
+    }
+
+    /** Aceita pt/en/es (e variantes regionais como pt-BR); qualquer outro valor vira null. */
+    static String normalize(String raw) {
+        if (raw == null) return null;
+        String value = raw.trim().toLowerCase(Locale.ROOT).replace('_', '-');
+        int dash = value.indexOf('-');
+        if (dash > 0) value = value.substring(0, dash);
+        for (String lang : LANGS) {
+            if (lang.equals(value)) return lang;
+        }
+        return null;
+    }
+
+    /** Ordem: idioma salvo pela UI -> idioma do aparelho (es/en) -> pt. */
+    static String lang(Context context) {
+        if (context != null) {
+            try {
+                String stored = normalize(context.getSharedPreferences(JarvisWakeEvents.PREFS, Context.MODE_PRIVATE)
+                    .getString(JarvisWakeEvents.PREF_LANG, null));
+                if (stored != null) return stored;
+            } catch (Exception ignored) {
+                // Sem prefs legíveis, cai no idioma do aparelho em vez de quebrar a notificação.
+            }
+        }
+        String device = Locale.getDefault().getLanguage();
+        if ("es".equals(device) || "en".equals(device)) return device;
+        return "pt";
+    }
+
+    static void setLang(Context context, String lang) {
+        context.getSharedPreferences(JarvisWakeEvents.PREFS, Context.MODE_PRIVATE)
+            .edit().putString(JarvisWakeEvents.PREF_LANG, lang).apply();
+    }
+
+    static String tr(Context context, String key, Object... args) {
+        String[] row = TABLE.get(key);
+        if (row == null) return key;
+        String lang = lang(context);
+        String text = row["en".equals(lang) ? 1 : "es".equals(lang) ? 2 : 0];
+        return args == null || args.length == 0 ? text : String.format(Locale.ROOT, text, args);
+    }
+}
+`);
+
 remove(join(javaDir, "JarvisWakeService.java"));
 write(join(javaDir, "JarvisWakeService.kt"), `
 package chat.jarvis.app
@@ -278,6 +366,29 @@ class JarvisWakeService : Service() {
         private const val DEFAULT_MODE = "foreground"
         private const val DEFAULT_THRESHOLD = 0.30f
         private const val DETECTION_COOLDOWN_MS = 2_000L
+
+        // O Android guarda o nome do canal na primeira criação; recriar com o mesmo id é a forma
+        // permitida de renomeá-lo quando o idioma muda (importância e som existentes não mudam).
+        @JvmStatic
+        fun refreshChannel(context: Context, createIfMissing: Boolean) {
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
+                return
+            }
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            if (!createIfMissing && manager.getNotificationChannel(CHANNEL_ID) == null) {
+                return
+            }
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                JarvisI18n.tr(context, "wake_channel_name"),
+                NotificationManager.IMPORTANCE_LOW
+            )
+            channel.description = JarvisI18n.tr(context, "wake_channel_description")
+            channel.setSound(null, null)
+            channel.enableVibration(false)
+            channel.setShowBadge(false)
+            manager.createNotificationChannel(channel)
+        }
     }
 
     private val scope = CoroutineScope(
@@ -318,7 +429,7 @@ class JarvisWakeService : Service() {
         return try {
             mode = normalizeMode(intent?.getStringExtra(EXTRA_MODE))
             diag("service_mode", "mode=" + mode)
-            startForeground(NOTIFICATION_ID, notification("Escutando " + DEFAULT_KEYWORD + " · " + mode))
+            startForeground(NOTIFICATION_ID, notification(JarvisI18n.tr(this, "wake_notification_listening", DEFAULT_KEYWORD) + " · " + mode))
             startWake(intent)
             START_NOT_STICKY
         } catch (ex: Exception) {
@@ -351,7 +462,7 @@ class JarvisWakeService : Service() {
         if (requestedKeyword.isNotEmpty()
             && !requestedKeyword.equals("jarvis", ignoreCase = true)
         ) {
-            throw IllegalArgumentException("O único gatilho do APK é Jarvis")
+            throw IllegalArgumentException(JarvisI18n.tr(this, "wake_only_jarvis"))
         }
 
         verifyModelAsset()
@@ -367,7 +478,7 @@ class JarvisWakeService : Service() {
         } catch (error: Exception) {
             lastErrorCode = "MODEL_INVALID"
             diag("model_error", "code=MODEL_INVALID;model=" + DEFAULT_MODEL)
-            throw IllegalStateException("MODEL_INVALID: não foi possível carregar o modelo Jarvis", error)
+            throw IllegalStateException("MODEL_INVALID: " + JarvisI18n.tr(this, "wake_model_load_failed"), error)
         }
 
         detectionJob = scope.launch {
@@ -392,7 +503,7 @@ class JarvisWakeService : Service() {
         } catch (error: Exception) {
             lastErrorCode = if (error is java.io.FileNotFoundException) "MODEL_MISSING" else "MODEL_INVALID"
             diag("model_error", "code=" + lastErrorCode + ";model=" + DEFAULT_MODEL)
-            throw IllegalStateException(lastErrorCode + ": modelo Jarvis não está instalado ou é inválido", error)
+            throw IllegalStateException(lastErrorCode + ": " + JarvisI18n.tr(this, "wake_model_missing"), error)
         }
     }
 
@@ -446,7 +557,7 @@ class JarvisWakeService : Service() {
         return when (value?.lowercase(Locale.ROOT)) {
             "disabled" -> "disabled"
             "foreground", null, "" -> DEFAULT_MODE
-            else -> throw IllegalArgumentException("O listener do Android só funciona com o app aberto")
+            else -> throw IllegalArgumentException(JarvisI18n.tr(this, "wake_foreground_only"))
         }
     }
 
@@ -477,28 +588,13 @@ class JarvisWakeService : Service() {
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .addAction(0, "Parar", stopIntent)
+            .addAction(0, JarvisI18n.tr(this, "wake_action_stop"), stopIntent)
             .build()
     }
 
     private fun ensureChannel() {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
-            return
-        }
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) {
-            return
-        }
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Jarvis wake word",
-            NotificationManager.IMPORTANCE_LOW
-        )
-        channel.description = "Mantém o microfone escutando Jarvis."
-        channel.setSound(null, null)
-        channel.enableVibration(false)
-        channel.setShowBadge(false)
-        manager.createNotificationChannel(channel)
+        // Recria sempre: além de criar na primeira vez, renomeia o canal se o idioma mudou.
+        refreshChannel(this, true)
     }
 }
 `);
@@ -634,7 +730,7 @@ public class JarvisWakePlugin extends Plugin {
         if (!("http".equals(scheme) || "https".equals(scheme)) || host == null || host.trim().isEmpty()
                 || (uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath()))
                 || uri.getQuery() != null || uri.getFragment() != null) {
-            call.reject("Endereço do Hub inválido.");
+            call.reject(JarvisI18n.tr(getContext(), "wake_invalid_hub"));
             return;
         }
         String authority = host;
@@ -648,6 +744,25 @@ public class JarvisWakePlugin extends Plugin {
         } else {
             call.resolve();
         }
+    }
+
+    // A UI web chama isto ao abrir e a cada troca de idioma. Persistir nas prefs (e não só em
+    // memória) garante que o serviço iniciado depois, ou após um reboot, já use o idioma escolhido.
+    @PluginMethod
+    public void setLanguage(PluginCall call) {
+        String raw = call.getString("lang", "");
+        String lang = JarvisI18n.normalize(raw);
+        if (lang == null) {
+            call.reject(JarvisI18n.tr(getContext(), "lang_unsupported", raw == null ? "" : raw));
+            return;
+        }
+        JarvisI18n.setLang(getContext(), lang);
+        try {
+            JarvisWakeService.refreshChannel(getContext(), false);
+        } catch (Exception ignored) {
+            // Renomear o canal é cosmético; o idioma já ficou salvo para a próxima notificação.
+        }
+        call.resolve();
     }
 
     @PluginMethod
@@ -665,9 +780,9 @@ public class JarvisWakePlugin extends Plugin {
     @PermissionCallback
     private void microphonePermissionCallback(PluginCall call) {
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
-            lastError = "Permissão de microfone negada. Abra as configurações do Android para permitir o microfone.";
+            lastError = JarvisI18n.tr(getContext(), "wake_mic_denied_detail");
             notifyWakeStatus();
-            call.reject("Permissao de microfone negada.");
+            call.reject(JarvisI18n.tr(getContext(), "wake_mic_denied"));
             return;
         }
         startService(call);
@@ -690,12 +805,12 @@ public class JarvisWakePlugin extends Plugin {
         JarvisWakeEvents.record(getContext(), "plugin", "start_service", "mode=" + call.getString("mode", "foreground"));
         if (keyword != null && !keyword.trim().isEmpty()
                 && !"jarvis".equalsIgnoreCase(keyword.trim())) {
-            call.reject("O único gatilho do APK é Jarvis.");
+            call.reject(JarvisI18n.tr(getContext(), "wake_only_jarvis"));
             return;
         }
         String requestedMode = call.getString("mode", "foreground");
         if (!"foreground".equals(requestedMode)) {
-            call.reject("O listener do Android só funciona com o app aberto.");
+            call.reject(JarvisI18n.tr(getContext(), "wake_foreground_only"));
             return;
         }
         Intent intent = new Intent(getContext(), JarvisWakeService.class).setAction(JarvisWakeService.ACTION_START);
@@ -714,7 +829,7 @@ public class JarvisWakePlugin extends Plugin {
             lastError = error.getMessage() == null ? error.toString() : error.getMessage();
             JarvisWakeEvents.record(getContext(), "plugin", "start_failed", "type=" + error.getClass().getSimpleName());
             notifyWakeStatus();
-            call.reject("Não consegui iniciar o serviço de escuta: " + lastError);
+            call.reject(JarvisI18n.tr(getContext(), "wake_start_failed", lastError));
         }
     }
 
@@ -851,7 +966,7 @@ public class MainActivity extends BridgeActivity {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, target).addCategory(Intent.CATEGORY_BROWSABLE));
             } catch (android.content.ActivityNotFoundException error) {
-                android.widget.Toast.makeText(MainActivity.this, "Nenhum navegador disponível para baixar o arquivo", android.widget.Toast.LENGTH_LONG).show();
+                android.widget.Toast.makeText(MainActivity.this, JarvisI18n.tr(MainActivity.this, "activity_no_browser"), android.widget.Toast.LENGTH_LONG).show();
             }
         });
         webView.setLongClickable(true);
@@ -865,18 +980,21 @@ public class MainActivity extends BridgeActivity {
 
             final String target = link.trim();
             new AlertDialog.Builder(MainActivity.this)
-                    .setItems(new String[] { "Copiar link", "Abrir link" }, (dialog, which) -> {
+                    .setItems(new String[] {
+                            JarvisI18n.tr(MainActivity.this, "activity_copy_link"),
+                            JarvisI18n.tr(MainActivity.this, "activity_open_link")
+                    }, (dialog, which) -> {
                         if (which == 0) {
                             ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                             if (clipboard != null) {
                                 clipboard.setPrimaryClip(ClipData.newPlainText("link", target));
-                                android.widget.Toast.makeText(MainActivity.this, "Link copiado", android.widget.Toast.LENGTH_SHORT).show();
+                                android.widget.Toast.makeText(MainActivity.this, JarvisI18n.tr(MainActivity.this, "activity_link_copied"), android.widget.Toast.LENGTH_SHORT).show();
                             }
                         } else if (which == 1) {
                             try {
                                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(target)));
                             } catch (Exception ignored) {
-                                android.widget.Toast.makeText(MainActivity.this, "Não foi possível abrir o link", android.widget.Toast.LENGTH_SHORT).show();
+                                android.widget.Toast.makeText(MainActivity.this, JarvisI18n.tr(MainActivity.this, "activity_link_open_failed"), android.widget.Toast.LENGTH_SHORT).show();
                             }
                         }
                     })

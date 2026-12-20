@@ -1,6 +1,7 @@
 import { WebPlugin } from "@capacitor/core";
 import type {
   JarvisLivePlugin,
+  LiveLanguage,
   LiveStartOptions,
   LiveStatus,
 } from "./definitions";
@@ -15,6 +16,10 @@ const WEB_STATUS: LiveStatus = {
 export class JarvisLiveWeb extends WebPlugin implements JarvisLivePlugin {
   async isSupported(): Promise<{ supported: boolean; reason?: string }> {
     return { supported: false, reason: WEB_STATUS.reason };
+  }
+
+  async setLanguage(_options: { lang: LiveLanguage }): Promise<void> {
+    /* no-op on web: there is no native text to translate */
   }
 
   async status(): Promise<LiveStatus> {
