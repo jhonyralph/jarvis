@@ -1,3 +1,10 @@
+## [0.69.4](https://github.com/jhonyralph/jarvis/compare/v0.69.3...v0.69.4) (2026-12-20)
+
+
+### Bug Fixes
+
+* **hooks:** pre-push limpa GIT_DIR e afins antes de typecheck e testes ([ebe3c90](https://github.com/jhonyralph/jarvis/commit/ebe3c90164220164b3426e9cf18091e65b3736b0))
+
 ## [0.69.3](https://github.com/jhonyralph/jarvis/compare/v0.69.2...v0.69.3) (2026-12-20)
 
 
