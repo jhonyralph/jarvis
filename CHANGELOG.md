@@ -1,3 +1,10 @@
+## [0.69.3](https://github.com/jhonyralph/jarvis/compare/v0.69.2...v0.69.3) (2026-12-20)
+
+
+### Bug Fixes
+
+* **framework:** árvore de arquivos mostra só o que existe, sem selo novo/alterado ([bbd8b88](https://github.com/jhonyralph/jarvis/commit/bbd8b888231ef861eef2b5179da061b2a1130c2f))
+
 ## [0.69.2](https://github.com/jhonyralph/jarvis/compare/v0.69.1...v0.69.2) (2026-12-20)
 
 
