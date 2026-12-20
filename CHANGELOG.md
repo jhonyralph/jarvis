@@ -1,3 +1,10 @@
+## [0.69.2](https://github.com/jhonyralph/jarvis/compare/v0.69.1...v0.69.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **framework:** argumentos em comando sem $ARGUMENTS e origem dos arquivos inalterados na importação ([30e9a77](https://github.com/jhonyralph/jarvis/commit/30e9a7717626c3637893a751adb3a3f285775672))
+
 ## [0.69.1](https://github.com/jhonyralph/jarvis/compare/v0.69.0...v0.69.1) (2026-12-20)
 
 
