@@ -1,3 +1,10 @@
+# [0.69.0](https://github.com/jhonyralph/jarvis/compare/v0.68.0...v0.69.0) (2026-12-20)
+
+
+### Features
+
+* **framework:** apelidos de caminho no jarvis.pack.json e raiz do framework nos comandos ([fdaba63](https://github.com/jhonyralph/jarvis/commit/fdaba6369313b8825867fad840fabc4f07fed5a5))
+
 # [0.68.0](https://github.com/jhonyralph/jarvis/compare/v0.67.0...v0.68.0) (2026-12-20)
 
 
