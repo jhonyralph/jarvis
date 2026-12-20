@@ -58,6 +58,16 @@ description: Universal review skill.
 ---
 Review the diff carefully for $ARGUMENTS.`);
 writeFileSync(join(JF, "commands", "plan.md"), `Plan the work for $ARGUMENTS across steps.`);
+// Um comando e uma skill do framework que citam arquivos do próprio framework, e um comando NATIVO
+// que cita uma pasta `skills/` do projeto — só os dois primeiros ganham a linha da raiz.
+writeFileSync(join(JF, "commands", "audit.md"), `Read reference/rules/audit.md, then audit $ARGUMENTS.`);
+mkdirSync(join(JF, "skills", "triage"), { recursive: true });
+writeFileSync(join(JF, "skills", "triage", "SKILL.md"), `---
+name: triage
+description: Triage with the framework checklist.
+---
+Follow reference/checklists/triage.md for $ARGUMENTS.`);
+writeFileSync(join(CLAUDE, "commands", "proj.md"), `List the files under skills/ of this repository for $ARGUMENTS.`);
 process.env.JARVIS_FRAMEWORK_HOME = JF;
 process.env.JARVIS_CLAUDE_HOME = CLAUDE;
 process.env.JARVIS_CODEX_HOME = CODEX;
@@ -242,6 +252,23 @@ test("prefixo explícito de origem vence a preferência (o menu insere jarvis:/n
   assert.equal(expandCommand("/native:review x", undefined, "claude", { preference: "jarvis" }), null, "native: força o builtin mesmo com preferência jarvis");
   // um prefixo sem correspondência não deve casar com outra coisa por engano
   assert.equal(expandCommand("/jarvis:cx-only x", undefined, "codex"), null, "jarvis:<nome que só existe nativo> não resolve");
+});
+
+test("comando/skill do framework que cita reference/… diz onde fica a raiz NESTA máquina", () => {
+  // O conteúdo é publicado igual para todas as máquinas, então o caminho absoluto só pode vir na hora.
+  const c = expandCommand("/audit the login", undefined, "codex")!;
+  assert.match(c.expanded, /Read reference\/rules\/audit\.md, then audit the login\./);
+  assert.ok(c.expanded.includes(`nesta máquina ficam em ${JF}`), "a raiz do framework vem na expansão");
+  const s = expandCommand("/triage the outage", undefined, "claude")!;
+  assert.match(s.expanded, /Follow reference\/checklists\/triage\.md for the outage\./);
+  assert.ok(s.expanded.includes(`nesta máquina ficam em ${JF}`), "a skill inlinada também");
+});
+
+test("sem caminho do framework no corpo, e em comando nativo, nada é acrescentado", () => {
+  assert.doesNotMatch(expandCommand("/plan x", undefined, "codex")!.expanded, /Framework Jarvis:/, "plan não cita arquivo do framework");
+  const native = expandCommand("/proj x", undefined, "claude")!;
+  assert.match(native.expanded, /under skills\/ of this repository for x/);
+  assert.doesNotMatch(native.expanded, /Framework Jarvis:/, "skills/ de um comando nativo é a pasta do projeto");
 });
 
 test.after(() => rmSync(HOME, { recursive: true, force: true }));

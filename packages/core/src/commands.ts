@@ -208,6 +208,21 @@ function pickCommand(pool: SlashCommand[], typed: string, preference: FrameworkP
   // ganha quando o usuário pediu isso de fato — na configuração ou no prefixo.
   return preference === "native" ? nativeM : jarvisM;
 }
+/** Um caminho do framework citado no corpo: `reference/…`, `skills/…`, `commands/…` ou `flows/…`
+ *  começando um caminho (não o pedaço final de `src/reference/…`). */
+const FRAMEWORK_PATH_CITED = /(?<![A-Za-z0-9_./-])(?:reference|skills|commands|flows)\/[A-Za-z0-9_@.-]/;
+
+/**
+ * Onde ficam os arquivos que um comando ou skill do framework cita. O conteúdo é publicado igual para
+ * todas as máquinas, então não pode trazer caminho absoluto; e sem esta linha a IA procurava
+ * `reference/…` na pasta do projeto, onde não existe. Só entra quando o corpo cita um desses caminhos.
+ */
+function frameworkRootNote(body: string): string {
+  if (!FRAMEWORK_PATH_CITED.test(body)) return "";
+  return `\n\n(Os caminhos reference/…, skills/…, commands/… e flows/… citados acima são do Framework Jarvis: `
+    + `nesta máquina ficam em ${frameworkRoot()}. Os arquivos abertos a partir deles seguem a mesma regra.)`;
+}
+
 /** The prompt a matched command/skill/mcp expands to. null = pass the raw "/name" through unchanged
  *  (built-ins — Claude resolves them itself; or an unreadable command file). */
 function expandOne(cmd: SlashCommand, args: string): string | null {
@@ -220,15 +235,18 @@ function expandOne(cmd: SlashCommand, args: string): string | null {
       let body = "";
       try { body = splitFrontmatter(readFileSync(cmd.path, "utf8")).body; } catch { body = ""; }
       const sub = body.replace(/\$ARGUMENTS\b/g, args).replace(/\$\{ARGUMENTS\}/g, args).replace(/\$@/g, args).replace(/\$1\b/g, args).trim();
-      if (sub) return `Use a competência "${cmd.name}" do Framework Jarvis.\nInstruções:\n\n${sub}` + (args && sub === body.trim() ? `\n\nContexto: ${args}` : "");
+      if (sub) return `Use a competência "${cmd.name}" do Framework Jarvis.\nInstruções:\n\n${sub}` + (args && sub === body.trim() ? `\n\nContexto: ${args}` : "")
+        + frameworkRootNote(body);
     }
     return `Use the "${cmd.name}" skill.` + (args ? ` Context: ${args}` : "");
   }
   if (cmd.kind === "mcp") return `Use the "${cmd.name}" MCP server's tools.` + (args ? ` ${args}` : "");
   let body = "";
   try { body = splitFrontmatter(readFileSync(cmd.path, "utf8")).body; } catch { return null; }
-  return body.replace(/\$ARGUMENTS\b/g, args).replace(/\$\{ARGUMENTS\}/g, args).replace(/\$@/g, args).replace(/\$1\b/g, args).trim()
-    || (`/${cmd.name}` + (args ? ` ${args}` : ""));
+  const expanded = body.replace(/\$ARGUMENTS\b/g, args).replace(/\$\{ARGUMENTS\}/g, args).replace(/\$@/g, args).replace(/\$1\b/g, args).trim();
+  if (!expanded) return `/${cmd.name}` + (args ? ` ${args}` : "");
+  // Só comandos do framework: um comando nativo do Claude que cita `skills/` fala da pasta do projeto.
+  return expanded + (cmd.agent === "jarvis" ? frameworkRootNote(body) : "");
 }
 
 /** Map an adapter id to the provider that owns its local command system.

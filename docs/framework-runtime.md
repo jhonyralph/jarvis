@@ -87,6 +87,12 @@ Não é lido por IA nenhuma por conta própria. Serve para o que as skills refer
 documentação que você quer publicada junto. É o destino certo do material de apoio que **não** é
 skill acionável.
 
+Quando um comando ou skill do framework **cita** `reference/…` (ou `skills/…`, `commands/…`,
+`flows/…`), a expansão termina com uma linha dizendo onde a raiz do framework fica **naquela
+máquina**. O conteúdo publicado é o mesmo em todas, então não pode carregar caminho absoluto; sem essa
+linha a IA procurava `reference/` na pasta do projeto. Comandos nativos não ganham a linha — ali
+`skills/` é a pasta do projeto.
+
 ### `instructions.md` — o prefixo universal
 
 Entra como prefixo em todo turno, **descontando o que aquela IA já carrega sozinha**.

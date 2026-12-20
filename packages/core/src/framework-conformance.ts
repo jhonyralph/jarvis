@@ -16,6 +16,7 @@
  * Puro: texto → relatório. Sem filesystem, sem rede.
  */
 import type { FrameworkFile } from "./framework.js";
+import type { AliasReport } from "./framework-pack.js";
 import { workflowFromFile } from "./workflow.js";
 
 export type ConformanceLevel = "error" | "warn";
@@ -26,7 +27,9 @@ export type ConformanceCode =
   | "skill-profunda"
   | "comando-nao-md"
   | "fluxo-invalido"
-  | "pacote-sem-manifesto";
+  | "pacote-sem-manifesto"
+  | "caminho-sem-destino"
+  | "caminho-ausente";
 
 export interface ConformanceIssue {
   level: ConformanceLevel;
@@ -137,6 +140,27 @@ export function checkConformance(files: FrameworkFile[]): ConformanceReport {
     reference: paths.filter((p) => p.startsWith("reference/")).length,
     ok: errors === 0,
   };
+}
+
+/**
+ * O que a reescrita dos apelidos (`aliases` do manifesto) não conseguiu consertar. Aviso, não erro: o
+ * pacote importa, mas esses caminhos citados não vão abrir em máquina nenhuma — e o dono precisa saber
+ * ANTES de publicar, não quando um comando mandar ler um arquivo que não existe.
+ */
+export function aliasIssues(report: AliasReport | undefined): ConformanceIssue[] {
+  if (!report) return [];
+  const out: ConformanceIssue[] = [];
+  if (report.unresolved.count) out.push({
+    level: "warn", code: "caminho-sem-destino", path: "jarvis.pack.json",
+    files: report.unresolved.files, sample: report.unresolved.sample,
+    message: `${report.unresolved.count} caminho(s) citado(s) com um apelido não têm destino no Framework Jarvis (árvore excluída pelo map, ou sem regra) e ficaram como estavam. Projete essa árvore no map, ou tire a referência.`,
+  });
+  if (report.missing.count) out.push({
+    level: "warn", code: "caminho-ausente", path: "jarvis.pack.json",
+    files: report.missing.files, sample: report.missing.sample,
+    message: `${report.missing.count} caminho(s) citado(s) apontam para arquivos que o pacote não traz (gerados por outra ferramenta, ou inexistentes). Foram reescritos para onde estariam, mas não vão abrir.`,
+  });
+  return out;
 }
 
 /** Aviso de pacote sem identidade — separado porque não depende dos arquivos, e sim da fonte. */

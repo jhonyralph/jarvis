@@ -11,7 +11,7 @@ import { frameworkRoot, writeFrameworkFile, assertSafeRelPath, hashFrameworkFile
 import { scanFramework, type ScanReport } from "./framework-scan.js";
 import { validateFramework, type ValidationReport } from "./framework-validate.js";
 import { buildInventory, type Inventory } from "./framework-inventory.js";
-import { checkConformance, missingManifestIssue, type ConformanceReport } from "./framework-conformance.js";
+import { aliasIssues, checkConformance, missingManifestIssue, type ConformanceReport } from "./framework-conformance.js";
 import type { PackManifest } from "./framework-pack.js";
 
 export interface ImportPreview {
@@ -61,6 +61,13 @@ export function buildImportPreview(imported: FrameworkFile[], skipped: string[],
     const extra = missingManifestIssue();
     conformance.issues = [...conformance.issues, extra];
     conformance.warnings++;
+  }
+  // Caminhos que os apelidos não consertaram entram como aviso de conformidade: a prévia já lista
+  // esses avisos, então aparecem antes de aplicar sem mudar a interface.
+  const aliasWarnings = aliasIssues(manifest?.aliasReport);
+  if (aliasWarnings.length) {
+    conformance.issues = [...conformance.issues, ...aliasWarnings];
+    conformance.warnings += aliasWarnings.length;
   }
   return {
     files: imported,

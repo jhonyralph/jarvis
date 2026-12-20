@@ -54,9 +54,37 @@ export interface PackManifest {
    * ganha UM arquivo declarando a projeção. Já ordenado do mais específico para o mais genérico.
    */
   map?: PackMapRule[];
+  /**
+   * APELIDOS: como os arquivos do pacote chamam a própria estrutura. `{ ".agent": "core" }` diz que
+   * `.agent/rules/x.md`, escrito dentro de um arquivo, é o `core/rules/x.md` deste repositório.
+   *
+   * Existe porque um framework composto por outra ferramenta escreve caminhos do lugar onde ELA o
+   * instala (`.agent/…` num repositório consumidor), e depois da projeção esses caminhos não existem
+   * em máquina nenhuma: o comando importado mandava ler arquivos que o Jarvis tinha posto em
+   * `reference/`. Com o apelido, a importação reescreve cada caminho citado para o destino que o
+   * próprio `map` deu ao arquivo. Opcional: sem `aliases`, nenhum conteúdo é tocado.
+   */
+  aliases?: PackAlias[];
+  /** Resultado da reescrita dos apelidos nesta importação (preenchido na extração, não declarado). */
+  aliasReport?: AliasReport;
   /** Regras recusadas na leitura (alvo fora dos cinco topos, traversal). Aparecem na prévia em vez
    *  de sumirem: uma regra ignorada em silêncio faria o dono achar que projetou e não projetou. */
   mapErrors?: string[];
+}
+
+/** Um apelido: o prefixo citado dentro dos arquivos e o prefixo do repositório que ele representa. */
+export interface PackAlias { from: string; to: string }
+
+/** Ocorrências de um mesmo problema de reescrita, contadas e amostradas para a prévia. */
+export interface AliasIssueCount { count: number; files: number; sample: string[] }
+
+export interface AliasReport {
+  /** ocorrências reescritas para um caminho do padrão. */
+  rewritten: number;
+  /** ocorrências deixadas como estavam: a árvore foi excluída pelo `map` ou nenhuma regra a projeta. */
+  unresolved: AliasIssueCount;
+  /** ocorrências reescritas que apontam para um arquivo que o pacote não traz. */
+  missing: AliasIssueCount;
 }
 
 function text(value: unknown, max = 200): string {
@@ -136,6 +164,104 @@ export function applyPackMap(path: string, rules: PackMapRule[] | undefined): Pa
     }
   }
   return undefined;
+}
+
+/**
+ * Lê `aliases` do manifesto. Um apelido precisa de origem e destino relativos, sem `..`; `.` sozinho
+ * é recusado porque casaria com todo caminho relativo `./…` do pacote.
+ */
+export function parsePackAliases(raw: unknown): { aliases: PackAlias[]; errors: string[] } {
+  const aliases: PackAlias[] = [];
+  const errors: string[] = [];
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { aliases, errors };
+  for (const [rawFrom, rawTo] of Object.entries(raw as Record<string, unknown>)) {
+    const from = normalizeMapPath(rawFrom);
+    const to = typeof rawTo === "string" ? normalizeMapPath(rawTo) : "";
+    if (!from || !to) { errors.push(`apelido ${rawFrom}: origem e destino (texto) são obrigatórios`); continue; }
+    if (from === "." || from.split("/").includes("..") || to.split("/").includes("..")) {
+      errors.push(`apelido ${rawFrom} → ${String(rawTo)}: caminho inválido (".", ".." não são aceitos)`);
+      continue;
+    }
+    aliases.push({ from, to });
+  }
+  aliases.sort((a, b) => b.from.length - a.from.length || a.from.localeCompare(b.from));
+  return { aliases, errors };
+}
+
+const ALIAS_SAMPLE = 6;
+/** Caracteres de um caminho citado em texto. Para em crase, espaço, `<`, `*`, `:`, `)`, aspas… —
+ *  o que vier depois (um `<nome>.md`, um glob) fica como estava, só o prefixo é reescrito. */
+const PATH_SEGMENT = "[A-Za-z0-9_@+.-]";
+
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Reescreve, no conteúdo dos arquivos, cada caminho citado com um apelido para o destino que o `map`
+ * deu àquele arquivo no padrão. Puro.
+ *
+ *   - arquivo que o pacote traz          → o caminho final dele (inclusive `skills/<slug>/SKILL.md`
+ *                                          quando foi promovido);
+ *   - pasta, ou caminho sob uma pasta     → o mesmo prefixo projetado (`.agent/templates/<nome>.md`
+ *     projetada                             vira `reference/templates/<nome>.md`); se parece arquivo e o
+ *                                          pacote não o traz, é reescrito e contado em `missing`;
+ *   - árvore excluída, promovida em massa → fica como estava e é contada em `unresolved`. Promoção
+ *     ou sem regra                          renomeia cada arquivo, então um prefixo não tem destino.
+ *
+ * Só casa quando o apelido começa um caminho (`/.agent/` dentro de outro caminho ou URL não é dele).
+ */
+export function rewriteAliasedReferences(
+  files: { path: string; content: string; origin: string }[],
+  manifest: Pick<PackManifest, "aliases" | "map">,
+): { contents: string[]; report: AliasReport } {
+  const report: AliasReport = {
+    rewritten: 0,
+    unresolved: { count: 0, files: 0, sample: [] },
+    missing: { count: 0, files: 0, sample: [] },
+  };
+  const aliases = manifest.aliases || [];
+  if (!aliases.length) return { contents: files.map((f) => f.content), report };
+  const byOrigin = new Map(files.map((f) => [normalizeMapPath(f.origin), f.path]));
+  const note = (bucket: AliasIssueCount, ref: string) => {
+    bucket.count++;
+    if (bucket.sample.length < ALIAS_SAMPLE && !bucket.sample.includes(ref)) bucket.sample.push(ref);
+  };
+
+  const resolve = (alias: PackAlias, rest: string): { to: string | null; missing: boolean } => {
+    const clean = rest.replace(/\/+$/, "");
+    const repo = clean ? `${alias.to}/${clean}` : alias.to;
+    const exact = byOrigin.get(repo);
+    if (exact) return { to: exact, missing: false };
+    const PROBE = "\u0001";
+    const probe = applyPackMap(`${repo}/${PROBE}`, manifest.map);
+    if (!probe || probe.to === null || probe.as === "skill" || !probe.to.endsWith(`/${PROBE}`)) return { to: null, missing: false };
+    const target = probe.to.slice(0, -(PROBE.length + 1));
+    const last = clean.split("/").pop() || "";
+    return { to: target + (rest.endsWith("/") ? "/" : ""), missing: /\.[A-Za-z0-9]+$/.test(last) };
+  };
+
+  const contents = files.map((f) => {
+    let text = f.content;
+    let unresolvedHere = false, missingHere = false;
+    for (const alias of aliases) {
+      const re = new RegExp(`(?<![A-Za-z0-9_./-])${escapeRegex(alias.from)}/((?:${PATH_SEGMENT}+/)*${PATH_SEGMENT}*)`, "g");
+      text = text.replace(re, (whole: string, rest: string) => {
+        const trimmed = rest.replace(/\.+$/, "");          // ponto final de frase não é parte do caminho
+        const tail = rest.slice(trimmed.length);
+        const r = resolve(alias, trimmed);
+        const cited = `${alias.from}/${trimmed}`;
+        if (r.to === null) { note(report.unresolved, cited); unresolvedHere = true; return whole; }
+        report.rewritten++;
+        if (r.missing) { note(report.missing, cited); missingHere = true; }
+        return r.to + tail;
+      });
+    }
+    if (unresolvedHere) report.unresolved.files++;
+    if (missingHere) report.missing.files++;
+    return text;
+  });
+  return { contents, report };
 }
 
 /* ── promoção a skill ────────────────────────────────────────────────────────────────────────────
@@ -222,7 +348,12 @@ export function parsePackManifest(content: string): PackManifest | null {
   const homepage = safeUrl(raw.homepage); if (homepage) out.homepage = homepage;
   const { rules, errors } = parsePackMap(raw.map);
   if (rules.length) out.map = rules;
-  if (errors.length) out.mapErrors = errors;
+  // Apelidos recusados entram na MESMA lista das regras recusadas: a prévia já a mostra, e os dois
+  // decidem juntos para onde o conteúdo do pacote aponta.
+  const parsedAliases = parsePackAliases(raw.aliases);
+  if (parsedAliases.aliases.length) out.aliases = parsedAliases.aliases;
+  const allErrors = [...errors, ...parsedAliases.errors];
+  if (allErrors.length) out.mapErrors = allErrors;
   return out;
 }
 

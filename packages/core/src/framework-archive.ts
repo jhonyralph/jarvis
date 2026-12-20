@@ -8,7 +8,7 @@
  */
 import { gunzipSync, inflateRawSync } from "node:zlib";
 import { assertSafeRelPath, type FrameworkFile } from "./framework.js";
-import { applyPackMap, isPackManifestPath, parsePackManifest, promoteToSkill, type PackManifest } from "./framework-pack.js";
+import { applyPackMap, isPackManifestPath, parsePackManifest, promoteToSkill, rewriteAliasedReferences, type PackManifest } from "./framework-pack.js";
 
 export interface ArchiveEntry { path: string; data: Buffer }
 
@@ -154,6 +154,7 @@ export function extractFrameworkFiles(entries: ArchiveEntry[], opts: { subdir?: 
   const outOfScopeSample: string[] = [];
   let mapped = 0, excluded = 0;
   const promoted = new Set<string>();   // slugs de skill já usados — promoção não pode colidir
+  const origins = new Map<string, string>();   // caminho final → caminho no pacote (para os apelidos)
   const subdir = (opts.subdir || "").replace(/^\/+|\/+$/g, "");
   let total = 0;
 
@@ -222,8 +223,17 @@ export function extractFrameworkFiles(entries: ArchiveEntry[], opts: { subdir?: 
     seen.add(safe);
     total += e.data.length;
     files.push({ path: safe, content: outContent });
+    origins.set(safe, ep);
   }
   files.sort((a, b) => a.path.localeCompare(b.path));
+  // APELIDOS: só depois de TODOS os destinos estarem decididos — um arquivo cita outro que pode ter
+  // sido promovido a skill com um slug escolhido mais adiante no laço.
+  if (manifest?.aliases?.length) {
+    const { contents, report } = rewriteAliasedReferences(
+      files.map((f) => ({ path: f.path, content: f.content, origin: origins.get(f.path) || f.path })), manifest);
+    contents.forEach((content, i) => { files[i] = { path: files[i].path, content }; });
+    manifest.aliasReport = report;
+  }
   return { files, skipped, outOfScope, outOfScopeSample, manifest, mapped, excluded };
 }
 

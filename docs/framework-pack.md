@@ -228,6 +228,44 @@ O modo exige destino em `skills/`; qualquer outro é recusado como regra inváli
 > ancorar 103 arquivos em `skills/` — nenhum carregável — e renomear `core/skills/` quebraria o
 > composer do próprio repositório. Com `map`, o repositório ganha **um arquivo** e nada se move.
 
+### `aliases` — caminhos escritos para outra instalação
+
+`map` move os arquivos; os **caminhos citados dentro deles** continuam apontando para onde a sua
+ferramenta os instala. Um framework composto em `.agent/` de cada repositório escreve "leia
+`.agent/rules/branching.md`", e depois da projeção esse arquivo está em `reference/rules/` — em máquina
+nenhuma existe um `.agent/rules/` com ele. Declare como os seus arquivos chamam a própria estrutura:
+
+```json
+{
+  "name": "meu-framework",
+  "map": { "core/workflows": "commands", "core/rules": "reference/rules", "core/scripts": null },
+  "aliases": { ".agent": "core" }
+}
+```
+
+`".agent": "core"` diz: `.agent/<resto>`, escrito num arquivo deste pacote, é o `core/<resto>` do
+repositório. Na importação, cada ocorrência é reescrita para o destino que o `map` deu àquele arquivo:
+
+| citado | vira | quando |
+|---|---|---|
+| `.agent/rules/branching.md` | `reference/rules/branching.md` | o arquivo veio no pacote |
+| `.agent/skills/ai/mcp.md` | `skills/mcp/SKILL.md` | o arquivo foi promovido a skill |
+| `.agent/templates/<nome>.md` | `reference/templates/<nome>.md` | pasta (ou caminho sob ela) projetada pelo `map` |
+| `.agent/scripts/x.py` | fica como está | a árvore foi excluída (`null`), é promovida em massa, ou nenhuma regra a projeta |
+
+- Só casa quando o apelido **começa** um caminho: `repo/.agent/…` ou uma URL não são tocados.
+- Ponto final de frase não entra no caminho; o que vem depois de `<`, `*`, crase ou espaço fica como
+  estava (só o prefixo é reescrito).
+- **Apenas os caminhos citados mudam.** É a única transformação de conteúdo que o importador faz além
+  do frontmatter da promoção, e só acontece com `aliases` declarado.
+- O que não pôde ser consertado aparece na **conformidade da prévia**, antes de aplicar: caminhos
+  **sem destino** (ficaram como estavam) e caminhos que apontam para um arquivo que o pacote **não
+  traz** (foram reescritos para onde estariam, mas não vão abrir).
+- Origem `.` e caminhos com `..` são recusados e aparecem junto das regras de projeção recusadas.
+
+O resultado é o mesmo em todas as máquinas — o conteúdo nunca ganha caminho absoluto. Onde fica
+`reference/` em cada máquina é dito na hora de usar (ver [`framework-runtime.md`](framework-runtime.md)).
+
 ---
 
 ## 5. Limites

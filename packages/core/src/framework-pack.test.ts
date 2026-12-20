@@ -283,3 +283,93 @@ test("o pacote-modelo é um pacote válido — importável sem um único problem
   assert.ok(flow!.steps.some((s) => s.kind === "gate"), "demonstra um gate");
   assert.ok(flow!.steps.some((s) => s.requiresEvidence), "demonstra evidência exigida");
 });
+
+/* ── apelidos (`aliases`) ────────────────────────────────────────────────────────────────────────
+ * Um framework composto por outra ferramenta cita `.agent/…` (onde ELA o instala). Depois da projeção
+ * esses caminhos não existem em máquina nenhuma; o apelido reescreve cada um para o destino do `map`. */
+
+import { parsePackAliases, rewriteAliasedReferences } from "./framework-pack.js";
+import { buildImportPreview } from "./framework-import.js";
+
+const ALIAS_MAP = {
+  "core/workflows": "commands/ia",
+  "core/rules": "reference/rules",
+  "core/templates": "reference/templates",
+  "core/skills": "reference/skills",
+  "core/skills/ai-agents/mcp.md": { to: "skills", as: "skill" },
+  "core/scripts": null,
+};
+
+function aliasPack(manifestExtra: Record<string, unknown>, review: string) {
+  return extractFrameworkFiles(unzip(zipStore([
+    { path: PACK_MANIFEST_FILE, content: JSON.stringify({ name: "ia-framework", map: ALIAS_MAP, ...manifestExtra }) },
+    { path: "core/workflows/review.md", content: review },
+    { path: "core/rules/branching.md", content: "Abra .agent/workflows/review.md antes." },
+    { path: "core/skills/ai-agents/mcp.md", content: "---\nname: mcp\ndescription: usar MCP\n---\nCorpo." },
+    { path: "core/skills/quality/clean-code.md", content: "# checklist" },
+    { path: "core/scripts/gates/x.py", content: "print(1)" },
+  ])));
+}
+
+const REVIEW = [
+  "Leia `.agent/rules/branching.md`, `.agent/skills/ai-agents/mcp.md` e `.agent/templates/<nome>.md`.",
+  "Rode `python .agent/scripts/gates/x.py`; o fluxo está em .agent/AGENT_FLOW.md.",
+  "Confira .agent/rules/inexistente.md e termine em .agent/skills/quality/clean-code.md.",
+  "Um caminho de outro repositório fica: https://x.dev/repo/.agent/rules/branching.md e repo/.agent/rules/a.md",
+].join("\n");
+
+test("apelidos: cada caminho citado vai para o destino que o map deu ao arquivo", () => {
+  const r = aliasPack({ aliases: { ".agent": "core" } }, REVIEW);
+  const review = r.files.find((f) => f.path === "commands/ia/review.md")!.content;
+  assert.equal(review, [
+    "Leia `reference/rules/branching.md`, `skills/mcp/SKILL.md` e `reference/templates/<nome>.md`.",
+    "Rode `python .agent/scripts/gates/x.py`; o fluxo está em .agent/AGENT_FLOW.md.",
+    "Confira reference/rules/inexistente.md e termine em reference/skills/quality/clean-code.md.",
+    "Um caminho de outro repositório fica: https://x.dev/repo/.agent/rules/branching.md e repo/.agent/rules/a.md",
+  ].join("\n"), "promovido vira o SKILL.md; pasta projeta o prefixo; ponto final fica fora; caminho alheio intacto");
+  assert.equal(r.files.find((f) => f.path === "reference/rules/branching.md")!.content,
+    "Abra commands/ia/review.md antes.", "a referência a um workflow vai para o comando projetado");
+
+  const rep = r.manifest!.aliasReport!;
+  assert.equal(rep.rewritten, 6);
+  assert.deepEqual(rep.unresolved, { count: 2, files: 1, sample: [".agent/scripts/gates/x.py", ".agent/AGENT_FLOW.md"] },
+    "árvore excluída e arquivo gerado ficam como estavam — e são contados");
+  assert.deepEqual(rep.missing, { count: 1, files: 1, sample: [".agent/rules/inexistente.md"] },
+    "arquivo que o pacote não traz é reescrito, mas acusado");
+});
+
+test("apelidos: sem `aliases` nenhum conteúdo é tocado", () => {
+  const r = aliasPack({}, REVIEW);
+  assert.equal(r.files.find((f) => f.path === "commands/ia/review.md")!.content, REVIEW);
+  assert.equal(r.manifest!.aliasReport, undefined);
+});
+
+test("apelidos: os inválidos viram erro na MESMA lista das regras recusadas", () => {
+  const ok = parsePackAliases({ ".agent": "core", ".agent/x": "core/x" });
+  assert.deepEqual(ok.aliases.map((a) => a.from), [".agent/x", ".agent"], "o mais específico primeiro");
+  assert.deepEqual(ok.errors, []);
+  const m = parsePackManifest(JSON.stringify({ name: "x", aliases: { ".": "core", ".agent": "../fora", "a": 3 } }))!;
+  assert.equal(m.aliases, undefined, "nenhum apelido válido");
+  assert.equal(m.mapErrors!.length, 3, "cada recusa aparece na prévia");
+  assert.equal(parsePackManifest('{"name":"x","aliases":"lixo"}')!.aliases, undefined);
+});
+
+test("apelidos: a prévia avisa o que não foi consertado, antes de aplicar", () => {
+  const r = aliasPack({ aliases: { ".agent": "core" } }, REVIEW);
+  const p = buildImportPreview(r.files, r.skipped, [], r.manifest);
+  const codes = p.conformance.issues.map((i) => i.code);
+  assert.ok(codes.includes("caminho-sem-destino"));
+  assert.ok(codes.includes("caminho-ausente"));
+  const semDestino = p.conformance.issues.find((i) => i.code === "caminho-sem-destino")!;
+  assert.equal(semDestino.level, "warn");
+  assert.deepEqual(semDestino.sample, [".agent/scripts/gates/x.py", ".agent/AGENT_FLOW.md"]);
+  assert.ok(p.conformance.warnings >= 2);
+});
+
+test("apelidos: reescrita pura, direto na função", () => {
+  const { contents, report } = rewriteAliasedReferences(
+    [{ path: "reference/rules/a.md", content: "veja .agent/rules/a.md.", origin: "core/rules/a.md" }],
+    { aliases: [{ from: ".agent", to: "core" }], map: [{ from: "core/rules", to: "reference/rules" }] });
+  assert.deepEqual(contents, ["veja reference/rules/a.md."]);
+  assert.equal(report.rewritten, 1);
+});
