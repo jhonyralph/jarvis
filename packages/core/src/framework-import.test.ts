@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildImportPreview, applyFrameworkImport } from "./framework-import.js";
 import { parseGithubSpec } from "./framework-github.js";
-import { FrameworkSourceStore, githubSourceId } from "./framework-sources.js";
-import type { FrameworkFile } from "./framework.js";
+import { FrameworkSourceStore, githubSourceId, provenancePaths } from "./framework-sources.js";
+import { readCanonicalFramework, type FrameworkFile } from "./framework.js";
 
 const file = (path: string, content: string): FrameworkFile => ({ path, content });
 
@@ -56,6 +56,28 @@ test("applyFrameworkImport overwrite vs keep", () => {
     const ow = applyFrameworkImport([file("commands/plan.md", "changed")], { mode: "overwrite", root });
     assert.deepEqual(ow.written, ["commands/plan.md"]);
     assert.equal(readFileSync(join(root, "commands", "plan.md"), "utf8"), "changed");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a origem gravada é o que ficou no disco: inclui o inalterado, exclui o desmarcado e o conflito mantido", () => {
+  // A sequência do hub em `framework_import_apply`: aplica o escolhido, relê o disco, grava a origem.
+  const root = mkdtempSync(join(tmpdir(), "jf-prov-"));
+  try {
+    mkdirSync(join(root, "commands"), { recursive: true });
+    writeFileSync(join(root, "commands", "same.md"), "same");          // inalterado — a prévia não o marca
+    writeFileSync(join(root, "commands", "edited.md"), "mine");        // modificado, desmarcado pelo dono
+    writeFileSync(join(root, "commands", "conflict.md"), "local");     // modificado, escolhido, mas modo keep
+    const pack = [
+      file("commands/same.md", "same"), file("commands/edited.md", "theirs"),
+      file("commands/conflict.md", "theirs"), file("commands/new.md", "fresh"), file("commands/skipped-new.md", "x"),
+    ];
+    const chosen = pack.filter((f) => ["commands/conflict.md", "commands/new.md"].includes(f.path));
+    applyFrameworkImport(chosen, { mode: "keep", root });
+    const recorded = provenancePaths(pack, readCanonicalFramework(root).files);
+    assert.deepEqual(recorded, ["commands/same.md", "commands/new.md"]);
+    // Atualização em overwrite escolhendo o conflito: agora ele é do pacote.
+    applyFrameworkImport(pack.filter((f) => f.path === "commands/conflict.md"), { mode: "overwrite", root });
+    assert.deepEqual(provenancePaths(pack, readCanonicalFramework(root).files), ["commands/same.md", "commands/conflict.md", "commands/new.md"]);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 

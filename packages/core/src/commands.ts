@@ -10,6 +10,7 @@
  *
  * Expansion ("(b)"): a command's markdown body IS its prompt template, so we substitute the args
  * ($ARGUMENTS / $@ / $1) ourselves and send the expanded prompt to the agent — works even headless.
+ * A body with no placeholder still gets the args, appended as "Contexto: …".
  * Skills are model-invoked, so we send a short "use the <name> skill" instruction. The chat still
  * shows the raw "/name". Matching is name-tolerant: "/discovery" resolves the Claude-preferred entry
  * whose leaf name is "discovery" even if it lives under a namespace ("flow:discovery").
@@ -245,8 +246,11 @@ function expandOne(cmd: SlashCommand, args: string): string | null {
   try { body = splitFrontmatter(readFileSync(cmd.path, "utf8")).body; } catch { return null; }
   const expanded = body.replace(/\$ARGUMENTS\b/g, args).replace(/\$\{ARGUMENTS\}/g, args).replace(/\$@/g, args).replace(/\$1\b/g, args).trim();
   if (!expanded) return `/${cmd.name}` + (args ? ` ${args}` : "");
+  // Corpo sem `$ARGUMENTS`: o texto digitado depois do comando sumia (`/ia:review feat-0001` chegava à IA
+  // sem o ID). Vai no fim como contexto — o mesmo que a skill inlinada acima já fazia.
+  const withArgs = args && expanded === body.trim() ? `${expanded}\n\nContexto: ${args}` : expanded;
   // Só comandos do framework: um comando nativo do Claude que cita `skills/` fala da pasta do projeto.
-  return expanded + (cmd.agent === "jarvis" ? frameworkRootNote(body) : "");
+  return withArgs + (cmd.agent === "jarvis" ? frameworkRootNote(body) : "");
 }
 
 /** Map an adapter id to the provider that owns its local command system.

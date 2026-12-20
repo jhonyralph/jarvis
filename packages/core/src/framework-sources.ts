@@ -6,6 +6,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { readJson, writeJsonAtomic } from "./persist.js";
+import type { FrameworkFile } from "./framework.js";
 
 export type FrameworkSourceType = "github" | "zip" | "native";
 
@@ -33,7 +34,8 @@ export interface FrameworkSource {
   autoUpdate?: boolean;
   /** content hash of the file set last imported from this source (drift detection). */
   hash: string;
-  /** framework paths this source contributed at last import. */
+  /** framework paths whose on-disk content equaled this source's right after the last import
+   *  (see `provenancePaths`). */
   files: string[];
   importedAt: number;
   updatedAt: number;
@@ -88,6 +90,18 @@ export function buildPackIndex(sources: FrameworkSource[]): Record<string, PackR
     for (const p of src.files ?? []) out[p] = ref;
   }
   return out;
+}
+
+/**
+ * Caminhos que uma importação passa a responder, medidos no disco DEPOIS de aplicar: os arquivos do
+ * pacote cujo conteúdo lá é igual ao do pacote. Gravar só o que foi escolhido na prévia perdia os
+ * inalterados — a prévia só pré-marca o que mudou, então eles caíam para "local" a cada atualização.
+ * Pela mesma regra fica de fora o desmarcado e o conflito mantido no modo `keep`: o que está no disco
+ * não veio deste pacote.
+ */
+export function provenancePaths(packFiles: FrameworkFile[], onDisk: FrameworkFile[]): string[] {
+  const disk = new Map(onDisk.map((f) => [f.path, f.content]));
+  return packFiles.filter((f) => disk.get(f.path) === f.content).map((f) => f.path);
 }
 
 export class FrameworkSourceStore {
