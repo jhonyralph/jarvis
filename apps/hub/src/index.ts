@@ -95,7 +95,7 @@ import { VoiceIngressRegistry, resolveVoiceTarget, realtimeFailureCode, isVoiceF
 import { VoiceOwnershipController } from "./voiceOwnership.js";
 import { parseVoiceOwnershipCommand, type VoiceOwnershipCommand } from "./voiceOwnershipCommands.js";
 import { buildVoiceOrchestrationContext, defaultVoiceSkills, permissionModeForVoicePlan, voicePlanMessage } from "./voiceOrchestrator.js";
-import { LiveSessionController, isLiveCommand, type LiveCommand, type LiveSessionRecord } from "./liveSession.js";
+import { LiveSessionController, isLiveCommand, isOpenLiveState, type LiveCommand, type LiveSessionRecord } from "./liveSession.js";
 
 // Fases do boot. Até o `listen` o Hub não atende nada, e em produção isso já levou de 85 a 190 s sem
 // registro de onde o tempo foi (análise de 2026-10-07). Cada marca guarda os ms desde o início do
@@ -8503,6 +8503,18 @@ function liveRecordForSocket(ws: WebSocket, liveSessionId: unknown): LiveSession
 
 setInterval(() => {
   const now = Date.now();
+  // Janela registrada numa sessão GPT-Live que já terminou por fora do finalizeLiveStop (ex.: a
+  // abertura venceu sem oferta e o controlador a marcou "error" sozinho): solta o registro — senão a
+  // janela fica presa em "já possui uma sessão" — e devolve o foco do wake ("Hey Jarvis") se nada
+  // mais estiver no ar. releaseLiveWakeFocus é idempotente e não faz nada com Live ativo.
+  for (const [liveSessionId, sockets] of liveBrowserSockets) {
+    const record = liveSessions.get(liveSessionId);
+    if (record && isOpenLiveState(record.state)) continue;
+    for (const socket of sockets) if (liveBrowserConnections.get(socket)?.liveSessionId === liveSessionId) liveBrowserConnections.delete(socket);
+    liveBrowserSockets.delete(liveSessionId);
+    log.info("gpt_live_orphan_cleared", { liveSessionId, state: record?.state || "missing" });
+  }
+  releaseLiveWakeFocus();
   const active = liveSessions.activeSessions();
   const activeIds = new Set(active.map((record) => record.liveSessionId));
   for (const liveSessionId of liveIdleWarnings) if (!activeIds.has(liveSessionId)) liveIdleWarnings.delete(liveSessionId);
@@ -8803,9 +8815,21 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFram
       send(ws, { t: "gpt_live_open_error", requestId, message: "pedido de abertura do GPT-Live inválido" });
       return true;
     }
-    if (liveBrowserConnections.has(ws)) {
-      send(ws, { t: "gpt_live_open_error", requestId, message: "esta conexão já possui uma sessão GPT-Live" });
-      return true;
+    // A janela só pede para abrir quando o cliente dela NÃO tem sessão ativa. Se o Hub ainda a
+    // registra, o registro é resto (abertura que estourou o tempo no cliente, abertura vencida,
+    // negociação que caiu): encerra o resto e segue. Antes isso respondia "esta conexão já possui
+    // uma sessão GPT-Live" para sempre — invisível para o usuário e fora da regra de inatividade.
+    const priorConnection = liveBrowserConnections.get(ws);
+    if (priorConnection) {
+      const prior = liveSessions.get(priorConnection.liveSessionId);
+      if (prior && isOpenLiveState(prior.state)) {
+        sendLiveControlFrame(prior, { t: "gpt_live_close_request", liveSessionId: prior.liveSessionId, reason: "replaced" });
+        finalizeLiveStop(prior.liveSessionId, "replaced");
+      }
+      liveBrowserConnections.delete(ws);
+      detachLiveBrowserSocket(ws);
+      releaseLiveWakeFocus();
+      log.info("gpt_live_stale_connection_cleared", { liveSessionId: priorConnection.liveSessionId, state: prior?.state || "missing" });
     }
     if (!canUseRunner(ws, runnerId) || !liveRunnerOnline(runnerId) || !liveSessionKnown(runnerId, sessionId) || !canAccessSession(ws, runnerId, sessionId)) {
       send(ws, { t: "gpt_live_open_error", requestId, message: "não tenho acesso à máquina ou à sessão selecionada" });
@@ -8813,8 +8837,24 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFram
     }
     const ownerId = socketPrincipalId(ws);
     const connectionId = `live-browser-${requestId}`;
+    // Outra sessão GPT-Live (outra janela/aparelho) ocupa o slot: só o dono decide. Com
+    // `replace:true` (confirmado na tela) ela é encerrada aqui — pedido de fechamento ao cliente
+    // dela (que derruba o WebRTC e para de gastar) + finalização imediata no Hub.
+    const occupying = liveSessions.active();
+    if (occupying && msg.replace === true && occupying.ownerId === ownerId) {
+      sendLiveControlFrame(occupying, { t: occupying.platform === "browser" ? "gpt_live_close_request" : "live_close_request", liveSessionId: occupying.liveSessionId, reason: "replaced" });
+      finalizeLiveStop(occupying.liveSessionId, "replaced");
+      log.info("gpt_live_replaced", { liveSessionId: occupying.liveSessionId, platform: occupying.platform, deviceId: occupying.deviceId });
+    }
     const opened = liveSessions.open({ requestId, ownerId, deviceId, platform: "browser", sessionId, runnerId, connectionId });
-    if (!opened.ok) { send(ws, { t: "gpt_live_open_error", requestId, code: opened.errorCode, message: opened.message }); return true; }
+    if (!opened.ok) {
+      const blocking = opened.errorCode === "live_already_active" ? liveSessions.active() : undefined;
+      send(ws, {
+        t: "gpt_live_open_error", requestId, code: opened.errorCode, message: opened.message,
+        ...(blocking ? { existing: { liveSessionId: blocking.liveSessionId, platform: blocking.platform, deviceId: blocking.deviceId, state: blocking.state, openedAt: blocking.openedAt } } : {}),
+      });
+      return true;
+    }
     const existingBrowser = [...(liveBrowserSockets.get(opened.value.liveSessionId) || [])]
       .find((candidate) => candidate !== ws && liveBrowserConnections.get(candidate)?.liveSessionId === opened.value.liveSessionId && candidate.readyState === WebSocket.OPEN);
     if (existingBrowser) {

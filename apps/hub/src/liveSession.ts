@@ -121,6 +121,9 @@ function copyRecord(record: LiveSessionRecord): LiveSessionRecord {
   return { ...record };
 }
 
+/** Estado em que a sessão Live ainda ocupa o slot (inclui abrir e encerrar). */
+export function isOpenLiveState(state: LiveState): boolean { return activeState(state); }
+
 function activeState(state: LiveState): boolean {
   return state === "starting" || state === "active" || state === "paused" || state === "reconnecting" || state === "stopping";
 }

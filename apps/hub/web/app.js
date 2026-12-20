@@ -6345,13 +6345,28 @@
         if(!tx({t:'realtime_token'})){ clearTimeout(timer); const i=realtimeTokenWaiters.indexOf(item); if(i>=0)realtimeTokenWaiters.splice(i,1); reject(new Error('Hub desconectado.')); }
       });
     }
-    function requestRealtimeOpen(){
+    // Abre o GPT-Live; se OUTRA sessão (outra janela/aparelho) ocupa o slot, pergunta se encerra
+    // aquela e começa aqui — nunca deixa uma sessão invisível no ar gastando (regra de inatividade
+    // à parte). Recusar mantém a outra e não abre nada.
+    function gptLiveWhere(x){ const p=x&&x.platform; return p==='android'?'no celular (Android)':p==='ios'?'no iPhone':'em outra janela do Jarvis'; }
+    async function requestRealtimeOpen(){
+      try{ return await sendRealtimeOpen(false); }
+      catch(e){
+        if(!e||e.code!=='live_already_active') throw e;
+        const x=e.existing||{}, where=gptLiveWhere(x);
+        const at=x.openedAt?new Date(x.openedAt).toLocaleTimeString(uiLocale(),{hour:'2-digit',minute:'2-digit'}):'';
+        const ok=confirm(at?('Já existe uma sessão GPT-Live ativa '+where+' (aberta às '+at+'). Encerrar essa sessão e iniciar uma nova aqui?'):('Já existe uma sessão GPT-Live ativa '+where+'. Encerrar essa sessão e iniciar uma nova aqui?'));
+        if(!ok) throw new Error('GPT-Live não iniciado: a sessão ativa '+where+' foi mantida.');
+        return await sendRealtimeOpen(true);
+      }
+    }
+    function sendRealtimeOpen(replace){
       let requestId='gpt_open_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
       try{ requestId='gpt_open_'+crypto.randomUUID().replace(/-/g,''); }catch(e){}
       return new Promise((resolve,reject)=>{
         const item={resolve,reject}; const timer=setTimeout(()=>{ if(realtimeOpenWaiters.get(requestId)!==item)return; realtimeOpenWaiters.delete(requestId); reject(new Error('Tempo esgotado ao abrir a sessão GPT-Live no Hub.')); },15000); item.timer=timer;
         item.resolve=(value)=>{clearTimeout(timer);realtimeOpenWaiters.delete(requestId);resolve(value);}; item.reject=(error)=>{clearTimeout(timer);realtimeOpenWaiters.delete(requestId);reject(error);}; realtimeOpenWaiters.set(requestId,item);
-        if(!tx({t:'gpt_live_open',requestId,deviceId:'browser:electron',sessionId:currentSession||'voice',runnerId:sessionRunner()})){ clearTimeout(timer); realtimeOpenWaiters.delete(requestId); reject(new Error('Hub desconectado.')); }
+        if(!tx({t:'gpt_live_open',requestId,deviceId:'browser:electron',sessionId:currentSession||'voice',runnerId:sessionRunner(),...(replace?{replace:true}:{})})){ clearTimeout(timer); realtimeOpenWaiters.delete(requestId); reject(new Error('Hub desconectado.')); }
       });
     }
     function requestRealtimeAnswer(sdp,liveSessionId){
@@ -6469,7 +6484,7 @@
         if(m.t==='realtime_token_error'){ const waiter=realtimeTokenWaiters.shift(); if(waiter)waiter.reject(new Error(m.message||'Realtime indisponível')); return; }
         if(m.t==='gpt_live_opened'||m.t==='gpt_live_open_error'){
           const waiter=realtimeOpenWaiters.get(m.requestId);
-          if(waiter){ if(m.t==='gpt_live_opened'&&m.liveSessionId)waiter.resolve(m); else waiter.reject(new Error(m.message||'O Hub não conseguiu abrir o GPT-Live')); }
+          if(waiter){ if(m.t==='gpt_live_opened'&&m.liveSessionId)waiter.resolve(m); else waiter.reject(Object.assign(new Error(m.message||'O Hub não conseguiu abrir o GPT-Live'),{code:m.code||'',existing:m.existing||null})); }
           return;
         }
         if(m.t==='gpt_live_answer'||m.t==='gpt_live_answer_error'){
