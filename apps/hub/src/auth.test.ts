@@ -6,7 +6,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -271,4 +271,27 @@ test("renomear um aparelho não encosta na ficha de outra pessoa", () => {
   const outro = auth.listDevices().find((d) => d.id === b.deviceId)!;
   assert.equal(outro.label, "Bruno", "o aparelho do vizinho fica como estava");
   assert.equal(outro.userName, "Bruno");
+});
+
+test("audit: linhas assinadas em corrente, segredo mascarado no detalhe, adulteração detectada", () => {
+  const file = join(HOME, ".jarvis", "audit.log");
+  const before = auth.verifyAudit();
+  assert.equal(before.keyed, true);
+  assert.equal(before.ok, true);
+  const fakeToken = ["ghp", "A".repeat(36)].join("_");
+  auth.audit("send", { userId: "u1", detail: `sess: minha senha: hunter2-xyz e o token ${fakeToken}` });
+  auth.audit("send", { userId: "u1", detail: "sess: tudo certo" });
+  const report = auth.verifyAudit();
+  assert.equal(report.ok, true);
+  assert.ok(report.checked >= before.checked + 2);
+  const last = auth.readAudit(2);
+  assert.equal(typeof last[1].h, "string");
+  assert.equal(last[1].prev, last[0].h, "cada linha aponta para a anterior");
+  assert.doesNotMatch(last[0].detail, /hunter2|ghp_A/);
+  const text = readFileSync(file, "utf8");
+  writeFileSync(file, text.replace("tudo certo", "tudo errado"));
+  assert.equal(auth.verifyAudit().ok, false);
+  assert.equal(auth.verifyAudit().broken?.reason, "assinatura");
+  writeFileSync(file, text);
+  assert.equal(auth.verifyAudit().ok, true);
 });

@@ -1724,6 +1724,7 @@
     .cockpit-prod-presence { display:grid; grid-template-columns:minmax(220px,.72fr) minmax(0,1.35fr) minmax(220px,.7fr); gap:18px; align-items:stretch; min-height:300px; padding:20px; border:1px solid #2b6989; border-radius:20px; background:radial-gradient(circle at 14% 50%,#17c6c01a,transparent 25rem),linear-gradient(135deg,#0c1e30,#101b2d 56%,#0e1724); box-shadow:0 20px 65px #0a537733; overflow:hidden; }
     .cockpit-prod-presence[data-voice-state="speaking"] { --cp-accent:#a992ff; --cp-glow:#a992ff66; }
     .cockpit-prod-presence[data-voice-state="thinking"] { --cp-accent:#f2bd63; --cp-glow:#f2bd6355; }
+    .cockpit-prod-presence[data-voice-state="working"] { --cp-accent:#f29b63; --cp-glow:#f29b6355; }
     .cockpit-prod-presence[data-voice-state="listening"] { --cp-accent:#4de1d0; --cp-glow:#4de1d066; }
     .cockpit-prod-presence[data-voice-state="idle"] { --cp-accent:#62d9d1; --cp-glow:#4de1d044; }
     .cockpit-presence-visual { position:relative; display:grid; place-items:center; min-height:245px; border:1px solid #31516b; border-radius:16px; background:#07131f75; overflow:hidden; }
@@ -1799,6 +1800,7 @@
     .rail-brand-copy > span { display:flex; align-items:center; gap:5px; min-width:0; color:#8fa6bb; font:10px ui-monospace,monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     #railPresenceDot { width:6px; height:6px; flex:none; border-radius:50%; background:#62d9d1; box-shadow:0 0 9px #62d9d1aa; }
     #railPresenceDot[data-state="listening"] { background:#4de1d0; box-shadow:0 0 11px #4de1d0; animation:p 1s infinite; }
+    #railPresenceDot[data-state="working"] { background:#f29b63; box-shadow:0 0 11px #f29b63; animation:p 1s infinite; }
     #railPresenceDot[data-state="thinking"], #railPresenceDot[data-state="waiting_user"] { background:#f2bd63; box-shadow:0 0 11px #f2bd63; animation:p 1s infinite; }
     #railPresenceDot[data-state="speaking"] { background:#a992ff; box-shadow:0 0 11px #a992ff; animation:p .72s infinite; }
     #railToggleBtn { display:inline-flex; align-items:center; justify-content:center; flex:none; width:34px; min-width:34px; height:34px; padding:0; border-radius:9px; color:#9fb7cc; background:#ffffff08; border-color:#ffffff16; font-size:16px; }

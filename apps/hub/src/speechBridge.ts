@@ -25,6 +25,8 @@ export interface SpeechBridgeDeps<W extends SpeechSocket> {
   sessionTitle(runnerId: string, sessionId: string): string;
   canHear?(ws: W, runnerId: string, sessionId: string): boolean;
   log(event: string, data: Record<string, unknown>): void;
+  /** Uma fala começou a tocar num aparelho (filtro de eco do Hub, voiceEcho.ts). */
+  spoke?(text: string, durationMs: number): void;
   now?(): number;
 }
 
@@ -215,6 +217,7 @@ export class SpeechBridge<W extends SpeechSocket> {
         if (out) { this.deps.send(out, f); device = this.isWake(out) ? "listener" : "saida"; }
         else if (alive.length) { for (const w of alive) this.deps.send(w, f); device = "quem_ve"; }
         else if (wake) { this.deps.send(wake, f); device = "listener"; }
+        if (device !== "ninguem" && typeof frame.text === "string" && frame.text) this.deps.spoke?.(frame.text, c.item.durationMs ?? 0);
         this.playing.set(c.item.id, { at: this.now(), runnerId: target.runnerId, sessionId: target.sessionId, durationMs: c.item.durationMs,
           devices: out ? [out] : alive.length ? alive : wake ? [wake] : [] });
         this.lastDelivery = { key: c.item.session, devices: this.playing.get(c.item.id)!.devices };

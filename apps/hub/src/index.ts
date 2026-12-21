@@ -55,6 +55,8 @@ import { speechify, speechifyCapped } from "./speechify.js";
 import { runSessionSearch, looksLikeCrossSessionQuery } from "./search.js";
 import { SessionIndex, toSessionSearchHits, compareSessionSearchHits, sessionCwdWithin, buildFtsQuery, type SessionIndexFilters, type SessionSearchHit } from "@jarvis/core";
 import { identifySpeaker, enrollSpeaker, listSpeakers, deleteSpeaker } from "./speaker.js";
+import { voiceAnswerRefused, voiceQuestionExpired } from "./voiceConfirm.js";
+import { VoiceEcho, parseVoiceEchoMode } from "./voiceEcho.js";
 import { listNative, refreshNativeList, onNativeListChange, nativeHistory, nativeTitleCached, isNativeId, nativeInfo, nativeFilePath, nativeIdForAgent, filterUnboundNativeSessions, parseNativeEvents, deleteNative, sessionFiles, sessionFileDiff, purgeProbeJunk, purgeScratch, searchNative, snippetAround, nativeParseHealth, lineDiff, type SessionHit } from "@jarvis/core";
 import { parseVoiceIntent } from "./voiceIntent.js";
 import { Store, updateCheck, updateApply, updateRollback, restartService, repoRemoteUrl, repoCommit, repoVersion, runnerUpdateDeliveryDecision, runnerUpdateTargetDecision, commitContains, readProjectFile, listDirectoryAsync, writeJsonAtomic, readJson, cleanupOrphanBackups, RoutineStore, routineNeedsOwner, scheduleLabel, validateRoutineCron, ROUTINE_MAX_CONSECUTIVE_FAILURES, ROUTINE_MISSED_GRACE_MS, type RoutineOutcome, createSeenSet, filterForDispatch, MemoryStore, classifyMemoryText, projectMemoryKey, StagingStore, buildRefinePrompt, parseRefine, Metrics, VERSION, AGENT_EVENT_SCHEMA_VERSION, buildRelevancePrompt, parseRelevanceVerdict, buildVoicePreflightPrompt, parseVoicePreflight, listCommandsPublic, expandCommand, cmdAgentOf, listNativeCatalog, collectNativeCatalogFiles, nativeSourceId, listMentionFiles, expandBang, previewMemoryAppend, applyMemoryAppend, MemoryProvenanceStore, ContextManifestStore, buildContextManifest, buildTurnAttachments, touchedFilesFromMessages, fileDiffFromMessages, UsageLedger, ExecutionStore, ExecutionTracker, ManagedWorktreeManager, isProviderExecutionEvent, redactProviderExecutionActivity, EXECUTION_ADAPTER_PROFILES, loadAdaptivePolicyDocument, saveAdaptivePolicyDocument, normalizeAdaptivePolicyDocument, resolveAdaptivePolicy, decideMemoryWrite, decideAdaptiveRun, mergeAdaptiveManagedPolicy, adaptiveApprovalVoiceCommand, createAdaptiveApprovalRequest, explainAdaptivePolicy, upsertAdaptivePolicyScope, removeAdaptivePolicyScope, pendingActivityReplay, buildCouncilPlan, COUNCIL_MODES, SOLUTION_WORKSPACE_MODES, formatCouncilFinalMessage, formatCouncilRequestMessage, managedChildExecutionId, managedPhaseExecutionId, buildTournamentPlan, parseJudgeScores, selectTournamentWinner, formatTournamentFinalMessage, tournamentCandidateResults, parseWorkflowFromSkill, normalizeWorkflowDefinition, workflowToFile, workflowFromFile, dedupeWorkflowsById, WorkflowRunStore, ProjectTaskBindingStore, TaskMetaStore, parseTaskInput, parseFeatureTask, projectKeyFor, resolveTaskSource, resolveFeaturesRoot, listTasksFromMcp, loadTaskMcpConfig, taskMcpConfigFile, LocalTaskCache, formatParallelRunsLine, createTaskViaMcp, listProviderTasks, listProviderStates, windowsUpdaterBody, featureFileContent, featureFileName, validateTaskMcpServerInput, writeTaskMcpConfig, describeTaskMcpServers, TASK_MCP_SCHEMA_VERSION, TaskConnectionStore, resolveTaskConnection, publicTaskConnections, remoteMismatchWarning, remoteCheckApplies, fetchProviderIdentity, searchProviderTasks, getProviderTask, createProviderTask, TASK_PROVIDERS, SecretVault, secretNameFor, hideEnvFromChildren, unhideEnvFromChildren, createRun, markStep, advanceRun, jumpToStep, focusStep, attachEvidence, setRunTask, linkSession, summarizeRun, normalizeTaskRef, taskLabel, parseStepDirectives, applyStepDirectives, buildWorkflowSteering, type WorkflowRun, type RunStepState, type MarkedBy, runDebate, mergeActiveRunSessions, trimMessageActivity, attachPartialTurn, turnProducedWork, ACTIVITY_PAGE_DEFAULT, clampDebateRounds, buildDebateOpeningPrompt, buildDebateRebuttalPrompt, buildDebateJudgePrompt, buildDebateSynthesisPrompt, parseDebateVerdict, formatDebateRoundMessage, formatDebateFinalMessage, DEBATE_INTERJECTION_MAX_CHARS, buildSessionBriefingBlock, pruneStoredBriefings, SESSION_BRIEFING_MAX_CHARS, SESSION_BRIEFING_MAX_PER_SESSION, SESSION_BRIEFING_TTL_MS, type StoredSessionBriefing, resolveEffortLevel, normalizeEffortLevel, type EffortLevel, type DebateDebater, type DebaterResponse, type DebateVerdict, TerminalManager, type TournamentCompetitor, type TournamentCandidateResult, type ManagedTaskState, readCanonicalFramework, materializeFramework, pruneFrameworkResidue, writeFrameworkFile, deleteFrameworkFile, deleteFrameworkFolder, importFrameworkFromNative, installFrameworkStarterPack, starterFrameworkFiles, collectNativeFrameworkFiles, frameworkRoot, normalizeFrameworkPreference, FrameworkProvenanceStore, type FrameworkPreference, type FrameworkManifest, type CouncilMode, type SolutionWorkspaceMode, type ExecutionAdapterId, type ManagedExecutionPlan, type ManagedExecutionPolicyInput, type Routine, type AdaptivePolicyDocument, type AdaptiveApprovalRequest, type PolicyScope, type MemoryAppendPreview, parseTaskSourceCommand, planTaskSourceCommand, formatTaskSourceConfirmation, resolveFanoutTasks, fanoutConfirmText, fanoutSeedMessage, fanoutParentMessage, type FanoutResolution, MachineSampler, nativeHistoryAsync, searchNativeAsync } from "@jarvis/core";
@@ -1183,6 +1185,12 @@ function secHeaders(nonce?: string, host?: string): Record<string, string> {
 const PASTED_DIR = join(homedir(), ".jarvis", "pasted");
 const server = createServer((req, res) => {
   const urlPath = (req.url || "/").split("?")[0];
+  // DNS rebinding: rotas de NAVEGADOR só respondem por um nome que este Hub reconhece (guard.hostAllowed).
+  // Ficam de fora as rotas de máquina (health, pontes internas com token, relatório do updater).
+  if (!/^\/(health|healthz|internal\/|runner-update-report)/.test(urlPath) && !guard.hostAllowed(req)) {
+    res.writeHead(403, { ...secHeaders(), "content-type": "text/plain; charset=utf-8" }).end("Host não reconhecido por este Hub (JARVIS_ALLOWED_HOSTS).");
+    return;
+  }
   if (urlPath.startsWith("/downloads/")) { void fileDownloads.serveHttp(req, res); return; }
   // Unauthenticated liveness/readiness probe for monitors, `tailscale serve` health, or a load
   // balancer. Deliberately leaks only coarse status (up + uptime + count of connected runners) —
@@ -1817,11 +1825,19 @@ const voiceConfig: { agent: string; model?: string; effort?: string; fastMode?: 
   fastMode: voiceCfg.fastMode,
   cwd: process.env.JARVIS_WAKE_CWD || CWD,
 };
-let voicePending: { task: string } | null = null;
+let voicePending: { task: string; at: number } | null = null;
 // Binding de voz: a sessão-ALVO da conversa de voz ("" = a sessão de voz). Garante que a voz aja na
 // sessão certa e não misture contexto. Definido pela resolução do wake (sugestão via memória).
 let voiceTarget = "";
-let voiceResolve: { task: string; speak: boolean; speaker?: string; suggestId?: string; voiceFlowId?: string } | null = null;
+let voiceResolve: { task: string; speak: boolean; speaker?: string; suggestId?: string; voiceFlowId?: string; at: number } | null = null;
+/** Vence as perguntas faladas sem resposta há mais de 2 min (voiceConfirm.ts) e diz se ainda há uma
+ *  aberta. Antes ficavam abertas para sempre: um "nova" dito muito depois virava a resposta. O clique
+ *  no painel "Onde continuar?" segue valendo: é uma escolha deliberada, na tela. */
+function voiceQuestionOpen(now = Date.now()): boolean {
+  if (voicePending && voiceQuestionExpired(voicePending.at, now)) { log.info("voice_question_expired", { kind: "pending" }); voicePending = null; }
+  if (voiceResolve && voiceQuestionExpired(voiceResolve.at, now)) { log.info("voice_question_expired", { kind: "resolve" }); voiceResolve = null; broadcast(WAKE_SESSION, { t: "canvas", op: "close" }); }
+  return !!(voicePending || voiceResolve);
+}
 // cheap gate: only spend an LLM intent pass when the utterance plausibly carries a command
 const VOICE_HINT = /\b(modelo|model|esfor[çc]o|effort|pasta|diret[óo]rio|folder|sess[ãa]o|nov[ao]|continu|seguir|trocar|usar?|use|come[çc]ar)\b/i;
 const PT_EFFORT: Record<string, string> = { minimal: "mínimo", low: "baixo", medium: "médio", high: "alto", xhigh: "muito alto", max: "máximo", ultra: "ultra", ultracode: "ultracode" };
@@ -4704,8 +4720,13 @@ async function speakReplyChunks(voiceKeys: string[], replyText: string, deliver:
 }
 // Fila única de fala (VOZ-01 F1): toda fala do Jarvis passa por ./speechBridge.ts — UMA por vez, no
 // aparelho onde o dono falou por último (regras em ./speechQueue.ts).
+// Filtro de eco (voiceEcho.ts): lembra o que acabou de tocar para não tomar a própria fala, captada
+// pelo microfone, como pedido do dono. JARVIS_VOICE_ECHO=enforce (padrão) | shadow (só registra) | off.
+const VOICE_ECHO_MODE = parseVoiceEchoMode(process.env.JARVIS_VOICE_ECHO);
+const voiceEcho = new VoiceEcho();
 const speech = new SpeechBridge<WebSocket>({
   send: (ws, frame) => send(ws, frame),
+  spoke: (text, durationMs) => { if (VOICE_ECHO_MODE !== "off") voiceEcho.spoke(text, Date.now(), durationMs); },
   synthesize: (text) => synthesize(text, VOICE),
   wakeClients: () => wakeClients,
   postMessage: (runnerId, sessionId, text) => {
@@ -5674,7 +5695,7 @@ async function runVoiceTask(task: string, speak: boolean, speaker?: string, voic
 async function resolveVoice(task: string, speak: boolean, speaker?: string, voiceFlowId?: string): Promise<void> {
   const sug = await suggestSession(task, { runnerId: LOCAL_ID, cwd: sessionCwd(voiceTarget || WAKE_SESSION) });
   if (sug && sug.id !== WAKE_SESSION && sug.id !== voiceTarget) {
-    voiceResolve = { task, speak, speaker, suggestId: sug.id, voiceFlowId };
+    voiceResolve = { task, speak, speaker, suggestId: sug.id, voiceFlowId, at: Date.now() };
     broadcast(WAKE_SESSION, { t: "canvas", op: "show", kind: "resolve", title: "🎙 Onde continuar?", utterance: task, suggestion: sug, recents: store.list().slice(0, 20).map((s) => ({ id: s.id, title: s.title })) });
     await voiceSay(`Isso parece a sessão ${sug.title}. Continuo nela, ou começo uma nova?`, voiceFlowId);
     return;
@@ -5788,6 +5809,7 @@ async function handleVoiceTurn(text: string, speak: boolean, speaker?: string, g
   // Relevance gate: unless we're waiting on a short control answer (continuar/nova/…), a captured
   // utterance must first pass a fast-model check that it's actually meant for Jarvis — not background
   // noise or you talking to someone else. If it fails, ignore it (no session dispatch).
+  voiceQuestionOpen();   // pergunta sem resposta há mais de 2 min não vale mais
   if (!voiceResolve && !voicePending && !gated) {   // fala gravada no aparelho já passou pelo portão
     const rel = await relevanceGate(text, voiceTarget ? recentContextOf(voiceTarget) : "");
     if (!rel.relevant) {
@@ -5807,14 +5829,14 @@ async function handleVoiceTurn(text: string, speak: boolean, speaker?: string, g
     const responseFlowId = voiceFlowId || rp.voiceFlowId;
     if (/\b(nov[ao]|do zero|outra|come[çc]ar)\b/i.test(text)) { voiceResolve = null; voiceTarget = ""; broadcast(WAKE_SESSION, { t: "canvas", op: "close" }); resetVoiceSession(); await runVoiceTask(rp.task, rp.speak, rp.speaker, responseFlowId); return; }
     if (/\b(continu|sim|isso|nela|essa|pode|manter)\b/i.test(text) && rp.suggestId) { voiceResolve = null; voiceTarget = rp.suggestId; broadcast(WAKE_SESSION, { t: "canvas", op: "close" }); await runVoiceTask(rp.task, rp.speak, rp.speaker, responseFlowId); return; }
-    await voiceSay("Diga 'continuar' para seguir na sessão, ou 'nova' para começar do zero.", voiceFlowId); return;
+    rp.at = Date.now(); await voiceSay("Diga 'continuar' para seguir na sessão, ou 'nova' para começar do zero.", voiceFlowId); return;
   }
   // answering a pending "continuar ou nova?" (cheap, no LLM)
   if (voicePending) {
     const t = voicePending.task;
     if (/\bnov[ao]\b|come[çc]ar|do zero|outra/i.test(text)) { voicePending = null; resetVoiceSession(); await runVoiceTask(t, speak, speaker, voiceFlowId); return; }
     if (/\bcontinu|\bsegu|\bmesm[ao]\b|manter/i.test(text)) { voicePending = null; await runVoiceTask(t, speak, speaker, voiceFlowId); return; }
-    voicePending = { task: text }; await voiceSay("Não entendi. Diga 'continuar' para seguir, ou 'nova' para começar do zero.", voiceFlowId); return;
+    voicePending = { task: text, at: Date.now() }; await voiceSay("Não entendi. Diga 'continuar' para seguir, ou 'nova' para começar do zero.", voiceFlowId); return;
   }
   const desc = await agents.describe();
   const hasControl = voiceMentionsCatalog(text, desc);
@@ -5825,7 +5847,7 @@ async function handleVoiceTurn(text: string, speak: boolean, speaker?: string, g
   // chegava como um bloqueio, e a fala seguinte (a continuação do pedido) virava resposta a ela.
   // Começar do zero continua valendo quando pedido ("nova conversa", "do zero") — via intenção abaixo.
   if (inProgress && !hasControl && !/\b((conversa|sess[ãa]o) nova|nova (conversa|sess[ãa]o)|do zero|outra sess[ãa]o|come[çc]ar de novo)\b/i.test(text)) { log.info("voice_route", { source: "voice", decision: "continua" }); await runVoiceTask(text, speak, speaker, voiceFlowId); return; }
-  if (inProgress && !hasControl) { log.info("voice_route", { source: "voice", decision: "pergunta_nova" }); voicePending = { task: text }; await voiceSay("Quer começar uma conversa nova? Diga 'nova' para começar do zero, ou 'continuar'.", voiceFlowId); return; }
+  if (inProgress && !hasControl) { log.info("voice_route", { source: "voice", decision: "pergunta_nova" }); voicePending = { task: text, at: Date.now() }; await voiceSay("Quer começar uma conversa nova? Diga 'nova' para começar do zero, ou 'continuar'.", voiceFlowId); return; }
   // command-ish utterance -> one LLM intent pass
   const catalog = desc.map((a) => `${a.name} — modelos: ${a.models.map((m) => m.id).join(", ")} — esforços: ${[...new Set(a.models.flatMap((m) => m.efforts))].join(", ")}`).join("\n");
   const intent = await parseVoiceIntent({ text, catalog, recent: recentDirsList(20), inProgress, config: voiceConfig, agents });
@@ -5848,7 +5870,7 @@ async function handleVoiceTurn(text: string, speak: boolean, speaker?: string, g
     return;
   }
   if (action === "new") { resetVoiceSession(); voiceTarget = ""; await runVoiceTask(task, speak, speaker, voiceFlowId); return; }
-  if (inProgress && action !== "continue") { voicePending = { task }; await voiceSay("Já tenho uma conversa em andamento. Quer continuar ou começar uma nova?", voiceFlowId); return; }
+  if (inProgress && action !== "continue") { voicePending = { task, at: Date.now() }; await voiceSay("Já tenho uma conversa em andamento. Quer continuar ou começar uma nova?", voiceFlowId); return; }
   // fresh command-ish sem alvo → resolve a sessão (sugere via memória) em vez de cair direto na voz
   if (!inProgress && !voiceTarget) { await resolveVoice(task, speak, speaker, voiceFlowId); return; }
   await runVoiceTask(task, speak, speaker, voiceFlowId);
@@ -9396,6 +9418,12 @@ wss.on("connection", (ws: WebSocket, req: any) => {
   ws.once("close", () => guard.connClose(ip));
   // Remote runners dial the "/runner" path; everything else is a UI client.
   if (String(req?.url || "").startsWith("/runner")) { handleRunnerConnection(ws, ip); return; }
+  // DNS rebinding: o socket da UI só abre por um nome que este Hub reconhece (Origin == Host não basta).
+  if (!guard.hostAllowed(req)) {
+    auth.audit("host_reject", { ip, detail: `host ${String(req?.headers?.host || "?")}` });
+    try { ws.close(1008, "host not allowed"); } catch { /* ignore */ }
+    return;
+  }
   // Optional Origin allowlist (public deployments); no-op unless JARVIS_ALLOWED_ORIGINS set.
   if (!guard.originAllowed(req)) {
     console.warn(`[hub] socket recusado: Origin ${String(req?.headers?.origin || "?")} nao e a origem deste Hub (Host ${String(req?.headers?.host || "?")}). Se for um cliente legitimo, liste-a em JARVIS_ALLOWED_ORIGINS.`);
@@ -12009,7 +12037,10 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     const viewing = subs.get(ws);
     const sid = explicit || viewing || "default";
     if (store.isHidden(sid)) { send(ws, { t: "error", message: "sessão interna não aceita envio pelo chat" }); return; }
-    if (msg.t === "send" || msg.t === "voice") clearPendingAsk(activeRunner(ws), sid);
+    // Fala: o cartão de decisão só some depois da checagem de voz (abaixo). Com voz cadastrada, uma
+    // voz desconhecida não responde a ele, e o cartão precisa continuar na tela para o dono.
+    const voiceAskOpen = msg.t === "voice" && (asking.has(decisionKey(activeRunner(ws), sid)) || !!pendingAsks.get(activeRunner(ws), sid));
+    if (msg.t === "send" || (msg.t === "voice" && !voiceAskOpen)) clearPendingAsk(activeRunner(ws), sid);
     // Só (re)inscreve o ws se o envio é para a sessão que ele já vê (ou se ainda não vê nada). Um
     // flush para uma sessão de FUNDO não pode trocar o que este ws está assistindo.
     if (!viewing || sid === viewing) subs.set(ws, sid);
@@ -12086,18 +12117,35 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         if (kept) { if (audioPolicy.mode === "until_done") voiceAudio.remove(audioId); else voiceAudio.mark(audioId, "done"); }
       };
       const sttMs = Date.now() - t0;
+      // Eco: o microfone captou o próprio Jarvis falando. Não vira pedido nem apaga o cartão aberto.
+      const echo = VOICE_ECHO_MODE === "off" ? null : voiceEcho.check(raw, Date.now());
+      if (echo?.echo) {
+        log.info("voice_echo", { sessionId: sid, mode: VOICE_ECHO_MODE, coverage: echo.coverage, words: echo.words });
+        if (VOICE_ECHO_MODE === "enforce") {
+          failVoiceIngressFlow(msg, "wake_rejected", "eco da própria fala do Jarvis");
+          voiceTurns.input(vk, { sttMs, sttConf, sttLang, gateReason: "eco" });
+          acceptedText = raw; confirmVoice(true);
+          voiceTurns.end(vk, "ignored"); send(ws, { t: "voice_ignored", sessionId: sid, text: raw }); return;
+        }
+      }
       // who spoke? label the message and, if the gate is on, reject unknown voices.
       const tSpk = Date.now();
       try {
         const id = await identifySpeaker(audio, msg.ext || "webm", voiceThreshold);
         if (id.known && id.name) speaker = id.name;
-        if (voiceGate && !id.known) {
-          failVoiceIngressFlow(msg, "wake_rejected", "voz não reconhecida");
+        // Pergunta aberta (cartão de decisão ou "continuar/nova"): com voz cadastrada, só ela responde,
+        // mesmo com o portão geral desligado (voiceConfirm.ts). `best` só vem quando há voz cadastrada.
+        const answerRefused = voiceAnswerRefused({ gate: voiceGate, enrolled: !!id.best, known: id.known,
+          questionPending: voiceAskOpen || (sid === WAKE_SESSION && voiceQuestionOpen()) });
+        if ((voiceGate && !id.known) || answerRefused) {
+          const deniedSay = answerRefused ? "Não reconheci a sua voz para responder a essa pergunta. Responda pela tela ou repita." : "Desculpe, não reconheci a sua voz.";
+          if (answerRefused) log.info("voice_answer_refused", { sessionId: sid, score: id.score });
+          failVoiceIngressFlow(msg, "wake_rejected", answerRefused ? "voz não reconhecida para responder à pergunta aberta" : "voz não reconhecida");
           voiceTurns.input(vk, { sttMs, speakerMs: Date.now() - tSpk }); voiceTurns.end(vk, "denied"); acceptedText = "Voz não reconhecida"; confirmVoice(true);
-          send(ws, { t: "error", message: "voz não reconhecida", denied: true, score: id.score });
+          send(ws, { t: "error", message: answerRefused ? "voz não reconhecida para responder à pergunta aberta" : "voz não reconhecida", denied: true, score: id.score });
           if (msg.speak) {
-            const wav = await synthesize("Desculpe, não reconheci a sua voz.", VOICE);
-            enqueueSpeech(activeRunner(ws), sid, { audio: wav.toString("base64"), text: "Desculpe, não reconheci a sua voz." }, [ws]);
+            const wav = await synthesize(deniedSay, VOICE);
+            enqueueSpeech(activeRunner(ws), sid, { audio: wav.toString("base64"), text: deniedSay }, [ws]);
           }
           return;
         }
@@ -12110,6 +12158,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         }
       }
       const spkMs = Date.now() - tSpk;
+      if (voiceAskOpen) clearPendingAsk(voiceRunner, sid);   // voz aceita: agora a fala substitui o cartão
       // VOZ-00 RN-C5: o modelo de correção + relevância custava de 1,4 s a 98,8 s em TODA fala. Agora
       // só é chamado quando o nível pede: no equilibrado, quando a fala é ambígua (escuta aberta sozinha
       // e voz não reconhecida) ou quando a transcrição saiu com pouca confiança — nesse último caso só

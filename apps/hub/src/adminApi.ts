@@ -94,7 +94,12 @@ export function startAdminApi(ctx: AdminCtx): void {
           return json(200, { ok: ctx.revokeVoiceToken(tokenId) });
         }
         if (req.method === "GET" && url === "/admin/claimcode") return json(200, { claimed: auth.isClaimed(), code: auth.isClaimed() ? null : auth.ensureClaimCode() });
-        if (req.method === "GET" && url === "/admin/audit") { const n = Number((req.url || "").split("n=")[1]) || 100; return json(200, { audit: auth.readAudit(n) }); }
+        if (req.method === "GET" && url === "/admin/audit") {
+          const n = Number((req.url || "").split("n=")[1]) || 100;
+          // ?verify=1: confere a corrente de assinaturas do registro inteiro (auditChain.ts).
+          const verify = /[?&]verify=1(&|$)/.test(req.url || "");
+          return json(200, { audit: auth.readAudit(n), ...(verify ? { chain: auth.verifyAudit() } : {}) });
+        }
         if (req.method === "GET" && url === "/admin/update") { return json(200, await updateCheck(ctx.updateRoot, true)); }
         if (req.method === "POST" && url === "/admin/update") return json(200, await ctx.applyHubUpdate(false, false));
         if (req.method === "POST" && url === "/admin/update/rollback") return json(200, await ctx.rollbackHubUpdate());

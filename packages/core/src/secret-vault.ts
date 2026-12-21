@@ -16,6 +16,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { writeJsonAtomic } from "./persist.js";
+import { registerRedactionValues, secretLikeEnvValues, unregisterRedactionValue } from "./execution-redact.js";
 
 const JARVIS_HOME = process.env.JARVIS_HOME || homedir();
 const NAME_RE = /^[A-Z][A-Z0-9_]{2,80}$/;
@@ -62,13 +63,18 @@ export class SecretVault {
     if (!v.trim()) throw new Error("o segredo não pode ser vazio");
     if (v.length > VALUE_CAP) throw new Error(`segredo grande demais (máx. ${VALUE_CAP} caracteres)`);
     if (/[\r\n]/.test(v)) throw new Error("o segredo não pode ter quebra de linha");
+    const previous = this.data.secrets[key]?.value;
     this.data.secrets[key] = { value: v, updatedAt: this.now() };
     this.persist();
+    // O valor passa a ser escondido em diário/UI/auditoria na hora; o antigo deixa de ser segredo.
+    if (previous && previous !== v) unregisterRedactionValue(previous);
+    registerRedactionValues([v]);
   }
 
   remove(name: string): boolean {
     const key = String(name || "");
     if (!this.has(key)) return false;
+    unregisterRedactionValue(this.data.secrets[key]?.value);
     delete this.data.secrets[key];
     this.persist();
     return true;
@@ -85,6 +91,9 @@ export class SecretVault {
       if (env[name] !== undefined && env[name] !== "") skipped.push(name);
       else { env[name] = row.value; loaded.push(name); }
     }
+    // Tudo o que é segredo neste processo (cofre + env com nome de segredo) some de diário/UI/auditoria.
+    registerRedactionValues(Object.values(this.data.secrets).map((row) => row.value));
+    registerRedactionValues(secretLikeEnvValues(env));
     return { loaded: loaded.sort(), skipped: skipped.sort() };
   }
 }

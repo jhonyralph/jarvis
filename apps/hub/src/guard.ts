@@ -12,7 +12,12 @@
  *   JARVIS_MAX_PAYLOAD_MB     max WS message size in MB (default 20)
  *   JARVIS_ALLOWED_ORIGINS    comma-separated Origin allowlist for UI clients (default: only
  *                             the Hub's own origin; clients with no Origin header are unaffected)
+ *   JARVIS_ALLOWED_HOSTS      extra Host names browsers may use (comma-separated, `*.domain` ok)
+ *   JARVIS_HOST_CHECK         enforce (default) | report | off — DNS-rebinding Host allowlist
  */
+import { isIP } from "node:net";
+import { hostname } from "node:os";
+
 /** Quantos proxies confiáveis estão à frente do Hub: "on"/"true"/"1" = 1, um número N = N em cadeia, resto = 0. */
 export function parseTrustProxy(raw: string | undefined): number {
   const v = String(raw || "").trim().toLowerCase();
@@ -84,6 +89,89 @@ export function originAllowed(req: any): boolean {
   const host = String(req?.headers?.host || "");
   if (!host) return false; // sem Host nao da para comparar: fecha
   try { return new URL(o).host === host; } catch { return false; } // "null" (sandbox/file://) cai aqui
+}
+
+// ---- Host allowlist (DNS rebinding) ----
+//
+// `originAllowed` compara Origin com Host. Num ataque de DNS rebinding a página do atacante
+// (`http://atacante.example:4577`) passa a resolver para 127.0.0.1 e o navegador manda Origin e Host
+// IGUAIS (`atacante.example:4577`), então a comparação passa. O que ainda segura é o token de aparelho;
+// esta checagem tira do atacante também a superfície antes da autenticação. Um rebinding precisa de um
+// NOME que o atacante controla no DNS público. Por isso são aceitos: IP literal, `localhost`, nome sem
+// ponto (rede local), sufixos que não existem no DNS público (`.local`, `.lan`, `.internal`,
+// `.home.arpa`), o namespace do Tailscale (`.ts.net`, cujos nomes o atacante não aponta para IP
+// arbitrário — premissa, não verificada contra a doc do Tailscale), o nome desta máquina e o que o dono
+// declarar (JARVIS_PUBLIC_URL, JARVIS_ALLOWED_ORIGINS, JARVIS_ALLOWED_HOSTS com `*.dominio`).
+// JARVIS_HOST_CHECK=report só registra; =off desliga.
+export type HostCheckMode = "enforce" | "report" | "off";
+export function parseHostCheckMode(raw: string | undefined): HostCheckMode {
+  const v = String(raw || "").trim().toLowerCase();
+  if (v === "off" || v === "0" || v === "false") return "off";
+  if (v === "report" || v === "log") return "report";
+  return "enforce";
+}
+
+/** Nome do host em minúsculas, sem porta, sem colchetes de IPv6 e sem ponto final; undefined se vazio. */
+export function hostNameOf(hostHeader: string | undefined): string | undefined {
+  let h = String(hostHeader || "").trim().toLowerCase();
+  if (!h) return undefined;
+  if (h.startsWith("[")) { const end = h.indexOf("]"); h = end > 0 ? h.slice(1, end) : h.slice(1); }
+  else if ((h.match(/:/g) || []).length === 1) h = h.slice(0, h.indexOf(":"));
+  h = h.replace(/\.$/, "");
+  return h || undefined;
+}
+
+const PRIVATE_SUFFIXES = [".localhost", ".local", ".lan", ".internal", ".home.arpa", ".ts.net"];
+
+/** Entradas declaradas → nomes exatos ou sufixos ("*.exemplo.com" → ".exemplo.com"). Aceita URL ou host. */
+export function declaredHostEntries(values: Array<string | undefined>): string[] {
+  const out: string[] = [];
+  for (const raw of values) {
+    for (const part of String(raw || "").split(",")) {
+      const item = part.trim().toLowerCase();
+      if (!item) continue;
+      if (item === "*") { out.push("*"); continue; }
+      if (item.startsWith("*.")) { out.push(item.slice(1)); continue; }
+      let host: string | undefined;
+      if (/^[a-z][a-z0-9+.-]*:\/\//.test(item)) { try { host = hostNameOf(new URL(item).host); } catch { host = undefined; } }
+      else host = hostNameOf(item);
+      if (host) out.push(host);
+    }
+  }
+  return out;
+}
+
+export function hostPermitted(hostHeader: string | undefined, declared: readonly string[], machineNames: readonly string[] = []): boolean {
+  const name = hostNameOf(hostHeader);
+  if (!name) return false;
+  if (declared.includes("*")) return true;
+  if (isIP(name)) return true;
+  if (name === "localhost" || !name.includes(".")) return true;
+  if (PRIVATE_SUFFIXES.some((s) => name.endsWith(s))) return true;
+  if (machineNames.some((m) => !!m && name === String(m).toLowerCase())) return true;
+  return declared.some((d) => (d.startsWith(".") ? name.endsWith(d) : name === d));
+}
+
+const HOST_CHECK_MODE = parseHostCheckMode(process.env.JARVIS_HOST_CHECK);
+const DECLARED_HOSTS = declaredHostEntries([process.env.JARVIS_ALLOWED_HOSTS, process.env.JARVIS_PUBLIC_URL, process.env.JARVIS_ALLOWED_ORIGINS]);
+const MACHINE_NAMES = [hostname()];
+const reportedHosts = new Set<string>();
+
+/**
+ * Pedido de NAVEGADOR (UI, estáticos, socket da UI) chegou por um nome que este Hub reconhece?
+ * Quem não é navegador (runner, CLI, ponte MCP) não sofre rebinding; as rotas deles nem passam aqui.
+ * Em modo "report" sempre devolve true, mas avisa uma vez por nome.
+ */
+export function hostAllowed(req: any): boolean {
+  if (HOST_CHECK_MODE === "off") return true;
+  const host = String(req?.headers?.host || "");
+  if (hostPermitted(host, DECLARED_HOSTS, MACHINE_NAMES)) return true;
+  const key = hostNameOf(host) || "(vazio)";
+  if (!reportedHosts.has(key)) {
+    reportedHosts.add(key);
+    console.warn(`[hub] Host "${key}" não é um nome conhecido deste Hub${HOST_CHECK_MODE === "report" ? " (só registrado: JARVIS_HOST_CHECK=report)" : " — recusado"}. Se for legítimo, inclua em JARVIS_ALLOWED_HOSTS (aceita *.dominio).`);
+  }
+  return HOST_CHECK_MODE === "report";
 }
 
 // ---- per-IP brute-force limiter for the auth handshake ----

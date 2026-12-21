@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { recordFail, blockedFor, recordSuccess, connOpen, connClose, stats, clientIp, isLoopback, originAllowed, forwardedClientIp, parseTrustProxy } from "./guard.js";
+import { recordFail, blockedFor, recordSuccess, connOpen, connClose, stats, clientIp, isLoopback, originAllowed, forwardedClientIp, parseTrustProxy, hostNameOf, hostPermitted, declaredHostEntries, parseHostCheckMode } from "./guard.js";
 
 // Sem JARVIS_ALLOWED_ORIGINS (o caso de toda instalação normal) o padrão é MESMA ORIGEM: WebSocket
 // não passa por CORS, então "qualquer origem" deixava qualquer site que o dono visitasse discar o
@@ -107,4 +107,41 @@ test("parseTrustProxy: on/true/1 = one proxy, a number = a chain, anything else 
   for (const v of ["on", "ON", "true", "1"]) assert.equal(parseTrustProxy(v), 1, v);
   assert.equal(parseTrustProxy("2"), 2);
   for (const v of [undefined, "", "off", "0", "false", "-1", "1.5", "yes"]) assert.equal(parseTrustProxy(v), 0, String(v));
+});
+
+// DNS rebinding: a página do atacante passa a resolver para 127.0.0.1 e manda Origin == Host
+// ("atacante.example:4577"), então originAllowed deixa passar. O Host precisa ser um nome do Hub.
+test("hostPermitted: rebinding por nome público é recusado; nomes locais/declarados passam", () => {
+  const none: string[] = [];
+  assert.equal(originAllowed({ headers: { origin: "http://atacante.example:4577", host: "atacante.example:4577" } }), true, "premissa: Origin==Host passa");
+  assert.equal(hostPermitted("atacante.example:4577", none), false);
+  assert.equal(hostPermitted("127.0.0.1:4577", none), true);
+  assert.equal(hostPermitted("[::1]:4577", none), true);
+  assert.equal(hostPermitted("100.101.102.103:4577", none), true, "IP do Tailscale");
+  assert.equal(hostPermitted("localhost:4577", none), true);
+  assert.equal(hostPermitted("app.localhost", none), true);
+  assert.equal(hostPermitted("jonathan-pc:4577", none), true, "nome sem ponto = rede local");
+  assert.equal(hostPermitted("jonathan-pc.tail1234.ts.net", none), true);
+  assert.equal(hostPermitted("impressora.local", none), true);
+  assert.equal(hostPermitted("jarvis.exemplo.com", none), false);
+  assert.equal(hostPermitted("jarvis.exemplo.com", declaredHostEntries(["https://jarvis.exemplo.com"])), true, "JARVIS_PUBLIC_URL");
+  assert.equal(hostPermitted("a.exemplo.com", declaredHostEntries(["*.exemplo.com"])), true);
+  assert.equal(hostPermitted("exemplo.com.atacante.example", declaredHostEntries(["*.exemplo.com"])), false, "sufixo é ancorado no fim");
+  assert.equal(hostPermitted("qualquer.coisa", declaredHostEntries(["*"])), true, "* desliga a lista");
+  assert.equal(hostPermitted("box.example.org", none, ["box.example.org"]), true, "nome desta máquina");
+  assert.equal(hostPermitted("", none), false);
+  assert.equal(hostPermitted(undefined, none), false);
+});
+
+test("hostNameOf / declaredHostEntries / parseHostCheckMode", () => {
+  assert.equal(hostNameOf("Hub.Example.COM:4577"), "hub.example.com");
+  assert.equal(hostNameOf("[fe80::1]:4577"), "fe80::1");
+  assert.equal(hostNameOf("example.com."), "example.com");
+  assert.equal(hostNameOf("  "), undefined);
+  assert.deepEqual(declaredHostEntries(["https://a.example:8443/x, b.example", undefined, "*.c.example"]), ["a.example", "b.example", ".c.example"]);
+  assert.deepEqual(declaredHostEntries(["", " , "]), []);
+  assert.equal(parseHostCheckMode(undefined), "enforce");
+  assert.equal(parseHostCheckMode("report"), "report");
+  assert.equal(parseHostCheckMode("OFF"), "off");
+  assert.equal(parseHostCheckMode("qualquer"), "enforce");
 });

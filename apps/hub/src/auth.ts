@@ -14,16 +14,18 @@
  * Storage: ~/.jarvis/auth.json (hashes only). Escape hatch: JARVIS_AUTH=off.
  */
 import { randomBytes, createHash, timingSafeEqual, scryptSync } from "node:crypto";
-import { chmodSync, readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, appendFileSync, statSync, renameSync } from "node:fs";
+import { chmodSync, readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, appendFileSync, statSync, renameSync, openSync, readSync, closeSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { writeJsonAtomic } from "@jarvis/core";
+import { redactExecutionText, writeJsonAtomic } from "@jarvis/core";
+import { lastAuditHash, signAuditEntry, verifyAuditLines, type AuditChainReport } from "./auditChain.js";
 
 const HOME = process.env.JARVIS_HOME || homedir();
 const DIR = join(HOME, ".jarvis");
 const AUTH_FILE = join(DIR, "auth.json");
 const CLAIM_FILE = join(DIR, "claim-code.txt");
 const AUDIT_FILE = join(DIR, "audit.log");
+const AUDIT_KEY_FILE = join(DIR, "audit.key");
 
 // ---- audit (append-only attribution; see docs/multi-runner.md 4d) ----
 // The log is append-only and best-effort (never blocks/throws). It rotates by size so a busy Hub
@@ -43,8 +45,59 @@ function rotateAuditIfBig(): void {
     renameSync(AUDIT_FILE, AUDIT_FILE + ".1");
   } catch { /* missing/busy — ignore */ }
 }
+// Corrente de assinaturas (auditChain.ts): cada linha assina a anterior com uma chave só desta
+// máquina (audit.key, criada no primeiro uso). Sem chave, a linha sai sem assinatura, como antes.
+let auditKey: Buffer | null | undefined;   // undefined = ainda não lida; null = indisponível
+let auditPrev: string | undefined;         // assinatura da última linha gravada
+function loadAuditKey(): Buffer | null {
+  if (auditKey !== undefined) return auditKey;
+  auditKey = null;
+  try {
+    if (!existsSync(AUDIT_KEY_FILE)) { try { writeFileSync(AUDIT_KEY_FILE, randomBytes(32).toString("hex"), { mode: PRIVATE_FILE_MODE, flag: "wx" }); } catch { /* criada por outro processo */ } }
+    secureFile(AUDIT_KEY_FILE);
+    const hex = readFileSync(AUDIT_KEY_FILE, "utf8").trim();
+    if (/^[0-9a-f]{64}$/i.test(hex)) auditKey = Buffer.from(hex, "hex");
+  } catch { /* sem chave: o registro segue sem assinatura */ }
+  return auditKey;
+}
+/** Últimos bytes de um arquivo (só o fim: o registro chega a 5 MB e isto roda no event loop). */
+function fileTail(path: string, bytes = 65_536): string {
+  let fd: number | undefined;
+  try {
+    const size = statSync(path).size;
+    if (!size) return "";
+    const len = Math.min(size, bytes), buf = Buffer.alloc(len);
+    fd = openSync(path, "r");
+    readSync(fd, buf, 0, len, size - len);
+    return buf.toString("utf8");
+  } catch { return ""; } finally { if (fd !== undefined) try { closeSync(fd); } catch { /* ignore */ } }
+}
+function auditPrevHash(): string {
+  if (auditPrev !== undefined) return auditPrev;
+  const current = fileTail(AUDIT_FILE);
+  // Arquivo atual vazio logo depois de uma rotação: a corrente continua da geração anterior.
+  auditPrev = current.trim() ? lastAuditHash(current) : lastAuditHash(fileTail(AUDIT_FILE + ".1"));
+  return auditPrev;
+}
 export function audit(event: string, info: { userId?: string | null; deviceId?: string | null; runnerId?: string | null; ip?: string; detail?: string } = {}): void {
-  try { rotateAuditIfBig(); appendFileSync(AUDIT_FILE, JSON.stringify({ ts: Date.now(), event, ...info }) + "\n", { mode: PRIVATE_FILE_MODE }); secureFile(AUDIT_FILE); } catch { /* never block on audit */ }
+  try {
+    rotateAuditIfBig();
+    // O detalhe às vezes traz o começo de uma mensagem do dono: segredos saem mascarados.
+    const entry: Record<string, unknown> = { ts: Date.now(), event, ...info };
+    if (typeof info.detail === "string") entry.detail = redactExecutionText(info.detail);
+    const key = loadAuditKey();
+    const signed = key ? signAuditEntry(entry, auditPrevHash(), key) : null;
+    appendFileSync(AUDIT_FILE, (signed ? signed.line : JSON.stringify(entry)) + "\n", { mode: PRIVATE_FILE_MODE });
+    if (signed) auditPrev = signed.h;
+    secureFile(AUDIT_FILE);
+  } catch { /* never block on audit */ }
+}
+/** Confere a corrente nas duas gerações do registro (sob demanda: lê até ~10 MB). */
+export function verifyAudit(): AuditChainReport & { keyed: boolean } {
+  const key = loadAuditKey();
+  if (!key) return { ok: false, checked: 0, legacy: 0, keyed: false };
+  const read = (f: string) => { try { return readFileSync(f, "utf8").split("\n"); } catch { return []; } };
+  return { ...verifyAuditLines([...read(AUDIT_FILE + ".1"), ...read(AUDIT_FILE)], key), keyed: true };
 }
 export function readAudit(limit = 100): any[] {
   const read = (f: string) => { try { return readFileSync(f, "utf8").trim().split("\n").filter(Boolean); } catch { return []; } };

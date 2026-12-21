@@ -3553,7 +3553,14 @@
         b.onclick=()=>{ (navigator.clipboard?navigator.clipboard.writeText(val):Promise.reject()).then(()=>{ const o=b.textContent; b.textContent='Copiado ✓'; setTimeout(()=>b.textContent=o,1500); }).catch(()=>toast(txt+': '+val)); }; return b; };
       E.secOut.appendChild(mk('Copiar link',link,false));
       E.secOut.appendChild(mk('Copiar só o código',code,true));
+      // QR do link: o aparelho novo lê com a câmera em vez de receber o link por mensagem.
+      const qr=document.createElement('div'); qr.style.marginTop='10px';
+      const onlyHere=/^(localhost|127\.|\[::1\]$)/.test(location.hostname);
+      qr.innerHTML='<img id="inviteQr" alt="QR do convite" style="display:none;width:180px;height:180px;background:#fff;border-radius:8px;padding:6px">'
+        +(onlyHere?'<div style="font-size:11px;opacity:.7;margin-top:4px">Este endereço só funciona neste computador. Para o celular ler o QR, abra o Jarvis pelo endereço da rede.</div>':'');
+      E.secOut.appendChild(qr); inviteQrWant=link; tx({t:'qr',url:link});
     }
+    let inviteQrWant='';
     // ---------- Web Push (notificação no aparelho quando termina) ----------
     let pushKeyResolve=null;
     function urlB64ToUint8(b64){ const pad='='.repeat((4-b64.length%4)%4); const s=(b64+pad).replace(/-/g,'+').replace(/_/g,'/'); const raw=atob(s); const arr=new Uint8Array(raw.length); for(let i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i); return arr; }
@@ -6185,12 +6192,19 @@
       const app=document.getElementById('app'); if(app)app.classList.toggle('cockpit-rail-compact',compact);
       if(E.railToggleBtn){E.railToggleBtn.textContent=compact?'⇤':'⇥';E.railToggleBtn.title=compact?'Expandir barra lateral':'Recolher barra lateral';E.railToggleBtn.setAttribute('aria-label',E.railToggleBtn.title);}
     }
+    // Presença: ferramentas que o agente já usou no pedido em andamento. Com alguma, o palco mostra
+    // "usando ferramenta" e o peso do pedido (normal com 1–2, pesado com 3 ou mais).
+    var presenceTools={turn:'',count:0,name:''};
+    function presenceToolStarted(turn,name){ if(presenceTools.turn!==String(turn||''))presenceTools={turn:String(turn||''),count:0,name:''}; presenceTools.count++; presenceTools.name=String(name||'').slice(0,60); syncCockpitPresence(); }
+    function presenceToolsReset(){ if(!presenceTools.count)return; presenceTools={turn:'',count:0,name:''}; syncCockpitPresence(); }
     function cockpitVoiceSnapshot(){
       const mode=String(E.status&&E.status.className||'').split(/\s+/)[0];
       if(mode==='listening')return{state:'listening',label:'escutando…',title:'Estou ouvindo você.',copy:'A fala entra no mesmo fluxo do chat. O palco muda de cor enquanto o microfone está ativo.',glyph:'◌'};
       if(mode==='speaking')return{state:'speaking',label:'falando…',title:'O Jarvis está falando.',copy:'O resumo entra no fluxo sem substituir as mensagens existentes; o áudio segue em sequência.',glyph:'◒'};
       const pending=(typeof askActive!=='undefined'&&askActive)||(typeof askPending!=='undefined'&&askPending&&typeof askPending.size==='number'&&askPending.size>0);
       if(pending)return{state:'waiting_user',label:'aguardando sua decisão',title:'Preciso de uma escolha sua.',copy:'Existe uma pergunta interativa pendente. Volte à conversa para responder sem perder o andamento.',glyph:'?'};
+      const pt=presenceTools;
+      if(mode==='busy'&&pt&&pt.count)return{state:'working',label:'usando ferramenta…',title:'Estou usando ferramentas.',copy:pt.count>=3?`Pedido pesado: ${pt.count} ferramentas até agora · última: ${pt.name||'—'}`:`Pedido normal: ${pt.count} ferramenta(s) até agora · última: ${pt.name||'—'}`,glyph:'⚙'};
       if(mode==='busy')return{state:'thinking',label:'processando…',title:'Estou trabalhando nisso.',copy:'Há uma operação em andamento. Sessões e trabalhos continuam atualizando por trás deste palco.',glyph:'◈'};
       return{state:'idle',label:'pronto para você',title:'Visão geral pronta.',copy:'Sessões, trabalhos e decisões ficam visíveis aqui; o histórico completo continua na conversa correspondente.',glyph:'J'};
     }
@@ -6778,6 +6792,8 @@
         else if(m.t==='agent_event'){ if(!currentFrame(m))return; const ev=m.event||{};
           if(liveTurnId!==ev.turnId){ liveTurnId=ev.turnId; seenAgentEvents.clear(); }
           if(ev.eventId&&seenAgentEvents.has(ev.eventId))return; if(ev.eventId){seenAgentEvents.add(ev.eventId);if(seenAgentEvents.size>1200)seenAgentEvents.delete(seenAgentEvents.values().next().value);}
+          if(ev.kind==='accepted'||ev.kind==='started'||ev.kind==='completed'||ev.kind==='cancelled'||ev.kind==='failed') presenceToolsReset();
+          else if(ev.kind==='tool_started'&&ev.tool) presenceToolStarted(ev.turnId,ev.tool.name);
           if(ev.kind==='accepted'||ev.kind==='started') streamStartUI(ev.at);
           else if(ev.kind==='thinking') streamThinking(ev.text,ev.parentId,ev.executionId);
           else if(/^tool_/.test(ev.kind)&&ev.tool){ const t=ev.tool; streamTool(t.name,t.summary,t.callId,t.parentId,t.path,t.adds,t.dels,t.rows,t.detail,t.status,t.error,ev.executionId,!!t.background); if(t.path)touchFile(t.path,/Edit$|^Write$/.test(t.name)?(t.name==='Write'?'write':'edit'):'read',t.adds,t.dels); }
@@ -6856,7 +6872,8 @@
         else if(m.t==='queued'){ const runner=frameRunner(m); endVoiceOp(); justSent.delete(sessionStateKey(m.sessionId,runner)); const msg=m.message||(m.update?'Atualização em andamento — mensagem ficou na fila.':'Mensagem na fila — aguardando o turno atual terminar'); refreshComposer(); if(currentFrame(m)){ clearPending(); status('busy',msg); } toast(m.update?'🔄 '+msg:t('tQueued')); }
         else if(m.t==='voice_timing'){ try{ console.log('[voz] STT '+m.stt+'ms · locutor '+m.speaker+'ms · correção+gate '+m.preflight+'ms'); }catch(e){} }
         else if(m.t==='runs'){ const runner=m.runnerId||selectedRunner(), prev=activeRunsByRunner[runner]||[], now=m.active||[], sent=[...justSent].filter(key=>key.startsWith(runner+'\0')).map(key=>key.slice(runner.length+1)), finished=[...new Set([...prev,...sent])].filter(id=>!now.includes(id)); prev.forEach(id=>{ if(!now.includes(id)&&!(id===currentSession&&runner===currentSessionRunner)) unread.add(sessionStateKey(id,runner)); }); activeRunsByRunner[runner]=now; if(runner===sessionRunner())activeRuns=now; now.forEach(id=>justSent.delete(sessionStateKey(id,runner))); finished.forEach(id=>onTurnEnd(id,runner)); renderRecents(); refreshComposer(); scheduleAllRefresh(); }
-        else if(m.t==='qr'){ E.qrImg.src=m.dataUri; E.qrUrl.textContent=m.url; }
+        else if(m.t==='qr'){ const inv=inviteQrWant&&m.url===inviteQrWant?document.getElementById('inviteQr'):null;
+          if(inv){ inv.src=m.dataUri; inv.style.display='block'; } else { E.qrImg.src=m.dataUri; E.qrUrl.textContent=m.url; } }
         else if(m.t==='pushkey'){ if(pushKeyResolve){ const r=pushKeyResolve; pushKeyResolve=null; r(m.key); } }
         else if(m.t==='push_status'){ renderPushStatus(m.status); }
         else if(m.t==='push_test'){ renderPushStatus(m.status); if(E.pushTest){ E.pushTest.disabled=false; E.pushTest.textContent='Enviar teste'; } toast(m.ok?'Notificação de teste disparada. Feche o app e confirme se chegou no Android.':(m.message||'Push não está entregável.')); }
