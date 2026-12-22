@@ -1,3 +1,11 @@
+# [0.70.0](https://github.com/jhonyralph/jarvis/compare/v0.69.5...v0.70.0) (2026-12-22)
+
+
+### Features
+
+* **hub:** onda 1 do OpenUltron — Host permitido, redação ampliada, auditoria encadeada, eco e perguntas faladas ([401847e](https://github.com/jhonyralph/jarvis/commit/401847e81959c05e8c61b0f7b3e92fb93c398890))
+* **hub:** ondas 2 a 4 do OpenUltron — Gmail, leitura da tela, câmera, comandos do PC e resumo da manhã ([6af707c](https://github.com/jhonyralph/jarvis/commit/6af707c6d0aca2245a8faaceafc1671574d02d7c))
+
 ## [0.69.5](https://github.com/jhonyralph/jarvis/compare/v0.69.4...v0.69.5) (2026-12-20)
 
 
