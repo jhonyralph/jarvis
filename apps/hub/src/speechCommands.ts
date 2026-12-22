@@ -18,8 +18,20 @@ const NUMBERS: Record<string, number> = {
   um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10,
   onze: 11, doze: 12, quinze: 15, vinte: 20, trinta: 30,
 };
+const TENS: Record<string, number> = { ...NUMBERS, zero: 0, treze: 13, quatorze: 14, catorze: 14, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100, metade: 50 };
 
-function normalize(text: string): string {
+/** Número falado ("40", "quarenta", "quarenta e cinco") → valor; `undefined` se não for só um número. */
+export function spokenNumber(raw: string): number | undefined {
+  const t = raw.trim();
+  if (/^[0-9]{1,3}$/.test(t)) return Number(t);
+  if (Object.hasOwn(TENS, t)) return TENS[t];
+  const m = /^([a-z]+) e ([a-z]+)$/.exec(t);
+  if (!m || !Object.hasOwn(TENS, m[1]) || !Object.hasOwn(TENS, m[2])) return undefined;
+  const tens = TENS[m[1]], unit = TENS[m[2]];
+  return tens >= 20 && tens < 100 && unit >= 1 && unit <= 9 ? tens + unit : undefined;
+}
+
+export function normalizeSpoken(text: string): string {
   return text
     .toLowerCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -44,7 +56,7 @@ const NO = /^(nao|melhor nao|nao precisa|nao traga|nao traz|agora nao|nao obriga
 
 /** `expectingBring` = a fila acabou de perguntar "posso trazer outras sessões enquanto isso?". */
 export function parseSpeechCommand(text: string, opts: { expectingBring?: boolean } = {}): SpeechCommandIntent | null {
-  const t = normalize(text);
+  const t = normalizeSpoken(text);
   if (!t || t.split(" ").length > 9) return null;
   if (opts.expectingBring) {
     if (YES.test(t)) return { kind: "bring", yes: true };

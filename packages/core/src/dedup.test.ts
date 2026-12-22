@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createSeenSet, filterForDispatch } from "./dedup.js";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createFileSeenSet, createSeenSet, filterForDispatch } from "./dedup.js";
 
 test("first sight is new, repeat is a duplicate", () => {
   const s = createSeenSet();
@@ -55,4 +58,17 @@ test("filterForDispatch impede o mesmo item rodar duas vezes (o bug do turno dup
   const r3 = filterForDispatch([{ text: "oi" }, { text: "oi" }] as Array<{ msgId?: string; text: string }>, isDone);
   assert.equal(r3.keep.length, 2);
   assert.equal(r3.duplicates.length, 0);
+});
+
+test("lembrado em disco: id repetido continua repetido depois do reinício, e o arquivo não cresce sem fim", () => {
+  const dir = mkdtempSync(join(tmpdir(), "jarvis-seen-")), file = join(dir, "hub", "seen.log");
+  try {
+    const a = createFileSeenSet(file, 3);
+    assert.deepEqual([a.add("a"), a.add("a"), a.add("b")], [true, false, true]);
+    assert.deepEqual([createFileSeenSet(file, 3).add("a"), createFileSeenSet(file, 3).add("c")], [false, true]);
+    writeFileSync(file, ["a", "b", "c", "d", "e"].join("\n") + "\n");
+    const b = createFileSeenSet(file, 3);
+    assert.deepEqual([b.has("a"), b.has("e")], [false, true]);
+    assert.equal(readFileSync(file, "utf8"), "c\nd\ne\n");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

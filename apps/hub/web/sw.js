@@ -9,9 +9,9 @@
 // straight through, untouched.
 // Bumped v1 → v2 when the app JS moved out of index.html into /app.js: the shell now MUST cache the
 // external script or an offline open would render an empty page.
-const CACHE = "jarvis-shell-v8"; // v8: tradutor da aplicação (i18n.js + catálogo). O catálogo (~590 KB)
+const CACHE = "jarvis-shell-v9"; // v9: mail.js, screen-read.js, camera.js e outbox.js entram na casca. v8: tradutor da aplicação (i18n.js + catálogo). O catálogo (~590 KB)
 // NÃO é rede-primeiro: sai do cache e atualiza em segundo plano — frase nova sem tradução por uma abertura.
-const SHELL = ["/", "/app.js", "/i18n.js", "/i18n-catalog.js", "/file-downloads.js", "/conversation.js", "/news.js", "/manifest.webmanifest", "/icon.svg", "/vendor/xterm/xterm.css", "/vendor/xterm/xterm.js", "/vendor/xterm/addon-fit.js", "/vendor/context/maplibre-gl.css", "/vendor/context/maplibre-gl.mjs", "/vendor/context/maplibre-gl-shared.mjs", "/vendor/context/maplibre-gl-worker.mjs", "/vendor/context/pmtiles.js"];
+const SHELL = ["/", "/app.js", "/i18n.js", "/i18n-catalog.js", "/file-downloads.js", "/conversation.js", "/news.js", "/mail.js", "/screen-read.js", "/camera.js", "/outbox.js", "/manifest.webmanifest", "/icon.svg", "/vendor/xterm/xterm.css", "/vendor/xterm/xterm.js", "/vendor/xterm/addon-fit.js", "/vendor/context/maplibre-gl.css", "/vendor/context/maplibre-gl.mjs", "/vendor/context/maplibre-gl-shared.mjs", "/vendor/context/maplibre-gl-worker.mjs", "/vendor/context/pmtiles.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -71,7 +71,7 @@ self.addEventListener("fetch", (event) => {
   // app.js is the app CODE (the deploy artifact), not a static asset — same network-first-with-timeout
   // as the HTML so a normal online reload still ships the latest client, but a slow mobile link gets
   // the cached script instantly instead of hanging on the 287KB download.
-  if (url.pathname === "/app.js" || url.pathname === "/i18n.js" || url.pathname === "/conversation.js" || url.pathname === "/news.js" || url.pathname === "/file-downloads.js") {
+  if (url.pathname === "/app.js" || url.pathname === "/i18n.js" || url.pathname === "/conversation.js" || url.pathname === "/news.js" || url.pathname === "/mail.js" || url.pathname === "/screen-read.js" || url.pathname === "/camera.js" || url.pathname === "/outbox.js" || url.pathname === "/file-downloads.js") {
     event.respondWith(networkFirstWithTimeout(req, req));
     return;
   }
@@ -79,7 +79,7 @@ self.addEventListener("fetch", (event) => {
   // Editor leve (BRW-IDE-00 F3): o CodeMirror (~600 KB) NÃO entra no SHELL — pré-cachear faria todo
   // aparelho baixá-lo na instalação do SW mesmo sem nunca editar. Ele é guardado no PRIMEIRO uso
   // (stale-while-revalidate): abrir o editor de novo é instantâneo, inclusive no celular.
-  if (url.pathname.startsWith("/vendor/codemirror/")) {
+  if (url.pathname.startsWith("/vendor/codemirror/") || url.pathname === "/neural-orb.js") {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
       const cached = await cache.match(req);

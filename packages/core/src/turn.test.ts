@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildTurnAttachments, fileDiffFromMessages, imageDataUrl, isLimitError, mergeActiveRunSessions, runManagedTurn, touchedFilesFromMessages, trimMessageActivity, turnProducedWork, partialTurnFromActivity, attachPartialTurn, partialTurnOf, type TurnStoredMessage } from "./index.js";
+import { buildTurnAttachments, fileDiffFromMessages, imageDataUrl, isLimitError, mergeActiveRunSessions, runManagedTurn, touchedFilesFromMessages, trimMessageActivity, turnProducedWork, partialTurnFromActivity, attachPartialTurn, partialTurnOf, type TurnCtx, type TurnStoredMessage } from "./index.js";
 
 test("managed lifecycle persists the same rich user and assistant history", async () => {
   const stored: TurnStoredMessage[] = [], broadcast: unknown[] = [];
@@ -297,4 +297,15 @@ test("turno cancelado ANTES de a IA fazer qualquer coisa não inventa mensagem d
   }, "s1", { showText: "deixa pra lá", onError: () => {} });
 
   assert.deepEqual(stored.map((m) => m.role), ["user"], "nada foi feito: o desfazer-envio do cliente segue válido");
+});
+
+test("o modo pedido para ESTE turno chega à IA (planejar, ou o manual de um pedido de voz arriscado)", async () => {
+  const modes: Array<string | undefined> = [];
+  const ctx = {
+    ensure: () => ({ agent: "codex", cwd: "/repo" }), resolveAgentName: (x: string) => x, add: () => {}, broadcast: () => {}, pushSessions: () => {}, now: Date.now,
+    speak: async () => {}, runAgentTurn: async (_sid: string, _agent: string, _text: string, _cwd: string, opts: { permissionMode?: string }) => { modes.push(opts.permissionMode); return { text: "ok" }; },
+  } as unknown as TurnCtx;
+  await runManagedTurn(ctx, "s", { showText: "a", permissionMode: "plan", onError: assert.fail });
+  await runManagedTurn(ctx, "s", { showText: "b", onError: assert.fail });
+  assert.deepEqual(modes, ["plan", undefined]);
 });

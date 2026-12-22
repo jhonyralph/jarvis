@@ -148,6 +148,21 @@ Hub's browser/native GPT-Live path, plus `JARVIS_REALTIME` (=1), `JARVIS_REALTIM
 `JARVIS_WAKE_LANG` (=pt). Legacy wake-model/phrase settings are migrated to Jarvis and are not
 selectable.
 
+**Instant computer commands.** In the Jarvis voice conversation, a phrase that is *entirely* one of
+these commands runs on this computer without any AI: time and date, volume ("aumenta o volume",
+"volume em 40"), mute, media keys ("pausa a música", "próxima faixa"), lock ("trava o computador") and
+opening an installed app ("abre o Spotify", resolved against the Start menu). Anything longer goes to
+the AI as usual. `JARVIS_PC_COMMANDS=0` turns it off. "Resumo da manhã" (or the first "bom dia" before
+noon) is answered by the Hub the same way.
+
+**Screen reading (Windows, off by default).** The Hub runs as a service and cannot see the desktop, so
+the listener does it: `desktop_reader.py` handles one request per process (list windows, read a window's
+text through UI Automation, or picture one window). It never clicks or types, never reads password
+managers, private windows or the value of password/card/code fields, and refuses the picture while such a
+field is visible. Turn it on in Configurações → Fontes; "Testar leitura" shows what would be read without
+involving any AI. Needs `comtypes` (`npm run install:voice`). Only the listener on the Hub's own computer
+is used.
+
 **Microphone.** By default it opens the Windows default input. `JARVIS_WAKE_DEVICE` (part of the
 device name, e.g. `webcam`, or its index) pins one — set it in `~/.jarvis/hub.env`, which the launcher
 reads. A microphone that opens but delivers **digital silence** for `JARVIS_WAKE_SILENT_SECS` (=10) is

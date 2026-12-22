@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { childProcessEnv } from "@jarvis/core";
 import { pythonBin } from "./python.js";
 import { voiceDeadline } from "./voiceDeadline.js";
 
@@ -28,7 +29,7 @@ async function run(args: string[]): Promise<string> {
   // e não pode ser esperado dentro do executor de um `new Promise`.
   const bin = await voiceDeadline(pythonBin(), 5_000, "Identificação de voz: Python indisponível", () => {});
   return new Promise((resolve, reject) => {
-    const p = spawn(bin, [SCRIPT, ...args], { windowsHide: true, env: { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" } });
+    const p = spawn(bin, [SCRIPT, ...args], { windowsHide: true, env: { ...(childProcessEnv() ?? process.env), PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" } });
     const timer = setTimeout(() => {
       // Decoding may spawn ffmpeg: terminate the owned process tree on Windows.
       if (process.platform === "win32" && p.pid) spawn("taskkill", ["/PID", String(p.pid), "/T", "/F"], { windowsHide: true }).on("error", () => p.kill());

@@ -14,10 +14,13 @@ export interface JarvisBridge {
     designMode: boolean
     autoUpdate: boolean
     jarvisBrowser: boolean
+    voiceWidget?: boolean
   }
   /** Present in Electron; callers still feature-detect it for browser/Capacitor shells. */
   browser?: BrowserBridge
   files?: FilesBridge
+  /** Floating voice bubble + global shortcut (desktop/src/widget). The page stays the owner of the conversation. */
+  voice?: { presence(state: string): void; onToggle(cb: () => void): () => void }
   /**
    * Tell the shell which language the user picked in the web UI, so the NATIVE text (tray, menus,
    * dialogs, notifications, Hub-address screen) follows it. Persisted in userData/preferences.json.

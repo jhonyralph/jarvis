@@ -640,6 +640,7 @@ test("iOS Live audio mode adds microphone/background audio without enabling loca
     applyContextNative({ mobileDir, pluginDir, platform: "ios", iosAudioMode: true });
     const plist = read(join(mobileDir, "ios", "App", "App", "Info.plist"));
     assert.match(plist, /NSMicrophoneUsageDescription/);
+    assert.match(plist, /NSCameraUsageDescription/);
     assert.match(plist, /UIBackgroundModes[\s\S]*<string>audio<\/string>/);
     assert.doesNotMatch(plist, /<string>location<\/string>/);
     assert.deepEqual(

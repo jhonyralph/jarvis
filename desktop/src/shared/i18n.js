@@ -119,6 +119,18 @@
       "tray.hubConfig": "Configurar endereço do Hub…",
       "tray.login": "Iniciar no logon",
       "tray.quit": "Sair",
+      // Bolinha de voz e atalho global (src/widget)
+      "tray.widget": "Mostrar a bolinha de voz",
+      "tray.voiceShortcut": "Atalho para falar ou parar ({keys})",
+      "widget.idle": "Pronto",
+      "widget.listening": "Escutando…",
+      "widget.thinking": "Pensando…",
+      "widget.working": "Usando ferramenta…",
+      "widget.speaking": "Falando…",
+      "widget.waiting_user": "Aguardando você",
+      "widget.offline": "Sem conexão",
+      "widget.hint": "Clique para falar ou parar · botão direito abre o Jarvis",
+      "widget.shortcutTaken": "Não consegui usar {keys}: outro programa já usa esse atalho.",
       // Notificações (tray.js / register-control-ipc.js)
       "notify.hubRestarting": "Reiniciando o Hub…",
       "notify.hubStarting": "Iniciando o Hub… o boot pode levar alguns minutos.",
@@ -217,6 +229,17 @@
       "tray.hubConfig": "Set Hub address…",
       "tray.login": "Start at login",
       "tray.quit": "Quit",
+      "tray.widget": "Show the voice bubble",
+      "tray.voiceShortcut": "Shortcut to talk or stop ({keys})",
+      "widget.idle": "Ready",
+      "widget.listening": "Listening…",
+      "widget.thinking": "Thinking…",
+      "widget.working": "Using a tool…",
+      "widget.speaking": "Speaking…",
+      "widget.waiting_user": "Waiting for you",
+      "widget.offline": "Not connected",
+      "widget.hint": "Click to talk or stop · right-click opens Jarvis",
+      "widget.shortcutTaken": "I could not use {keys}: another program already uses that shortcut.",
       "notify.hubRestarting": "Restarting the Hub…",
       "notify.hubStarting": "Starting the Hub… boot may take a few minutes.",
       "notify.updatingRunners": "Sending update to machines…",
@@ -312,6 +335,17 @@
       "tray.hubConfig": "Configurar dirección del Hub…",
       "tray.login": "Abrir al iniciar sesión",
       "tray.quit": "Salir",
+      "tray.widget": "Mostrar la burbuja de voz",
+      "tray.voiceShortcut": "Atajo para hablar o parar ({keys})",
+      "widget.idle": "Listo",
+      "widget.listening": "Escuchando…",
+      "widget.thinking": "Pensando…",
+      "widget.working": "Usando una herramienta…",
+      "widget.speaking": "Hablando…",
+      "widget.waiting_user": "Esperándote",
+      "widget.offline": "Sin conexión",
+      "widget.hint": "Clic para hablar o parar · botón derecho abre Jarvis",
+      "widget.shortcutTaken": "No pude usar {keys}: otro programa ya usa ese atajo.",
       "notify.hubRestarting": "Reiniciando el Hub…",
       "notify.hubStarting": "Iniciando el Hub… el arranque puede tardar unos minutos.",
       "notify.updatingRunners": "Enviando actualización a las máquinas…",
@@ -397,11 +431,15 @@
   }
 
   /** Grava o idioma preservando outras chaves do arquivo. Devolve true em sucesso; nunca lança. */
-  function writeSavedLang(dir, lang, io = {}) {
+  function writeSavedLang(dir, lang, io) {
+    const value = normalizeLang(lang);
+    return value ? writePrefs(dir, { lang: value }, io) : false;
+  }
+
+  /** Troca só as chaves de `patch` no preferences.json. Devolve true em sucesso; nunca lança. */
+  function writePrefs(dir, patch, io = {}) {
     try {
-      const value = normalizeLang(lang);
-      if (!value) return false;
-      const body = JSON.stringify({ ...readPrefs(dir, io), lang: value }, null, 2) + "\n";
+      const body = JSON.stringify({ ...readPrefs(dir, io), ...patch }, null, 2) + "\n";
       (io.mkdir || ((d) => require("node:fs").mkdirSync(d, { recursive: true })))(dir);
       (io.writeFile || ((f, b) => require("node:fs").writeFileSync(f, b)))(prefsPath(dir, io.join), body);
       return true;
@@ -413,6 +451,6 @@
   return {
     LANGS, DEFAULT_LANG, PREFS_FILE, STRINGS,
     normalizeLang, langFromLocale, resolveInitialLang, getLang, setLang, translate, t,
-    prefsPath, readSavedLang, writeSavedLang,
+    prefsPath, readPrefs, writePrefs, readSavedLang, writeSavedLang,
   };
 });

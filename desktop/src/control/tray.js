@@ -8,7 +8,7 @@ const { t } = require("../shared/i18n.js");
 const { dataUrl } = require("./tray-icons.js");
 const { startControl } = require("./register-control-ipc.js");
 
-function createTray({ showWindow, quit, openHubSetup }) {
+function createTray({ showWindow, quit, openHubSetup, voice }) {
   const iconFor = (level) => nativeImage.createFromDataURL(dataUrl(level)).resize({ width: 16, height: 16 });
   const notify = (title, body) => {
     if (!Notification.isSupported()) return;
@@ -34,6 +34,8 @@ function createTray({ showWindow, quit, openHubSetup }) {
       case "runner-update": notify("Jarvis", t("notify.runnerUpdating")); return a && a.runnerSelfUpdate();
       case "logs-hub": return shell.openPath(a && a.logPath("hub"));
       case "logs-runner": return shell.openPath(a && a.logPath("runner"));
+      case "voice-widget": return voice.toggleWidget();
+      case "voice-shortcut": return voice.toggleShortcut();
       case "login": {
         const cur = app.getLoginItemSettings().openAtLogin;
         app.setLoginItemSettings({ openAtLogin: !cur, args: ["--tray"] });
@@ -49,7 +51,7 @@ function createTray({ showWindow, quit, openHubSetup }) {
     if (!st) return;
     tray.setImage(iconFor(st.level));
     tray.setToolTip(tooltipFor(st)); // recalculado: o idioma pode ter mudado desde a sondagem
-    const template = trayTemplate(st, { openAtLogin: app.getLoginItemSettings().openAtLogin }).map((i) => {
+    const template = trayTemplate(st, { openAtLogin: app.getLoginItemSettings().openAtLogin, voice: voice && voice.state() }).map((i) => {
       if (i.type === "separator") return { type: "separator" };
       const item = { label: i.label, enabled: i.enabled !== false, click: () => void onClick(i.id) };
       if (i.type === "checkbox") { item.type = "checkbox"; item.checked = !!i.checked; }
@@ -62,6 +64,7 @@ function createTray({ showWindow, quit, openHubSetup }) {
   control = startControl({ onState: rebuild, notify });
 
   return {
+    notify: (text) => notify("Jarvis", text),
     destroy: () => { if (control) control.stop(); tray.destroy(); },
     // Troca de idioma (window.jarvis.setLanguage): redesenha menu e tooltip já, com o último estado
     // sondado, em vez de esperar a próxima mudança de estado — que pode nunca vir.

@@ -90,7 +90,7 @@ export interface AdaptiveRunDecision {
 export type AdaptiveManagedUnknownEstimatePolicy = "allow" | "reject";
 export type AdaptiveControlState = "allow" | "ask" | "reject";
 /** `task_write` (C4): escrita em provedor de tarefas (criar/comentar) aguardando o dono aprovar. */
-export type AdaptiveApprovalAction = "routine_background" | "risk" | "budget" | "task_write";
+export type AdaptiveApprovalAction = "routine_background" | "risk" | "budget" | "task_write" | "mail_send";
 export type AdaptiveApprovalStatus = "pending" | "approved" | "rejected";
 
 export interface AdaptiveControlStatus {
@@ -125,7 +125,14 @@ export interface AdaptiveApprovalRequest {
   createdAt: number;
   expiresAt?: number;
   status: AdaptiveApprovalStatus;
+  /** Conteúdo que o dono precisa LER antes de decidir (e-mail a enviar). Pedido com `detail` vai só
+   *  para o dono e só pode ser aprovado na tela: por voz ele estaria aprovando às cegas. */
+  detail?: AdaptiveApprovalDetail;
+  /** O que "Sempre"/"Nunca" vai cobrir, em palavras. Ausente = o pedido não pode ser lembrado. */
+  rememberLabel?: string;
 }
+
+export interface AdaptiveApprovalDetail { rows: Array<{ label: string; value: string }>; body?: string }
 
 const SCOPES = new Set<PolicyScope>(["global", "project", "subscope", "session", "task"]);
 const WRITE_TARGETS = new Set<MemoryWriteTarget>(["jarvis_only", "repo_allowed", "repo_required", "disabled"]);
@@ -560,6 +567,8 @@ export function createAdaptiveApprovalRequest(input: {
   sessionId?: string;
   now?: number;
   ttlMs?: number;
+  detail?: AdaptiveApprovalDetail;
+  rememberLabel?: string;
 }): AdaptiveApprovalRequest {
   const createdAt = input.now ?? Date.now();
   return {
@@ -573,6 +582,8 @@ export function createAdaptiveApprovalRequest(input: {
     createdAt,
     expiresAt: input.ttlMs && input.ttlMs > 0 ? createdAt + input.ttlMs : undefined,
     status: "pending",
+    ...(input.detail ? { detail: input.detail } : {}),
+    ...(input.rememberLabel ? { rememberLabel: input.rememberLabel.slice(0, 200) } : {}),
   };
 }
 

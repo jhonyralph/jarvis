@@ -18,7 +18,7 @@
     const $ = (id) => document.getElementById(id);
     const E = ['log','dot','title','roBanner','offlineBar','aiBtn','agentBtn','agentName','cwdBtn','cwdName','modelBtn','modelName','effortBtn','effortName','usageBtn','usageName','pop','speak','recents','moreBtn','files',
       'newSess','searchBtn','digestBtn','workBtn','cockpitBtn','workBadge','personalBtn','newsBtn','railToggleBtn','railPresenceDot','railPresenceLabel','treeBtn','treePanel','treeClose','treeMax','treeBack','treeForward','treeUp','treeHome','treeHomeNav','treeAddressForm','treeAddress','treeAddressGo','treeStatus','treeRootPath','treeRootSelect','treeAddRoot','treeRemoveRoot','treeRefresh','treeQuickLinks','treeBody','workspaceMenu','workPanel','workClose','workBack','workMax','workLive','workTree','workMachine','workSession','workAgent','workCrumb','workNodeTitle','workNodeState','workQueue','workDetailBody','workMore','workNew','workAnnounce','cockpitPanel','cockpitClose','cockpitPrefsBtn','cockpitPrefs','cockpitEyebrow','cockpitTitle','cockpitMeta','cockpitPresence','cockpitPresenceGlyph','cockpitVoiceState','cockpitPresenceTitle','cockpitPresenceCopy','cockpitStatusCode','cockpitListen','cockpitNext','cockpitSessionCount','cockpitActivityCount','cockpitIdeState','cockpitSessions','cockpitActivity','cockpitBriefingMeta','cockpitBriefingGrid','termBtn','termMenuBtn','termPanel','termTabs','termBody','termEmpty','termMeta','termNew','termMax','termClose','fleetBody','tskConns','tskBindings','tskMcp','tskAddConn','solutionBtn','solutionName','solutionBar','solBarMode','solBarMeta','solBarOff','solutionChars','canvasModal','canvasTitle','canvasBody','canvasClose','sumHdr','tabRec','tabFiles','recPane','filesPane','recCnt','filesCnt','filesMore','qrImg','qrUrl','searchModal','searchInput','searchResults','searchGo','searchClose','sfAgent','sfDays','sfProject','sfMachine','searchStatus','memoryModal','memoryTarget','memoryNote','memoryMeta','memoryCancel','memoryApply','personalModal','personalModalTitle','personalClose','personalPurpose','personalQuery','personalRun','personalLocate','personalQueryStatus','personalReference','personalReferenceHint','personalRegionRow','personalRegion','personalRegionResolve','personalRegionResults','personalViewList','personalViewMap','personalResults','personalMap','personalDiagnostics','personalDiagnosticsCount','personalDiagnosticsBody','personalCalendarEditModal','personalCalendarEditHeading','personalCalendarEditClose','personalCalendarEditTitle','personalCalendarEditStart','personalCalendarEditEnd','personalCalendarEditLocation','personalCalendarEditDescription','personalCalendarEditCancel','personalCalendarEditPreview','personalActionModal','personalActionTitle','personalActionRisk','personalActionState','personalActionPreview','personalActionExpiry','personalActionClose','personalActionCancel','personalActionApprove','personalActionExecute','settingsBtn','settings','settingsContext','settingsFooter','settingsFooterTitle','settingsFooterHint','settingsSave','settingsHelpBtn','helpSheet','helpSheetTitle','helpSheetBody','helpSheetClose','setSearch','setSearchToggle','setSection','setLang','setLinkOpenMode','setUiScale','setUiMotion','setAgent','setModel','setEffort','geminiModelTools','geminiModelInput','validateModel','modelValidation','setFastMode','setVoice','voiceCatalog','setContinue','setContinueSec','setSilenceSec','setSmartEnd','setVoiceAgent','setVoiceModel','setVoiceEffort','setVoiceFastMode','setVoiceEscalate','setVoiceGateLevel','setListenMode','listenOpts','setAudioMode','setAudioDays','setAudioHubMb','setAudioDeviceMb',
-      'setWake','setWakeModel','wakePhraseHint','wakeStatus','mobileWakeMode','voiceListenerSelect','voiceListenerAuthorize','voiceListenerApply','voiceFailover','voiceOwnershipStatus','voiceOwnershipDevices','wakeTriggerValue','setNoise','setPush','setBioLock','setGate','setSlash','personalEnabled','personalPaused','personalContextPolicyAlert','personalLocationMode','personalPrecision','personalSettingsLocate','personalLocationStatus','personalNativeStatus','personalProactiveEnabled','personalProactiveStatus','personalProactivePolicyStatus','personalDisabledKinds','personalQuietStart','personalQuietEnd','personalMaxPerDay','personalCooldown','personalMinScore','personalSave','personalOpenQuery','personalSourceList','personalConsentList','personalSourceForm','personalSourceType','personalSourceLabel','personalSourceEndpoint','personalSourceSecret','personalSourceResources','personalSourceActions','personalSourceHint','personalSourceDiscovery','personalSourceAdvanced','personalSourceCertification','personalSourceFormat','personalSourceAccessRow','personalSourceAccess','personalSourceTimeZone','personalSourceAttribution','personalSourcePurposes','personalSourceArgs','personalSourceCwd','personalSourceAttributes','personalSourceServiceFields','personalSourceOutputSchemaRow','personalSourceOutputSchema','personalSourceEnvGroup','personalSourceEnvName','personalSourceEnvValue','personalSourceEnvAdd','personalSourceEnvList','personalSourceRemoteHttps','personalSourceEnabled','personalSourceSave','personalSourceReset','personalDataSummary','personalDataCategories','personalFavoriteList','personalFavoriteLabel','personalFavoriteAddress','personalFavoriteAliases','personalFavoritePurposes','personalFavoriteLat','personalFavoriteLng','personalFavoriteGeofence','personalFavoriteGeofenceRadius','personalFavoriteEnter','personalFavoriteExit','personalGeofenceStatus','personalFavoriteFindAddress','personalFavoriteAddressResults','personalFavoriteLocationStatus','personalFavoriteLocate','personalFavoriteReset','personalFavoriteSave','personalVehicleList','personalVehicleForm','personalVehicleId','personalVehicleLabel','personalVehicleConnectors','personalVehicleMaxPower','personalVehicleRange','personalVehicleMinPower','personalVehicleOperators','personalVehicleDefault','personalVehicleReset','personalVehicleSave','personalPreferenceList','personalPreferenceKey','personalPreferenceValue','personalPreferencePolarity','personalPreferencePurpose','personalPreferenceExpires','personalPreferenceEditorNote','personalPreferenceReset','personalPreferenceSave','personalObservationsDays','personalDecisionsDays','personalInferencesDays','personalKeepRawLocation','personalRetentionSave','personalExport','personalPrune','personalErase','personalEraseCategory','personalEraseCategoryButton','policySettings','policyNote','setPolicyMode','setPolicyMemoryTarget','setPolicyRisk','setPolicyUnknown','setPolicyCost','setPolicyTokens','setPolicyRepoWrites','setPolicyDiff','setPolicyAutoplay','setPolicyBackground','setPolicyPersonalContext','setPolicyProject','setPolicySession','setPolicyOverrides','pushCfg','pushDone','pushError','pushMachine','pushMode','pushEvery','pushEveryRow','pushStatus','pushRefresh','pushTest','routinesSection','routinesList','rtName','rtPrompt','rtRunner','rtAgent','rtModel','rtEffort','rtCwd','rtBrowse','rtCron','rtCronHelp','rtCronExamples','rtSpeak','rtCancel','rtAdd','spkList','setEnroll','executionSettings','setExecEnabled','setExecRetention','setExecMaxEvents','setExecConcurrency','setExecDepth','setExecDefaultWrite','setExecWorktree','execCfgNote','frameworkSettings','setFwPref','setFwAutoFlow','setFwApplyInstr','fwSeed','fwImport','fwNewFile','fwVersion','fwPublish','fwStatus','fwHealth','fwInventory','fwRefresh','fwLog','fwLogClear','fwEditModal','fwEditTitle','fwEditDirty','fwEditPathRow','fwEditPath','fwEditFinding','fwEditWrap','fwEditGutter','fwEditBody','fwEditDelete','fwEditCancel','fwEditSave','fwEditFmt','fwEditWrapBtn','fwEditMax','fwEditClose','fwEditView','fwDiffModal','fwDiffTitle','fwDiffClose','fwDiffBody','fwZip','fwZipBtn','fwGh','fwGhBtn','fwDir','fwDirPick','fwDirBtn','fwTplBtn','fwReset','fwUpdates','fwCatBtn','fwCatalog','fwWfBtn','fwWorkflows','fwSources','fwPreview','fwPreviewTitle','fwPreviewBody','fwPreviewForceRow','fwPreviewForce','fwPreviewMode','fwPreviewApply','fwPreviewCancel','fallbackSettings','fallbackEnabled','fallbackAgent','fallbackModel','fallbackEffort','fallbackSave','fallbackBlocks','logSettings','logEnabled','logLevel','logRetention','logMaxMb','logSave','setCancel','setClose','setX','composer','input','cmdPop','mic','micCancel','attach','file','attachRow','wfRun','wfStepBtn','wfStepName','bgJobs','queueRow','scrollBtn','usage','limit','sendBtn','stopBtn',
+      'setWake','setWakeModel','wakePhraseHint','wakeStatus','mobileWakeMode','voiceListenerSelect','voiceListenerAuthorize','voiceListenerApply','voiceFailover','voiceOwnershipStatus','voiceOwnershipDevices','wakeTriggerValue','setNoise','setPush','setBioLock','setGate','setSlash','personalEnabled','personalPaused','personalContextPolicyAlert','personalLocationMode','personalPrecision','personalSettingsLocate','personalLocationStatus','personalNativeStatus','personalProactiveEnabled','personalProactiveStatus','personalProactivePolicyStatus','personalDisabledKinds','personalQuietStart','personalQuietEnd','personalMaxPerDay','personalCooldown','personalMinScore','personalSave','personalOpenQuery','personalSourceList','personalConsentList','personalSourceForm','personalSourceType','personalSourceLabel','personalSourceEndpoint','personalSourceSecret','personalSourceResources','personalSourceActions','personalSourceHint','personalSourceDiscovery','personalSourceAdvanced','personalSourceCertification','personalSourceFormat','personalSourceAccessRow','personalSourceAccess','personalSourceTimeZone','personalSourceAttribution','personalSourcePurposes','personalSourceArgs','personalSourceCwd','personalSourceAttributes','personalSourceServiceFields','personalSourceOutputSchemaRow','personalSourceOutputSchema','personalSourceEnvGroup','personalSourceEnvName','personalSourceEnvValue','personalSourceEnvAdd','personalSourceEnvList','personalSourceRemoteHttps','personalSourceEnabled','personalSourceSave','personalSourceReset','personalDataSummary','personalDataCategories','personalFavoriteList','personalFavoriteLabel','personalFavoriteAddress','personalFavoriteAliases','personalFavoritePurposes','personalFavoriteLat','personalFavoriteLng','personalFavoriteGeofence','personalFavoriteGeofenceRadius','personalFavoriteEnter','personalFavoriteExit','personalGeofenceStatus','personalFavoriteFindAddress','personalFavoriteAddressResults','personalFavoriteLocationStatus','personalFavoriteLocate','personalFavoriteReset','personalFavoriteSave','personalVehicleList','personalVehicleForm','personalVehicleId','personalVehicleLabel','personalVehicleConnectors','personalVehicleMaxPower','personalVehicleRange','personalVehicleMinPower','personalVehicleOperators','personalVehicleDefault','personalVehicleReset','personalVehicleSave','personalPreferenceList','personalPreferenceKey','personalPreferenceValue','personalPreferencePolarity','personalPreferencePurpose','personalPreferenceExpires','personalPreferenceEditorNote','personalPreferenceReset','personalPreferenceSave','personalObservationsDays','personalDecisionsDays','personalInferencesDays','personalKeepRawLocation','personalRetentionSave','personalExport','personalPrune','personalErase','personalEraseCategory','personalEraseCategoryButton','policySettings','policyNote','setPolicyMode','setPolicyMemoryTarget','setPolicyRisk','setPolicyUnknown','setPolicyCost','setPolicyTokens','setPolicyRepoWrites','setPolicyDiff','setPolicyAutoplay','setPolicyBackground','setPolicyPersonalContext','setPolicyProject','setPolicySession','setPolicyOverrides','pushCfg','pushDone','pushError','pushMachine','pushMode','pushEvery','pushEveryRow','pushStatus','pushRefresh','pushTest','routinesSection','routinesList','rtName','rtPrompt','rtRunner','rtAgent','rtModel','rtEffort','rtCwd','rtBrowse','rtCron','rtCronHelp','rtCronExamples','rtSpeak','rtBrief','rtCancel','rtAdd','spkList','setEnroll','executionSettings','setExecEnabled','setExecRetention','setExecMaxEvents','setExecConcurrency','setExecDepth','setExecDefaultWrite','setExecWorktree','execCfgNote','frameworkSettings','setFwPref','setFwAutoFlow','setFwApplyInstr','fwSeed','fwImport','fwNewFile','fwVersion','fwPublish','fwStatus','fwHealth','fwInventory','fwRefresh','fwLog','fwLogClear','fwEditModal','fwEditTitle','fwEditDirty','fwEditPathRow','fwEditPath','fwEditFinding','fwEditWrap','fwEditGutter','fwEditBody','fwEditDelete','fwEditCancel','fwEditSave','fwEditFmt','fwEditWrapBtn','fwEditMax','fwEditClose','fwEditView','fwDiffModal','fwDiffTitle','fwDiffClose','fwDiffBody','fwZip','fwZipBtn','fwGh','fwGhBtn','fwDir','fwDirPick','fwDirBtn','fwTplBtn','fwReset','fwUpdates','fwCatBtn','fwCatalog','fwWfBtn','fwWorkflows','fwSources','fwPreview','fwPreviewTitle','fwPreviewBody','fwPreviewForceRow','fwPreviewForce','fwPreviewMode','fwPreviewApply','fwPreviewCancel','fallbackSettings','fallbackEnabled','fallbackAgent','fallbackModel','fallbackEffort','fallbackSave','fallbackBlocks','logSettings','logEnabled','logLevel','logRetention','logMaxMb','logSave','setCancel','setClose','setX','composer','input','cmdPop','mic','micCancel','attach','file','attachRow','wfRun','wfStepBtn','wfStepName','bgJobs','queueRow','scrollBtn','usage','limit','sendBtn','stopBtn',
       'secRole','secTtl','secGen','secOut','secInvites','secDevices','secRevokeAll','secInviteLabel',
       'secRunLabel','secRunGen','secRunOut','secRunners',
       'secPassStatus','secPass','secPassRemember','secPassSet','secPassClear','machineBar',
@@ -3459,7 +3459,7 @@
     // papel com as configurações JÁ abertas, senão o painel continuaria listado para um membro.
     // O botão "</> Editor" é só do dono: sincroniza aqui, quando o Hub diz quem você é (antes ia junto do
     // bloco do VS Code, que saiu — §15.4).
-    function updateOwnerUI(){ settingsOwnerVisibility(!!(authUser&&authUser.role==='owner')); edSyncHeaderBtn(); const nb=document.getElementById('newsBtn'); if(nb)nb.classList.toggle('hidden',!(authUser&&authUser.role==='owner')); }
+    function updateOwnerUI(){ settingsOwnerVisibility(!!(authUser&&authUser.role==='owner')); edSyncHeaderBtn(); const nb=document.getElementById('newsBtn'); if(nb)nb.classList.toggle('hidden',!(authUser&&authUser.role==='owner')); if(window.jarvisMailUI)window.jarvisMailUI.setOwner(!!(authUser&&authUser.role==='owner')); if(window.jarvisScreenUI)window.jarvisScreenUI.setOwner(!!(authUser&&authUser.role==='owner')); }
     E.secGen.onclick=()=>{ tx({t:'sec_invite', role:E.secRole.value, ttlSec:Number(E.secTtl.value), label:(E.secInviteLabel&&E.secInviteLabel.value||'').trim()}); if(E.secInviteLabel)E.secInviteLabel.value=''; };
     let secRepoUrl='';
     E.secRunGen.onclick=()=>{ tx({t:'mint_runner', label:E.secRunLabel.value.trim()}); E.secRunLabel.value=''; };
@@ -3986,7 +3986,7 @@
 
     let memoryPreviewToken='', memoryApplyToken='', memoryPreviewNote='', memoryApplyNote='';
     function showMemoryPreview(m){ memoryPreviewToken=m.token||''; memoryApplyToken=''; memoryPreviewNote=m.note||''; memoryApplyNote=''; E.memoryTarget.textContent=m.target||'—'; E.memoryNote.textContent=m.appendText||m.note||'';
-      E.memoryMeta.textContent=(m.mode==='jarvis'?'Privada para seu usuário':'Arquivo de instruções do projeto')+' · expira em 5 minutos'; E.memoryCancel.disabled=false; E.memoryApply.disabled=!memoryPreviewToken; E.memoryModal.classList.remove('hidden'); }
+      E.memoryMeta.textContent=(m.suspicious?'⚠ Este texto parece uma instrução escondida para a IA — confira antes de gravar. ':'')+(m.mode==='jarvis'?'Privada para seu usuário':'Arquivo de instruções do projeto')+' · expira em 5 minutos'; E.memoryCancel.disabled=false; E.memoryApply.disabled=!memoryPreviewToken; E.memoryModal.classList.remove('hidden'); }
     E.memoryCancel.onclick=()=>{ if(!memoryPreviewToken)return; E.memoryCancel.disabled=true; tx({t:'memory_cancel',token:memoryPreviewToken}); };
     E.memoryApply.onclick=()=>{ if(!memoryPreviewToken)return; memoryApplyToken=memoryPreviewToken; memoryApplyNote=memoryPreviewNote; memoryPreviewToken=''; E.memoryCancel.disabled=true; E.memoryApply.disabled=true; tx({t:'memory_apply',token:memoryApplyToken}); };
 
@@ -4884,7 +4884,7 @@
       E.setVoice.checked=cfg.voice; E.setContinue.checked=cfg.continue; E.setContinueSec.value=cfg.continueSec; if(E.setSilenceSec)E.setSilenceSec.value=cfg.silenceSec; if(E.setSmartEnd)E.setSmartEnd.checked=cfg.smartEnd!==false; E.setWake.checked=cfg.wake; renderWakeConfig(wakeCfgLocal||wakeCfgPending||wakeCfgDraft||{mode:cfg.wakeMode,model:cfg.wakeModel,phrase:cfg.wakePhrase}); E.setNoise.checked=cfg.noise; if(E.setSlash)E.setSlash.checked=(cfg.slashMenu!==false); E.setPush.checked=!!cfg.push; if(E.setBioLock)E.setBioLock.checked=!!cfg.bioLock; E.pushDone.checked=(cfg.pushEvents||[]).includes('done'); E.pushError.checked=(cfg.pushEvents||[]).includes('error'); E.pushMachine.checked=(cfg.pushEvents||[]).includes('machine'); E.pushMode.value=cfg.pushMode||'each'; E.pushEvery.value=cfg.pushEvery||15; renderPushCfg(); requestPushStatus(); E.setGate.checked=cfg.voiceGate; renderSpk(); tx({t:'speakers'}); tx({t:'list_voices'});
       fillSumSelects(); tx({t:'summary_cfg'});
       renderUpdate(); E.updStatus.textContent='Verificando…'; tx({t:'update_check'});
-      const isOwner=authUser&&authUser.role==='owner'; E.routinesSection.classList.toggle('hidden',!isOwner); E.executionSettings.classList.toggle('hidden',!isOwner); if(E.frameworkSettings)E.frameworkSettings.classList.toggle('hidden',!isOwner); if(typeof fwHubHostSync==='function')fwHubHostSync(); if(E.policySettings)E.policySettings.classList.toggle('hidden',!isOwner); if(E.fallbackSettings)E.fallbackSettings.classList.toggle('hidden',!isOwner); if(E.logSettings)E.logSettings.classList.toggle('hidden',!isOwner); if(isOwner){ fillRoutineMachines(); validateRoutineCron(); tx({t:'routines'}); tx({t:'execution_cfg'}); tx({t:'framework_cfg'}); tx({t:'framework_inventory'}); tx({t:'framework_updates'}); fwArmInventory(); tx({t:'fallback_cfg'}); tx({t:'log_cfg'}); tx({t:'policy_state',sessionId:currentSession}); }
+      const isOwner=authUser&&authUser.role==='owner'; E.routinesSection.classList.toggle('hidden',!isOwner); E.executionSettings.classList.toggle('hidden',!isOwner); if(E.frameworkSettings)E.frameworkSettings.classList.toggle('hidden',!isOwner); if(typeof fwHubHostSync==='function')fwHubHostSync(); if(E.policySettings)E.policySettings.classList.toggle('hidden',!isOwner); if(E.fallbackSettings)E.fallbackSettings.classList.toggle('hidden',!isOwner); if(E.logSettings)E.logSettings.classList.toggle('hidden',!isOwner); if(isOwner){ fillRoutineMachines(); validateRoutineCron(); tx({t:'routines'}); tx({t:'execution_cfg'}); tx({t:'framework_cfg'}); tx({t:'framework_inventory'}); tx({t:'framework_updates'}); fwArmInventory(); tx({t:'fallback_cfg'}); tx({t:'log_cfg'}); tx({t:'policy_state',sessionId:currentSession}); tx({t:'approval_memory'}); if(window.jarvisMailUI)window.jarvisMailUI.refresh(); }
       settingsSetupNav(isOwner);
       tx({t:'voice_cfg'}); requestPersonalState(); if(E.setLang) E.setLang.value=lang; if(E.setLinkOpenMode)E.setLinkOpenMode.value=cfg.linkOpenMode==='jarvis'?'jarvis':'system'; if(typeof applyUiPrefs==='function')applyUiPrefs(); };
     // ---------- configurações: navegação lateral + busca (like Claude/VS Code) ----------
@@ -5557,16 +5557,24 @@
     }
     function clearRoutineForm(){
       routineMode('');
-      E.rtName.value=''; E.rtPrompt.value=''; E.rtCwd.value=''; E.rtSpeak.checked=false;
+      E.rtName.value=''; E.rtPrompt.value=''; E.rtCwd.value=''; E.rtSpeak.checked=false; E.rtBrief.checked=false; routineBriefMode();
       fillRoutineMachines(); validateRoutineCron();
     }
+    // O resumo da manhã é montado pelo Hub: instrução, máquina, IA e pasta não se aplicam.
+    function routineBriefMode(){
+      const on=E.rtBrief.checked;
+      [E.rtPrompt.closest('label'),E.rtAgent.closest('.routine-grid'),E.rtCwd.closest('.routine-path')].forEach(el=>el&&el.classList.toggle('hidden',on));
+      if(on&&!E.rtName.value.trim())E.rtName.value='Resumo da manhã';
+    }
+    E.rtBrief.onchange=routineBriefMode;
     function routinePatch(){
-      return {name:(E.rtName.value||'').trim(),prompt:(E.rtPrompt.value||'').trim(),cron:(E.rtCron.value||'').trim(),hour:0,minute:0,runnerId:E.rtRunner.value||'local',agent:E.rtAgent.value||undefined,model:E.rtModel.value||undefined,effort:E.rtEffort.value||undefined,auto:{agent:!E.rtAgent.value,model:!E.rtModel.value,effort:!E.rtEffort.value},cwd:(E.rtCwd.value||'').trim()||undefined,speak:E.rtSpeak.checked};
+      if(E.rtBrief.checked)return {name:(E.rtName.value||'').trim(),prompt:'',kind:'morning_brief',cron:(E.rtCron.value||'').trim(),hour:0,minute:0,runnerId:'local',speak:E.rtSpeak.checked};
+      return {kind:null,name:(E.rtName.value||'').trim(),prompt:(E.rtPrompt.value||'').trim(),cron:(E.rtCron.value||'').trim(),hour:0,minute:0,runnerId:E.rtRunner.value||'local',agent:E.rtAgent.value||undefined,model:E.rtModel.value||undefined,effort:E.rtEffort.value||undefined,auto:{agent:!E.rtAgent.value,model:!E.rtModel.value,effort:!E.rtEffort.value},cwd:(E.rtCwd.value||'').trim()||undefined,speak:E.rtSpeak.checked};
     }
     function loadRoutineForm(r){
       if(!r)return;
       routineMode(r.id);
-      E.rtName.value=r.name||''; E.rtPrompt.value=r.prompt||''; E.rtCron.value=r.cron||'0 8 * * 1-5'; E.rtCwd.value=r.cwd||''; E.rtSpeak.checked=!!r.speak;
+      E.rtName.value=r.name||''; E.rtPrompt.value=r.prompt||''; E.rtCron.value=r.cron||'0 8 * * 1-5'; E.rtCwd.value=r.cwd||''; E.rtSpeak.checked=!!r.speak; E.rtBrief.checked=r.kind==='morning_brief'; routineBriefMode();
       E.rtRunner.value=r.runnerId||'local'; fillRoutineAgents();
       E.rtAgent.value=(r.auto&&r.auto.agent)?'':(r.agent||''); fillRoutineModels();
       E.rtModel.value=(r.auto&&r.auto.model)?'':(r.model||''); fillRoutineEfforts();
@@ -5581,8 +5589,9 @@
       routineRows.forEach(r=>{ const d=document.createElement('div'); d.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)';
         const machine=(machines.find(m=>m.id===(r.runnerId||'local'))||{}).label||r.runnerId||'servidor';
         const agent=r.auto&&r.auto.agent?'IA automática':(r.agent||'padrão'), model=r.auto&&r.auto.model?'modelo automático':(r.model||'padrão'), effort=r.auto&&r.auto.effort?'esforço automático':(r.effort?effLabel(r.effort):'padrão');
+        const how=r.kind==='morning_brief'?'☀️ Resumo da manhã, montado pelo Hub sem IA':`Máquina: ${esc(machine)} · IA: ${esc(agent)} · Modelo: ${esc(model)} · Esforço: ${esc(effort)}${r.cwd?' · Pasta: '+esc(r.cwd):''}`;
         const info=document.createElement('div'); info.style.cssText='min-width:0';
-        info.innerHTML=`<div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.enabled?'':'⏸ '}${esc(r.name)}</div><div class="mut" style="font-size:11.5px;overflow-wrap:anywhere">${esc(r.label||'')} <span style="opacity:.7">(${esc(r.cron||'legado')})</span></div><div class="mut" style="font-size:11.5px;overflow-wrap:anywhere">Máquina: ${esc(machine)} · IA: ${esc(agent)} · Modelo: ${esc(model)} · Esforço: ${esc(effort)}${r.cwd?' · Pasta: '+esc(r.cwd):''}${r.speak?' · 🔊 fala resultado':''}</div><div class="mut" style="font-size:11px;overflow-wrap:anywhere">${esc(r.prompt||'')}</div>${r.needsOwner?'<div style="font-size:11.5px;color:var(--warn,#d97706);margin-top:3px">⚠ Rotina antiga sem dono: não está rodando. Toque em “Reativar” para vinculá-la a você.</div>':''}${r.disabledReason?'<div style="font-size:11.5px;color:var(--warn,#d97706);margin-top:3px">⚠ '+esc(r.disabledReason)+'. Toque em ▶️ para religar.</div>':(Number(r.consecutiveFailures)>0?'<div class="mut" style="font-size:11px;margin-top:3px">'+Number(r.consecutiveFailures)+' falha(s) seguida(s) — última: '+esc(r.lastError||'')+'</div>':'')}`;
+        info.innerHTML=`<div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.enabled?'':'⏸ '}${esc(r.name)}</div><div class="mut" style="font-size:11.5px;overflow-wrap:anywhere">${esc(r.label||'')} <span style="opacity:.7">(${esc(r.cron||'legado')})</span></div><div class="mut" style="font-size:11.5px;overflow-wrap:anywhere">${how}${r.speak?' · 🔊 fala resultado':''}</div><div class="mut" style="font-size:11px;overflow-wrap:anywhere">${esc(r.prompt||'')}</div>${r.needsOwner?'<div style="font-size:11.5px;color:var(--warn,#d97706);margin-top:3px">⚠ Rotina antiga sem dono: não está rodando. Toque em “Reativar” para vinculá-la a você.</div>':''}${r.disabledReason?'<div style="font-size:11.5px;color:var(--warn,#d97706);margin-top:3px">⚠ '+esc(r.disabledReason)+'. Toque em ▶️ para religar.</div>':(Number(r.consecutiveFailures)>0?'<div class="mut" style="font-size:11px;margin-top:3px">'+Number(r.consecutiveFailures)+' falha(s) seguida(s) — última: '+esc(r.lastError||'')+'</div>':'')}`;
         d.appendChild(info);
         const acts=document.createElement('div'); acts.style.cssText='display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end';
         const mk=(txt,title,fn)=>{ const b=document.createElement('button'); b.type='button'; b.className='ghost'; b.textContent=txt; b.title=title; b.style.cssText='padding:3px 7px;flex:none'; b.onclick=fn; return b; };
@@ -5595,7 +5604,7 @@
         E.routinesList.appendChild(d); }); }
     let cronOk=false, cronTimer=null, routineTimezone='local do Hub';
     function validateRoutineCron(){ clearTimeout(cronTimer); cronOk=false; E.rtAdd.disabled=true; E.rtCronHelp.className='cron-help mut'; E.rtCronHelp.textContent='Validando…'; cronTimer=setTimeout(()=>tx({t:'routine_validate',cron:(E.rtCron.value||'').trim()}),180); }
-    E.rtAdd.onclick=()=>{ const name=(E.rtName.value||'').trim(), prompt=(E.rtPrompt.value||'').trim(), cron=(E.rtCron.value||'').trim(); if(!name||!prompt){ toast(t('tRtFill')); return; } if(!cronOk){ toast('Corrija a agenda cron antes de adicionar.'); validateRoutineCron(); return; }
+    E.rtAdd.onclick=()=>{ const name=(E.rtName.value||'').trim(), prompt=(E.rtPrompt.value||'').trim(), cron=(E.rtCron.value||'').trim(); if(!name||(!prompt&&!E.rtBrief.checked)){ toast(t('tRtFill')); return; } if(!cronOk){ toast('Corrija a agenda cron antes de adicionar.'); validateRoutineCron(); return; }
       const patch=routinePatch(); if(routineEditingId) tx({t:'routine_update',id:routineEditingId,patch}); else tx({t:'routine_add',routine:patch}); clearRoutineForm(); };
     function fillRoutineChoice(sel,items,val,emptyLabel){ fillSel(sel,items,val); if(!items.length){ const o=document.createElement('option'); o.value=''; o.textContent=emptyLabel; sel.appendChild(o); sel.classList.remove('hidden'); sel.disabled=true; } else sel.disabled=false; }
     function fillRoutineMachines(){ const desired=E.rtRunner.value||(currentMachine==='all'?routedMachine:currentMachine), preferred=machines.some(m=>m.id===desired)?desired:(machines.some(m=>m.id==='local')?'local':(machines[0]||{}).id); fillSel(E.rtRunner,machines.map(m=>({id:m.id,label:(m.label||m.id)+(m.online?'':' · offline')})),preferred); fillRoutineAgents(); }
@@ -5691,9 +5700,28 @@
         const acts=document.createElement('div'); acts.style.cssText='display:flex;gap:6px';
         const no=document.createElement('button'); no.type='button'; no.className='ghost'; no.textContent='Rejeitar'; no.onclick=()=>tx({t:'adaptive_approval',id:a.id,action:'reject'});
         const yes=document.createElement('button'); yes.type='button'; yes.textContent='Aprovar'; yes.onclick=()=>tx({t:'adaptive_approval',id:a.id,action:'approve'});
-        acts.appendChild(no); acts.appendChild(yes); row.appendChild(acts); adaptiveApprovalEl.appendChild(row);
+        acts.appendChild(no); acts.appendChild(yes); row.appendChild(acts);
+        if(a.detail){ // e-mail: a mensagem inteira, por textContent, ANTES dos botões — o dono lê e só então decide
+          row.style.gridTemplateColumns='1fr';
+          const box=document.createElement('div'); box.style.cssText='font-size:12.5px;display:flex;flex-direction:column;gap:3px;min-width:0';
+          (a.detail.rows||[]).forEach(r=>{ const l=document.createElement('div'); l.style.overflowWrap='anywhere'; const k=document.createElement('b'); k.textContent=r.label; const v=document.createElement('span'); v.setAttribute('data-no-i18n',''); v.textContent=' '+r.value; l.append(k,v); box.appendChild(l); });
+          if(a.detail.body){ const b=document.createElement('div'); b.setAttribute('data-no-i18n',''); b.tabIndex=0; b.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:min(38vh,320px);overflow:auto;border:1px solid #ffffff24;border-radius:8px;padding:8px;margin-top:4px'; b.textContent=a.detail.body; box.appendChild(b);
+            // Quadro com rolagem: o tamanho diz se falta texto para ler antes de aprovar.
+            const size=document.createElement('div'); size.style.cssText='font-size:11.5px;opacity:.75'; size.textContent=a.detail.body.split('\n').length+' linhas · '+a.detail.body.length+' caracteres'; box.appendChild(size); }
+          row.insertBefore(box,acts); acts.style.justifyContent='flex-end'; yes.textContent='Enviar'; no.textContent='Não enviar';
+        } else if(a.rememberLabel){
+          const more=document.createElement('div'); more.style.cssText='grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:11.5px;opacity:.85';
+          const lab=document.createElement('span'); lab.textContent=a.rememberLabel+':'; more.appendChild(lab);
+          [['Sempre permitir','approve'],['Nunca permitir','reject']].forEach(([label,action])=>{ const b=document.createElement('button'); b.type='button'; b.className='ghost'; b.style.fontSize='11.5px'; b.textContent=label; b.onclick=()=>tx({t:'adaptive_approval',id:a.id,action,remember:true}); more.appendChild(b); });
+          row.appendChild(more);
+        }
+        adaptiveApprovalEl.appendChild(row);
       });
     }
+    /** Decisões "sempre/nunca" do dono: lista com botão de esquecer, para nada ficar liberado sem ele ver. */
+    function renderApprovalMemory(items){ const box=document.getElementById('approvalMemoryList'); if(!box)return; box.textContent='';
+      if(!(items||[]).length){ box.textContent='Nenhuma decisão lembrada. Use “Sempre permitir” ou “Nunca permitir” no cartão de aprovação.'; return; }
+      items.forEach(i=>{ const row=document.createElement('div'); row.style.cssText='display:flex;gap:8px;align-items:center;margin:3px 0'; const txt=document.createElement('span'); txt.style.cssText='flex:1;min-width:0;overflow-wrap:anywhere'; txt.textContent=(i.decision==='allow'?'✅ Sempre: ':'⛔ Nunca: ')+i.label; const b=document.createElement('button'); b.type='button'; b.className='ghost'; b.textContent='Esquecer'; b.onclick=()=>tx({t:'approval_memory_forget',key:i.key}); row.append(txt,b); box.appendChild(row); }); }
     function applyPolicyModePreset(mode){ const p=mode==='manual'?{risk:'low',auto:false,bg:false}:mode==='controlled_autonomy'?{risk:'high',auto:true,bg:true}:{risk:'medium',auto:false,bg:false};
       E.setPolicyRisk.value=p.risk; E.setPolicyAutoplay.checked=p.auto; E.setPolicyBackground.checked=p.bg; }
     if(E.setPolicyMode) E.setPolicyMode.onchange=()=>applyPolicyModePreset(E.setPolicyMode.value);
@@ -6178,8 +6206,8 @@
       if(E.setUiMotion)E.setUiMotion.value=uiPrefs.motion;
     }
     const cockpitPreferenceKey='jarvis_cockpit_preferences_v1';
-    const cockpitPreferenceDefaults={scale:'normal',density:'comfortable',motion:'full',rail:'expanded'};
-    const cockpitPreferenceOptions={scale:['normal','large'],density:['comfortable','compact'],motion:['full','reduced'],rail:['expanded','compact']};
+    const cockpitPreferenceDefaults={scale:'normal',density:'comfortable',motion:'full',rail:'expanded',stage:'rings'};
+    const cockpitPreferenceOptions={scale:['normal','large'],density:['comfortable','compact'],motion:['full','reduced'],rail:['expanded','compact'],stage:['rings','orb']};
     let cockpitPrefs=Object.assign({},cockpitPreferenceDefaults,(()=>{try{return JSON.parse(localStorage.getItem(cockpitPreferenceKey)||'{}');}catch(e){return{};}})());
     Object.keys(cockpitPreferenceOptions).forEach(k=>{if(!cockpitPreferenceOptions[k].includes(cockpitPrefs[k]))cockpitPrefs[k]=cockpitPreferenceDefaults[k];});
     let cockpitLastFocus=null, cockpitConversationUi=null;
@@ -6191,7 +6219,28 @@
       const compact=cockpitPrefs.rail==='compact';
       const app=document.getElementById('app'); if(app)app.classList.toggle('cockpit-rail-compact',compact);
       if(E.railToggleBtn){E.railToggleBtn.textContent=compact?'⇤':'⇥';E.railToggleBtn.title=compact?'Expandir barra lateral':'Recolher barra lateral';E.railToggleBtn.setAttribute('aria-label',E.railToggleBtn.title);}
+      syncCockpitOrb();
     }
+    // Esfera do palco (opcional): o arquivo só é baixado quando alguém a escolhe, e ela só desenha com o
+    // cockpit à vista e o movimento completo. Sem WebGL2, ou se a placa cair, os anéis continuam.
+    let cockpitOrb=null, cockpitOrbLoad=null;
+    function syncCockpitOrb(){
+      const canvas=document.getElementById('cockpitOrb'); if(!canvas||!E.cockpitPanel)return;
+      const still=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      const wanted=cockpitPrefs.stage==='orb'&&cockpitPrefs.motion==='full'&&!still, shown=!E.cockpitPanel.classList.contains('hidden')&&!document.hidden;
+      if(cockpitOrb&&cockpitOrb.lost)cockpitOrb=null, cockpitOrbLoad='failed';
+      if(!wanted||cockpitOrbLoad==='failed'){ if(cockpitOrb)cockpitOrb.stop(); delete E.cockpitPanel.dataset.stage; return; }
+      if(!shown){ if(cockpitOrb)cockpitOrb.stop(); return; }
+      if(!cockpitOrb){ if(cockpitOrbLoad)return; cockpitOrbLoad='loading';
+        const s=document.createElement('script'); s.src='/neural-orb.js';
+        s.onload=()=>{ cockpitOrb=typeof createJarvisOrb==='function'?createJarvisOrb(canvas):null; cockpitOrbLoad=cockpitOrb?'ready':'failed'; if(!cockpitOrb)toast('Este aparelho não consegue desenhar a esfera; o palco continua com os anéis.'); syncCockpitOrb(); };
+        s.onerror=()=>{ s.remove(); cockpitOrbLoad=null; }; // sem rede agora: tenta de novo na próxima abertura
+        document.head.appendChild(s); return; }
+      E.cockpitPanel.dataset.stage='orb';
+      cockpitOrb.set(E.cockpitPresence.dataset.voiceState||'idle',getComputedStyle(E.cockpitPresence).getPropertyValue('--cp-accent').trim());
+      cockpitOrb.start();
+    }
+    document.addEventListener('visibilitychange',syncCockpitOrb);
     // Presença: ferramentas que o agente já usou no pedido em andamento. Com alguma, o palco mostra
     // "usando ferramenta" e o peso do pedido (normal com 1–2, pesado com 3 ou mais).
     var presenceTools={turn:'',count:0,name:''};
@@ -6208,16 +6257,19 @@
       if(mode==='busy')return{state:'thinking',label:'processando…',title:'Estou trabalhando nisso.',copy:'Há uma operação em andamento. Sessões e trabalhos continuam atualizando por trás deste palco.',glyph:'◈'};
       return{state:'idle',label:'pronto para você',title:'Visão geral pronta.',copy:'Sessões, trabalhos e decisões ficam visíveis aqui; o histórico completo continua na conversa correspondente.',glyph:'J'};
     }
+    // App desktop: a bolinha de voz mostra este mesmo estado (window.jarvis.voice só existe lá).
+    var shellVoice=window.jarvis&&window.jarvis.voice||null, shellVoiceState='';
     function syncRailPresence(){
       const v=cockpitVoiceSnapshot();
       if(E.railPresenceDot)E.railPresenceDot.dataset.state=v.state;
       if(E.railPresenceLabel)E.railPresenceLabel.textContent=v.state==='idle'?'pronto para conversar':v.label;
+      if(shellVoice&&shellVoiceState!==v.state){ shellVoiceState=v.state; shellVoice.presence(v.state); }
     }
     function syncCockpitPresence(){
       syncRailPresence();
       if(!E.cockpitPanel||E.cockpitPanel.classList.contains('hidden'))return;
       const v=cockpitVoiceSnapshot();
-      E.cockpitPresence.dataset.voiceState=v.state; E.cockpitVoiceState.textContent=v.label; E.cockpitPresenceTitle.textContent=v.title; E.cockpitPresenceCopy.textContent=v.copy; E.cockpitPresenceGlyph.textContent=v.glyph; E.cockpitStatusCode.textContent=v.state;
+      E.cockpitPresence.dataset.voiceState=v.state; E.cockpitVoiceState.textContent=v.label; E.cockpitPresenceTitle.textContent=v.title; E.cockpitPresenceCopy.textContent=v.copy; E.cockpitPresenceGlyph.textContent=v.glyph; E.cockpitStatusCode.textContent=v.state; syncCockpitOrb();
     }
     function cockpitWorkNodes(){
       return [...workNodes.values()].filter(n=>n&&!n.archivedAt).sort((a,b)=>(workNum(b.updatedAt||b.endedAt||b.startedAt||b.queuedAt)||0)-(workNum(a.updatedAt||a.endedAt||a.startedAt||a.queuedAt)||0));
@@ -6253,7 +6305,7 @@
       setTimeout(()=>{const f=E.cockpitClose||E.cockpitPanel.querySelector('button');if(f)f.focus();},20);
     }
     function closeCockpit(){
-      if(!E.cockpitPanel)return; setCockpitPrefsOpen(false); E.cockpitPanel.classList.add('hidden'); E.cockpitPanel.setAttribute('aria-hidden','true');
+      if(!E.cockpitPanel)return; setCockpitPrefsOpen(false); E.cockpitPanel.classList.add('hidden'); E.cockpitPanel.setAttribute('aria-hidden','true'); syncCockpitOrb();
       if(cockpitLastFocus&&cockpitLastFocus.isConnected)try{cockpitLastFocus.focus();}catch(e){}
     }
     function cockpitCloseToolPanels(){
@@ -6468,7 +6520,7 @@
       if(currentMachine!=='local'&&currentMachine!=='all'){ restoringMachine=true; }
       else if(currentSession) openSession(currentSession,currentSessionRunner);
       if(cfg.push) enablePush(); requestCommands(); if(hashWork())openWorkPanel({fromHash:true}); }
-    function enter(){ if(enteredConn)return; enteredConn=true; authed=true; hideGate(); tx({t:'speech_caps',queue:1}); tx({t:'set_lang',lang}); if((location.hash||'').indexOf('invite=')>=0){ try{ history.replaceState(null,'','/'); }catch(e){} } postAuth(); resendPendingVoice(); initializePersonalNativeBridge();setTimeout(()=>{if(!consumePendingPersonalDeepLink())applyDeepLink();},0); if(window.__jarvisNative){ if(window.__jarvisNative.reregister&&cfg.push) window.__jarvisNative.reregister(); if(window.__jarvisNative.platform==='android') void registerNativeVoiceDevice(); else if(cfg.mobileWakeMode!=='disabled'&&window.__jarvisNative.wakeStart) void applyNativeWakeMode(cfg.mobileWakeMode,false); else if(window.__jarvisNative.wakeStop) void applyNativeWakeMode('disabled',false); if(nativeLivePlugin()){ tx({t:'live_status'}); void window.__jarvisNative.liveStatus?.(); } } }
+    function enter(){ if(enteredConn)return; enteredConn=true; authed=true; hideGate(); tx({t:'speech_caps',queue:1}); tx({t:'set_lang',lang}); if((location.hash||'').indexOf('invite=')>=0){ try{ history.replaceState(null,'','/'); }catch(e){} } postAuth(); if(outbox)outbox.flush(); resendPendingVoice(); initializePersonalNativeBridge();setTimeout(()=>{if(!consumePendingPersonalDeepLink())applyDeepLink();},0); if(window.__jarvisNative){ if(window.__jarvisNative.reregister&&cfg.push) window.__jarvisNative.reregister(); if(window.__jarvisNative.platform==='android') void registerNativeVoiceDevice(); else if(cfg.mobileWakeMode!=='disabled'&&window.__jarvisNative.wakeStart) void applyNativeWakeMode(cfg.mobileWakeMode,false); else if(window.__jarvisNative.wakeStop) void applyNativeWakeMode('disabled',false); if(nativeLivePlugin()){ tx({t:'live_status'}); void window.__jarvisNative.liveStatus?.(); } } }
 
     function connect(){ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
       ws.binaryType='arraybuffer'; // frames do browser remoto (BRW-IDE-00) chegam binários
@@ -6511,6 +6563,10 @@
         else if(m.t==='summary_cfg'){ if(m.cfg) sumCfg=m.cfg; if(!E.settings.classList.contains('hidden')) fillSumSelects(); }
         else if(m.t==='adaptive_policy'){ renderAdaptivePolicy(m); }
         else if(m.t==='adaptive_approvals'){ renderAdaptiveApprovals(m.approvals||[]); }
+        else if(m.t==='msg_ack'){ if(outbox){ outbox.ack(m); if(m.ok===false&&m.error) toast('Mensagem não enviada: '+m.error); } }
+        else if(m.t==='approval_memory'){ renderApprovalMemory(m.items); }
+        else if(m.t==='screen_state'||m.t==='screen_test'){ if(window.jarvisScreenUI) window.jarvisScreenUI.onMessage(m); }
+        else if(typeof m.t==='string'&&m.t.startsWith('mail_')){ if(window.jarvisMailUI) window.jarvisMailUI.onMessage(m); }
         else if(m.t==='execution_cfg'){ const c=m.cfg||{}; E.setExecEnabled.checked=c.enabled!==false; E.setExecRetention.value=c.retentionDays||30; E.setExecMaxEvents.value=c.maxEvents||5000; E.setExecConcurrency.value=c.maxConcurrency||6; E.setExecDepth.value=c.maxDepth||3; E.setExecDefaultWrite.checked=!!c.defaultWrite; E.setExecWorktree.value=c.worktreeRoot||'';
           E.execCfgNote.textContent=m.saved?(m.restartRequired?'✓ Política salva. Reinicie o Hub para aplicar: '+(m.restartFields||[]).join(', ')+'.':'✓ Política salva e aplicada para novas delegações.'):'Ativação, retenção, limite do diário e raiz de worktrees exigem reinício; concorrência, profundidade e escrita padrão valem para novas delegações.'; }
         else if(m.t==='framework_cfg'){ fwArrived(); if(m.preference&&E.setFwPref)E.setFwPref.value=m.preference; if(typeof m.autoStartFlows==='boolean'){ if(E.setFwAutoFlow)E.setFwAutoFlow.checked=m.autoStartFlows; wfAutoStart={enabled:m.autoStartFlows,id:wfAutoStart.id}; renderWfRun(); } if(typeof m.applyInstructions==='boolean'&&E.setFwApplyInstr)E.setFwApplyInstr.checked=m.applyInstructions; if(typeof m.version==='number')E.fwVersion.textContent='Versão atual: '+m.version;
@@ -6846,7 +6902,7 @@
         else if(m.t==='sendNewResult'){ const sid=m.sessionId, rn=m.runnerId||'local'; if(sid) toast('▶ Nova sessão em execução'+(m.title?': '+String(m.title).slice(0,40):''),{onClick:()=>openSession(sid,rn),ariaLabel:'Abrir a nova sessão',duration:14000}); }
         else if(m.t==='memory_result'){ if(E.searchModal.classList.contains('hidden'))return;
           if(m.error){ E.searchResults.innerHTML='<div class="mut">'+esc(m.error)+'</div>'; return; }
-          const hits=(m.hits||[]).map(h=>({id:h.id,runnerId:h.runnerId,title:h.title,agent:h.agent,cwd:h.cwd,where:'content',snippet:'['+(h.score||0)+'%] '+(h.snippet||'')}));
+          const hits=(m.hits||[]).map(h=>({id:h.id,runnerId:h.runnerId,title:h.title,agent:h.agent,cwd:h.cwd,where:'content',snippet:'['+(h.score||0)+'%] '+(h.quarantined?'⚠ fora do contexto da IA (parece uma instrução escondida) · ':'')+(h.snippet||'')}));
           renderHits(E.searchResults,{query:m.query,hits,done:true}); if(m.stats){ const ps=(m.stats.projects||[]).slice(0,3).map(p=>p.projectKey+' ('+p.count+')').join(' · '), d=document.createElement('div'); d.className='mut'; d.style.cssText='font-size:11.5px;margin-top:6px'; d.textContent='Memória: '+(m.stats.total||0)+' itens'+(ps?' · '+ps:''); E.searchResults.appendChild(d); } }
         else if(m.t==='memory_preview'){ status(''); showMemoryPreview(m); }
         else if(m.t==='memory_cancelled'){ if(m.token&&memoryPreviewToken&&m.token!==memoryPreviewToken)return; status(''); E.memoryCancel.disabled=false;
@@ -7508,6 +7564,8 @@
       catch(e){ toast('GPT-Live indisponível: '+String(e&&e.message||e)); }
     }
     E.mic.onclick=()=>{ if(recording){ rec.stop(); } else void toggleRealtimeVoice(); };
+    // Clique na bolinha ou atalho global do app desktop: cala a fala que estiver tocando; senão, é o botão do microfone.
+    if(window.jarvis&&window.jarvis.voice){ syncRailPresence(); window.jarvis.voice.onToggle(()=>{ const live=!!(realtimeClient&&realtimeClient.isActive&&realtimeClient.isActive()); if(!live&&!recording&&String(E.status&&E.status.className||'').split(/\s+/)[0]==='speaking'){ stopTTS(); speechWinClosed(); return; } E.mic.click(); }); }
     // Descartar: para a gravacao e NAO envia (comecei a falar besteira / sessao errada).
     E.micCancel.onclick=()=>{ if(nativeLiveActive()&&!recording){ void stopNativeLive(); return; } if(!recording||!rec)return; discardRec=true; try{rec.stop();}catch(e){} status(''); };
 
@@ -7563,6 +7621,10 @@
     async function addFile(f){ if(f.type&&f.type.startsWith('image/')){ const url=await readB64(f); attachments.push({name:f.name||`colada-${Date.now()}.png`, content:String(url).split(',')[1], image:true, preview:url}); }
       else if(isTextUpload(f)){ attachments.push({name:f.name,content:await f.text(),mime:f.type||'text/plain',size:f.size||0}); }
       else { const url=await readB64(f); attachments.push({name:f.name,content:String(url).split(',')[1]||'',binary:true,mime:f.type||'application/octet-stream',size:f.size||0}); } }
+    // 📷 uma foto por vez, sempre pelo clique do dono (nunca vídeo, nunca sozinha): vira anexo da mensagem.
+    if(typeof createJarvisCamera==='function'){ const cameraBtn=document.getElementById('cameraBtn');
+      const camera=createJarvisCamera({ onPhoto:p=>{ attachments.push({name:p.name,content:p.url.split(',')[1],image:true,preview:p.url}); renderAttach(); E.input.focus(); }, onFile:async f=>{ await addFile(f); renderAttach(); }, onClose:()=>{ if(cameraBtn) cameraBtn.focus(); } });
+      if(cameraBtn) cameraBtn.onclick=()=>camera.open(); }
     E.file.onchange=async()=>{ for(const f of E.file.files) await addFile(f); E.file.value=''; renderAttach(); };
     // Ctrl+V de imagem direto no chat (igual ao Claude)
     E.input.addEventListener('paste', async (e)=>{ const its=(e.clipboardData&&e.clipboardData.items)||[]; let got=false;
@@ -7671,11 +7733,19 @@
     // id de mensagem p/ idempotência: o runner executa um turnId no máximo uma vez (re-entrega do
     // MESMO frame reusa o id e é ignorada). Cada submit gera um id novo (dois envios = dois turnos).
     const uid=()=>{ try{ return crypto.randomUUID(); }catch(e){ return 'm'+Date.now()+Math.random().toString(36).slice(2,8); } };
-    function sendMsgTo(sid,text,atts){ if(!sid)return false; const msgId=uid(), body=text||'(anexo)'; lastWasVoice=false;
+    // Fila do aparelho (outbox.js): sem conexão a mensagem fica guardada aqui e sai na volta; com
+    // conexão ela é rastreada até o Hub confirmar, porque um socket morto aceita o envio e perde o texto.
+    const outbox=typeof createJarvisOutbox==='function'?createJarvisOutbox({storage:localStorage,user:()=>(authUser&&authUser.id)||'local',send:(m)=>online()&&tx(m),onChange:()=>{ if(E.queueRow)renderQueue(); }}):null;
+    function online(){ return !!ws&&ws.readyState===1&&enteredConn; }
+    function outboxItem(sid,msgId,text,atts){ return {msgId,sid,runnerId:currentSessionRunner||selectedRunner(),text,atts:(atts||[]).map(a=>{const c=Object.assign({},a); delete c.preview; return c;}),opts:{model:curModel,effort:curEffort,fastMode:curFastMode,permissionMode:curMode||undefined,auto:routeAutoFor(sid)}}; }
+    /** Só conversa que já existe: numa nova, a máquina e a pasta ainda não chegaram ao Hub. */
+    function parkOffline(sid,text,atts){ if(!outbox||!sid||!curStarted||currentSessionRunner==='all'||online())return false; const ok=outbox.park(outboxItem(sid,uid(),text||'(anexo)',atts)); if(ok){ setRestorable(sid,'',[]); toast('Sem conexão: a mensagem ficou guardada e sai sozinha quando o Hub voltar.'); } return ok; }
+    function sendMsgTo(sid,text,atts){ if(!sid)return false; if(!online()) return false; const msgId=uid(), body=text||'(anexo)'; lastWasVoice=false;
       if(askActive&&sid===currentSession){ const runner=askActive.runnerId||sessionRunner(); try{askActive.card.remove();}catch(e){} askActive=null; askVoice=false; clearAsk(sid,runner); tx({t:'ask_clear',sessionId:sid,outcome:{kind:'typed'}}); }
       const askKey=askStateKey(sid); if(askingSids.delete(askKey)) tx({t:'ask_clear',sessionId:sid}); bumpSession(sid); markJustSent(sid);
       if(sid===currentSession){ stick=true; addOptimisticUser(sid,msgId,body,atts||[]); if(!curStarted){ curStarted=true; renderControls(); } showPending(); }
-      const sent=tx({t:'send',text:body,speak,model:curModel,effort:curEffort,fastMode:curFastMode,permissionMode:curMode||undefined,auto:routeAutoFor(sid),sessionId:sid,attachments:atts||[],msgId});
+      const sent=tx({t:'send',text:body,speak,model:curModel,effort:curEffort,fastMode:curFastMode,permissionMode:curMode||undefined,auto:routeAutoFor(sid),sessionId:sid,attachments:atts||[],msgId,ack:true});
+      if(sent&&outbox) outbox.track(outboxItem(sid,msgId,body,atts));
       if(!sent&&sid===currentSession) dropOptimisticUser(sid,currentSessionRunner,msgId);
       refreshComposer(); return sent; }
     function sendMsg(text,atts){ sendMsgTo(currentSession,text,atts); }   // compat
@@ -8819,7 +8889,18 @@
         }
       });
     }
-    function renderQueue(){ if(!E.queueRow)return; const q=queueOf(currentSession); E.queueRow.innerHTML=''; E.queueRow.classList.toggle('hidden',!q.length); if(!q.length)return;
+    /** Mensagens guardadas NESTE aparelho (sem conexão), acima da fila do Hub. */
+    function renderOutbox(){ const rows=outbox?outbox.pending(currentSessionRunner||selectedRunner(),currentSession):[]; if(!rows.length)return false;
+      const hdr=document.createElement('div'); hdr.className='qhdr'; const s=document.createElement('span'); s.textContent='📡 '+rows.length+(rows.length===1?' mensagem guardada neste aparelho':' mensagens guardadas neste aparelho'); hdr.appendChild(s); E.queueRow.appendChild(hdr);
+      const list=document.createElement('div'); list.className='qlist';
+      rows.forEach(i=>{ const it=document.createElement('div'); it.className='qitem'; const head=document.createElement('div'); head.className='qhead';
+        const tx1=document.createElement('span'); tx1.className='qtext'; tx1.textContent=i.text; head.appendChild(tx1);
+        const why=document.createElement('span'); why.className='qatt'; why.textContent=i.state==='failed'?('não enviada: '+(i.error||'recusada pelo Hub')):i.expired?'guardada há mais de 12 horas':'sai quando o Hub voltar'; head.appendChild(why);
+        if(i.state==='failed'||i.expired){ const go=document.createElement('button'); go.type='button'; go.className='qclr'; go.textContent='enviar agora'; go.onclick=()=>outbox.retry(i.msgId); head.appendChild(go); }
+        const x=document.createElement('button'); x.type='button'; x.className='qx'; x.title='Remover'; x.setAttribute('aria-label','Remover'); x.textContent='✕'; x.onclick=()=>outbox.remove(i.msgId); head.appendChild(x);
+        it.appendChild(head); list.appendChild(it); });
+      E.queueRow.appendChild(list); return true; }
+    function renderQueue(){ if(!E.queueRow)return; const q=queueOf(currentSession); E.queueRow.innerHTML=''; const parked=renderOutbox(); E.queueRow.classList.toggle('hidden',!q.length&&!parked); if(!q.length)return;
       // Motivo do travamento vindo do Hub. Enquanto ele existir, a barra diz POR QUE a fila não saiu
       // em vez de prometer que "roda automaticamente agora" — que era falso justamente quando importava.
       const blk=queueBlockBySession[sessionStateKey(currentSession,currentSessionRunner)];
@@ -8889,7 +8970,8 @@
       // chamava setRestorable, entao uma mensagem enfileirada com o socket fora sumia sem copia nenhuma.
       setRestorable(currentSession,text,atts);
       if(currentSession){ delete draftBySession[sessionStateKey(currentSession,currentSessionRunner)]; saveDrafts(); }   // o texto saiu do composer (enviado/enfileirado) → não é mais rascunho
-      if(busy(currentSession)){ const mid=uid(); queueOf(currentSession).push({text:text||'(anexo)',atts,msgId:mid}); renderQueue(); bumpSession(currentSession); const okq=tx({t:'enqueue',sessionId:currentSession,text:text||'(anexo)',attachments:atts,model:curModel,effort:curEffort,fastMode:curFastMode,permissionMode:curMode||undefined,auto:routeAutoFor(currentSession),msgId:mid}); if(!okq) undoSend(currentSession,text,atts,mid); return; }
+      if(parkOffline(currentSession,text,atts)) return;
+      if(busy(currentSession)){ const mid=uid(); queueOf(currentSession).push({text:text||'(anexo)',atts,msgId:mid}); renderQueue(); bumpSession(currentSession); const okq=tx({t:'enqueue',sessionId:currentSession,text:text||'(anexo)',attachments:atts,model:curModel,effort:curEffort,fastMode:curFastMode,permissionMode:curMode||undefined,auto:routeAutoFor(currentSession),msgId:mid,ack:true}); if(!okq) undoSend(currentSession,text,atts,mid); else if(outbox) outbox.track(outboxItem(currentSession,mid,text||'(anexo)',atts)); return; }
       if(!sendMsgTo(currentSession,text||'(anexo)',atts)) undoSend(currentSession,text,atts,null); };
     E.stopBtn.onclick=()=>{
       stopTTS();   // parar o turno também silencia qualquer áudio em reprodução
@@ -9000,6 +9082,8 @@
       if(document.visibilityState==='visible' && (!ws||ws.readyState>1)){ if(reconnectT){clearTimeout(reconnectT);reconnectT=null;} connect(); } });
     window.addEventListener('pagehide', ()=>{ stashDraft(); });   // último recurso antes do unload/descarte
     // Radar de notícias (NEWS-00 N1): aba própria em news.js; só o dono vê o botão (updateOwnerUI).
+    if(typeof createJarvisScreenRead==='function'){ window.jarvisScreenUI=createJarvisScreenRead({tx}); window.jarvisScreenUI.setOwner(!!(authUser&&authUser.role==='owner')); }
+    if(typeof createJarvisMail==='function'){ window.jarvisMailUI=createJarvisMail({tx}); window.jarvisMailUI.setOwner(!!(authUser&&authUser.role==='owner')); }
     if(typeof createJarvisNews==='function'){ window.jarvisNewsUI=createJarvisNews({tx}); const nb=document.getElementById('newsBtn'); if(nb)nb.onclick=()=>{ closeSide(); window.jarvisNewsUI.open(); }; }
     conversationUI=createJarvisConversation({host:E.composer,tx,session:()=>currentSession,runner:sessionRunner,speak:()=>speak,online:()=>!!ws&&ws.readyState===1&&enteredConn,
       open:openSession,record:()=>startRec(false),stop:()=>{stopTTS();lastWasVoice=false;speechWinClosed();},

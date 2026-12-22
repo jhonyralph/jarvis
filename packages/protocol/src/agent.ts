@@ -113,6 +113,8 @@ export interface ToolEvent {
   name: string;
   summary: string;
   detail?: string;
+  /** Resumo (hash) da ferramenta + argumentos inteiros: igual = a mesma chamada. Máquina antiga não manda. */
+  argsKey?: string;
   status: "started" | "completed" | "failed";
   parentId?: string;
   path?: string;

@@ -62,7 +62,7 @@ function hubWentOffline(prev, next) {
  * Build the tray menu as pure data (label/id/enabled/type). The Electron layer maps `id` → click.
  * Only shows controls for components that exist on THIS machine.
  * @param {ReturnType<typeof classify>} st
- * @param {{openAtLogin?:boolean}} [opts]
+ * @param {{openAtLogin?:boolean, voice?:{widget:boolean, shortcut:boolean, shortcutLabel:string}}} [opts]
  */
 function trayTemplate(st, opts = {}) {
   const items = [];
@@ -98,6 +98,10 @@ function trayTemplate(st, opts = {}) {
   // Sempre presente: é o conserto de "o app abre e não carrega nada", e quem precisa dele é
   // justamente quem não tem Hub local para o menu mostrar.
   items.push({ id: "hub-config", label: t("tray.hubConfig"), enabled: true });
+  if (opts.voice) {
+    items.push({ id: "voice-widget", label: t("tray.widget"), type: "checkbox", checked: opts.voice.widget, enabled: true });
+    items.push({ id: "voice-shortcut", label: t("tray.voiceShortcut", { keys: opts.voice.shortcutLabel }), type: "checkbox", checked: opts.voice.shortcut, enabled: true });
+  }
   items.push({ id: "login", label: t("tray.login"), type: "checkbox", checked: !!opts.openAtLogin, enabled: true });
   items.push({ id: "quit", label: t("tray.quit"), enabled: true });
   return items;

@@ -60,6 +60,9 @@ export interface BackgroundJob {
   dismissedAt?: number;
   /** How many auto-continuations deep this chain is — anti-loop guard, carried from the origin turn. */
   autoContinueDepth: number;
+  /** De quem era o turno que pediu o job (identidade, ver auth.identityOf). A continuação roda como essa
+   *  pessoa: sem isto, o job de um membro voltava como turno do dono, com as ferramentas do dono. */
+  principalId?: string;
 }
 
 type JobEvent =
@@ -76,6 +79,7 @@ export interface CreateJobInput {
   command: string;
   cwd: string;
   autoContinueDepth?: number;
+  principalId?: string;
 }
 
 export interface BackgroundJobStoreOptions {
@@ -290,6 +294,7 @@ export class BackgroundJobStore {
       status: "queued",
       createdAt: at,
       autoContinueDepth: Math.max(0, input.autoContinueDepth ?? 0),
+      ...(input.principalId ? { principalId: input.principalId } : {}),
     };
     this.write({ k: "created", at, job });
     return this.get(job.jobId)!;

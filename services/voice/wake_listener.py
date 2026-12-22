@@ -14,7 +14,8 @@ Env:  JARVIS_HUB_WS, JARVIS_VOICE_TOKEN (dedicated remote-listener token),
       JARVIS_WAKE_VAD(=0.5), JARVIS_WAKE_CUSTOM_VERIFY_TIMEOUT(=4),
       JARVIS_WAKE_DEVICE (trecho do nome ou indice do microfone; vazio = padrao do Windows),
       JARVIS_WAKE_SILENT_SECS(=10), JARVIS_WAKE_VAD(=0.5), JARVIS_WAKE_VERIFY(=1|shadow|0),
-      JARVIS_WAKE_VERIFY_TIMEOUT(=1.5), JARVIS_WAKE_KEEP_CLIPS_DAYS(=14).
+      JARVIS_WAKE_VERIFY_TIMEOUT(=1.5), JARVIS_WAKE_KEEP_CLIPS_DAYS(=14),
+      JARVIS_PC_COMMANDS(=1; 0 desliga volume/midia/travar/abrir programa por voz).
       O launcher (scripts/start-wake.ps1) le ~/.jarvis/hub.env.
 """
 from __future__ import annotations
@@ -46,6 +47,8 @@ import sounddevice as sd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from delivery import DeliveryJournal, clean_processing_audio  # noqa: E402
+import desktop_reader  # noqa: E402
+import pc_commands  # noqa: E402
 
 HUB_WS = os.environ.get("JARVIS_HUB_WS", "ws://127.0.0.1:4577")
 VOICE_DEVICE_ID = os.environ.get("JARVIS_VOICE_DEVICE_ID", "").strip() or f"desktop:{socket.gethostname()}"
@@ -345,6 +348,27 @@ def set_mic(status: str, error: str | None = None, device: str | None = None):
         send_status()
 
 
+# ----------------------------- Comandos do PC -------------------------------
+# Volume/midia/travar/abrir programa: o Hub manda o verbo, este processo (sessao interativa) executa.
+_pc_backend = pc_commands.make_backend() if os.environ.get("JARVIS_PC_COMMANDS", "1").strip() != "0" else None
+
+
+def _run_pc_command(ws, m) -> None:
+    ok, text = pc_commands.run(_pc_backend, str(m.get("action") or ""), m.get("value"), str(m.get("app") or ""))
+    _hub_send(ws, {"t": "pc_command_result", "id": m.get("id"), "ok": ok, "text": text})
+
+
+# Leitura da tela: um pedido por vez, em processo proprio (desktop_reader.py). O Hub so pede com o
+# interruptor do dono ligado, e so ao listener da maquina dele.
+_desktop_lock = threading.Lock()
+
+
+def _run_desktop_request(ws, m) -> None:
+    with _desktop_lock:
+        result = desktop_reader.ask({"op": str(m.get("op") or ""), "window": str(m.get("window") or "")[:200]})
+    _hub_send(ws, {"t": "desktop_result", "id": m.get("id"), **result})
+
+
 # ----------------------------- Hub WebSocket -------------------------------
 def start_ws():
     import websocket  # websocket-client
@@ -356,6 +380,7 @@ def start_ws():
                             **({} if VOICE_AUTH_TOKEN else {"wakeToken": _wake_token()})}))
         if WINDOW:
             _hub_send(ws, {"t": "speech_caps", "queue": 1, **({} if VOICE_AUTH_TOKEN else {"wakeToken": _wake_token()})})
+        _hub_send(ws, {"t": "pc_caps", "commands": 1 if _pc_backend is not None else 0, "desktop": desktop_reader.ready() or "ok"})
 
     def on_open(ws):
         _ws_holder["ws"] = ws
@@ -502,6 +527,11 @@ def start_ws():
                 return
             with _window["lock"]:
                 _window["pending"] = {"runnerId": m.get("runnerId") or "", "sessionId": m.get("sessionId") or "", "at": time.time()}
+        elif t == "pc_command" and m.get("id"):
+            # Em thread propria: listar os programas leva ~1 s e o WebSocket nao pode parar por isso.
+            threading.Thread(target=_run_pc_command, args=(ws, m), daemon=True).start()
+        elif t == "desktop_request" and m.get("id"):
+            threading.Thread(target=_run_desktop_request, args=(ws, m), daemon=True).start()
         elif t == "tts_stop":
             stop_playback()
             if m.get("off"):

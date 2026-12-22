@@ -26,6 +26,7 @@ const bridge = {
     autoUpdate: true,
     hubConfig: true,
     jarvisBrowser: true,
+    voiceWidget: true,
   },
   // Endereço do Hub editável DENTRO do app (setup.html). Sem isto, uma máquina onde ninguém rodou o
   // instalador com -HubUrl não tinha como ser corrigida pela janela — só saindo do app e indo ao
@@ -56,6 +57,16 @@ const bridge = {
   // (bandeja, menus, diálogos, tela de endereço), que a tradução da página não alcança. A UI chama
   // no boot e a cada troca, sempre via window.jarvis?.setLanguage?.(lang) — LEI 2.
   setLanguage: (lang) => ipcRenderer.invoke("jarvis:lang:set", lang),
+  // Bolinha de voz e atalho global (src/widget): a página informa o estado ("idle", "listening"…) e
+  // recebe o pedido de falar ou parar. A conversa em si continua toda na página.
+  voice: {
+    presence: (state) => ipcRenderer.send("jarvis:presence", String(state)),
+    onToggle: (cb) => {
+      const h = () => { try { cb(); } catch { /* a UI handler must not kill the bridge */ } };
+      ipcRenderer.on("jarvis:voice:toggle", h);
+      return () => ipcRenderer.removeListener("jarvis:voice:toggle", h);
+    },
+  },
   // Auto-update surfaced IN the web UI: check on demand, listen to progress, install when the user
   // says so. Every method resolves to {state:"unsupported"} in a dev run / plain browser, so the UI
   // just hides the controls (LEI 2: absent capability is a detectable no-op).

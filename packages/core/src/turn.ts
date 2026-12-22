@@ -130,7 +130,7 @@ export interface TurnCtx {
   broadcast(sid: string, msg: unknown): void;
   pushSessions(): void;
   now(): number;
-  runAgentTurn(sid: string, agentName: string, agentText: string, cwd: string, opts: { model?: string; effort?: string; fastMode?: boolean; turnId?: string }): Promise<TurnReply>;
+  runAgentTurn(sid: string, agentName: string, agentText: string, cwd: string, opts: { model?: string; effort?: string; fastMode?: boolean; turnId?: string; permissionMode?: PermissionMode }): Promise<TurnReply>;
   buildContextManifest?(input: {
     turnId: string;
     sid: string;
@@ -259,7 +259,7 @@ export async function runManagedTurn(ctx: TurnCtx, sid: string, o: ManagedTurnIn
 
   // One attempt against a given AI, persisting the assistant message + speaking on success.
   const attempt = async (agent: string, model?: string, effort?: string, fastMode?: boolean): Promise<void> => {
-    const reply = await ctx.runAgentTurn(sid, agent, agentText, session.cwd, { model, effort, fastMode, turnId });
+    const reply = await ctx.runAgentTurn(sid, agent, agentText, session.cwd, { model, effort, fastMode, turnId, permissionMode: o.permissionMode });
     ctx.add(sid, {
       role: "assistant", text: reply.text, ts: ctx.now(), agent: ctx.resolveAgentName(agent),
       activity: reply.activity, usage: reply.usage,

@@ -92,11 +92,35 @@ Esforço: P (horas), M (1–3 dias), G (semana+). "Hoje" = estado do Jarvis veri
 | 15 | **Quarentena na memória** (`ou:memory/service.py:188-216`, `store.py:82-89`) | Memória semântica e preferências confirmadas | Fato marcado pelo detector de injeção fica guardado para auditoria, mas **fora de tudo que vai ao modelo** | P/M |
 | 16 | **Histórico offline do celular sem duplicar** (`ou:frontend/src/lib/phone.ts:89-145`) | Hub é a fonte única. Offline só o service worker | Fila local com id gerado no aparelho (`<origem>-<uuid>`), enviada ao reconectar; o Hub ignora id repetido | M |
 
+**Estado da Onda 2 (21/12, branch `feat/openultron-onda2`, sem commit, vale depois de reiniciar Hub e listener):**
+
+| # | Feito | Diferente do proposto, e por quê |
+|---|---|---|
+| 10 | `pcCommands.ts` no Hub e `pc_commands.py` no listener: hora, volume, mídia, travar, abrir programa. `JARVIS_PC_COMMANDS=0` desliga | Só a frase inteira conta; o resto vai para a IA. Vale para o listener conectado; nunca rodou num listener real |
+| 11 | `morningBrief.ts`: rotina "resumo da manhã" e pedido por voz, montados pelo Hub sem IA; parte que falha é dita, não escondida | "Bom dia" só entre 4h e 12h, uma vez por dia, e só quando há o que dizer |
+| 13 | `gmail.ts` + `mail.ts`: buscar, ler e enviar. Token só no cofre; todo envio abre um cartão com destinatário, assunto e texto | OAuth do Google em vez de IMAP (decisão D4). Nunca testado com uma conta real |
+| 14 | `approval-memory.ts`: "sempre sim/não" por ação e alvo; risco vem de tabela fixa | Vale só para ações de risco baixo ou médio; e-mail nunca entra |
+| 15 | `injection-guard.ts`: fato com cara de instrução fica guardado, fora de tudo que vai ao modelo | O mesmo detector limpa e-mail, notícia e texto de tela |
+| 16 | `outbox.js` + dedup persistente: mensagem escrita sem conexão sai uma vez só ao reconectar | Só texto; anexo pede conexão |
+
+**Limite conhecido (anterior a este trabalho):** a ponte de TAREFAS das CLIs usa `fetch`, que desiste em 5 min
+sem cabeçalho, enquanto o Hub espera a aprovação por até 30 min. Aprovação dada depois de 5 min falha para a
+IA. A ponte das ferramentas do dono (e-mail e tela) já usa `node:http` com prazo maior e não tem esse limite.
+
 ### Onda 3 — o grande: o Jarvis dirige o PC (G)
 
 | # | Ideia | Hoje | Proposta | Esf. |
 |---|---|---|---|---|
 | 17 | **Controle do Windows por UI Automation ("Pilot")** — detalhado no §3 | **Nada**. O `computer_use` do Codex é desligado de propósito (`packages/core/src/agents.ts:2299`). Não há mouse, teclado, captura de tela nem "o que tem na minha tela" | Servidor MCP `jarvisdesktop` num processo da **sessão interativa** (o Hub é serviço do Windows, na sessão 0, e não enxerga a área de trabalho). Fases D1–D4 no §3 | G |
+
+**Estado da Onda 3 (21/12, mesma branch):** fase **D1 feita**, só leitura. `desktop_reader.py` roda um
+processo por pedido na sessão do dono, chamado pelo listener; `screen.ts` expõe `screen_windows`,
+`screen_read` e `screen_capture` às CLIs desta máquina. Desligado por padrão (Configurações → Fontes).
+Cofre de senhas, janela anônima e valor de campo sensível nunca são lidos; com campo de senha à vista a
+foto é recusada. O título de uma janela anônima do Chrome é **igual** ao da normal: o modo vem do nome
+acessível (MSAA), medido no Chrome real; navegador cujo modo não se confirma é recusado. Só o listener da própria máquina serve. **Não verificado:** leitura de um programa real,
+porque a UI Automation não funciona na sessão 0, onde os testes rodam — o botão "Testar leitura" existe
+para isso. **Falta:** expor ao GPT-Live (as ferramentas tipadas são WIP de outra sessão) e D2–D4.
 
 ### Onda 4 — presença e visão (M/G)
 
@@ -106,7 +130,41 @@ Esforço: P (horas), M (1–3 dias), G (semana+). "Hoje" = estado do Jarvis veri
 | 19 | **Esfera neural WebGL2** (`ou:frontend/src/lib/neuralOrb.ts`, 811 linhas, sem dependências) | Palco com anéis/onda/glifo | Portar `orbStates` (máquina de estados pura) + `neuralOrb` como dois módulos ES no `app.js`, com fallback para o palco atual. Licença Apache 2.0: manter o cabeçalho e uma linha de NOTICE | M |
 | 20 | **Widget flutuante + atalho global no desktop** (`ou:ultron_desktop.py:1065-1092`) | O Electron tem bandeja e updater, mas nenhum `globalShortcut` nem janela sempre no topo [lido] | Janela pequena, sempre no topo, que não rouba foco, com a esfera e o estado. Atalho global para falar ou parar | M |
 
+**Estado da Onda 4 (21/12, mesma branch):**
+
+| # | Feito | Diferente do proposto, e por quê |
+|---|---|---|
+| 18 | Botão 📷 no compositor (`camera.js`): prévia no navegador e no Electron, câmera do aparelho no Android, prévia no iPhone. Foto reduzida a 1568 px, sem os dados do arquivo original, anexada à mensagem | Sem gestos e sem "duas câmeras numa imagem". A pergunta sobre a foto é **digitada**: o envio por voz ainda não leva anexo. iPhone e a consulta ao app de câmera no Android dependem de um app novo |
+| 18 | `media-permission.js` no Electron: câmera e microfone só para a página do Hub | Sem isso o Electron aprova qualquer pedido em silêncio, inclusive do `<webview>` do Design Mode. **O navegador do Jarvis (janela separada) continua aprovando sem perguntar** |
+| 19 | `neural-orb.js`, opção "Palco: Esfera" nas preferências do cockpit; atribuição em `THIRD-PARTY-NOTICES.md` | Começa nos anéis; o arquivo só é baixado por quem escolhe. 48 mil grãos em vez de 96 mil |
+| 20 | `desktop/src/widget`: bolinha sempre no topo que não rouba o foco e atalho Ctrl+Alt+J, ligados pela bandeja | Desenho em CSS, não a esfera WebGL: ela fica na tela o dia inteiro. O registro do atalho não pôde ser testado na sessão 0 |
+
+### Revisão de segurança das ondas 2–4 (21/12)
+
+Revisão independente, 11 defeitos, todos corrigidos com teste:
+
+| # | Defeito | Correção |
+|---|---|---|
+| 1 | Job em segundo plano pedido por um membro continuava como turno do **dono**, com e-mail e tela | O job guarda quem pediu; ferramentas do dono só com identidade **conhecida**. Vale também para a ponte do navegador, que tinha a mesma falha antes deste trabalho |
+| 2 | Um e-mail com 5 mil linhas em branco prendia o Hub por 31 s (regra de tempo cúbico); U+2028 escapava do filtro | Toda repetição do detector tem teto; todo separador vira fim de linha |
+| 3 | Janela anônima do Chrome e do Firefox em português era lida | Modo lido do nome acessível, em qualquer idioma |
+| 4 | E-mail, tela e resumo da manhã ficavam em conversa que um membro podia abrir | A conversa passa a ser só do dono antes do primeiro resultado |
+| 5 | O cartão de envio podia esconder texto (invisíveis, centenas de linhas vazias, assunto `=?…?=`) | O que sai é exatamente o que aparece; o cartão mostra linhas e caracteres |
+| 6 | Aparelho parado na senha extra recebia rascunhos | Só tela do dono já liberada recebe |
+| 7 | "Chave de API", "código SMS" e afins eram lidos; a foto só conferia os 400 primeiros elementos | Lista ampliada; confere até 4 mil e, acima disso, recusa |
+| 8 | Mensagem escrita sem conexão em "planejar" rodava no modo da sessão | O modo vai junto. No caminho, `runManagedTurn` ignorava o modo por turno desde sempre |
+| 9 | Qualquer aba podia se anunciar como "o computador" | Só listener registrado e autenticado |
+| 10 | Dois cartões iguais enviavam duas vezes; dois "Conectar" deixavam uma porta aberta; duas abas apagavam a fila uma da outra | Conferência após a aprovação, login numerado, fila lida do disco a cada mudança |
+| 11 | Voz, transcrição e identificação de voz herdavam os segredos do cofre | Ambiente sem os segredos |
+
+**Muda um comportamento antigo:** com o #8, pedido de **voz** marcado como arriscado (criar, apagar, enviar)
+roda em modo manual e pede confirmação na tela, como o código sempre disse que faria.
+
 ### Onda 5 — ideias de framework (M/G, depois das anteriores)
+
+**Estado (21/12):** só o **#22** foi feito (`loopGuard.ts`): avisa na 5ª chamada idêntica seguida ou no 4º ciclo
+igual, e manda notificação se dobrar. Não para o turno. Máquina com versão antiga não envia a chave dos
+argumentos e fica sem o aviso. #21, #23, #24, #25 e #26 não foram começados.
 
 | # | Ideia | Por que | Esf. |
 |---|---|---|---|
@@ -324,6 +382,11 @@ terceiros.
   escopos restritos (inclui avaliação de segurança) ou uso pessoal como app não verificado.
   **Escolha do dono: publicar como não verificado** (aceita o aviso no login). Confirmar a regra
   atual do Google para app não verificado com escopo restrito antes de construir (onda 2).
+  **Conferido em 21/12:** o Google tem agora um modo **Personal** (só a conta que criou o projeto, sem
+  verificação, sem tela de aviso, sem vencer em 7 dias): https://support.google.com/cloud/answer/15549945.
+  A página não diz se vale para conta @gmail.com comum nem cita escopo restrito. Ordem: tentar Personal;
+  se não aparecer, External publicado sem verificação (até 100 usuários). Em qualquer modo o token morre
+  ao trocar a senha, ao revogar o acesso ou após 6 meses parado.
 - **D5 — Câmera:** **web + celular + Electron**.
 - **D6 — LLM local:** sem resposta → fica o recomendado: **não**.
 - **D7 — WeSpeaker:** sem resposta → fica o recomendado: **medir antes de trocar**.

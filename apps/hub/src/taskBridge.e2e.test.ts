@@ -200,6 +200,25 @@ test("ponte de tarefas: a máquina que pede é a máquina que decide qual projet
     assert.equal(runner.escritas.length, 1, "e a MÁQUINA é quem escreveu");
     assert.equal(runner.escritas[0].title, "Nova tarefa");
     assert.equal(criado.key, "docs/features/nova.md", "e a chave devolvida é o caminho relativo do arquivo");
+
+    // 6) "Sempre": o cartão oferece lembrar, e o próximo pedido IGUAL (mesmo projeto e destino) não
+    // pergunta mais. Esquecer devolve a pergunta.
+    const cartao = async (titulo: string): Promise<any> => (await cliente.take((m) => m.t === "adaptive_approvals" && (m.approvals || []).some((a: any) => String(a.title || "").includes(titulo)))).approvals.find((a: any) => String(a.title || "").includes(titulo));
+    runner.inbox.send({ t: "task_bridge", reqId: "r8", sessionId: "s-remota", op: "create", args: { title: "Lembrar disto" } });
+    const lembrar = await cartao("Lembrar disto");
+    assert.match(String(lembrar.rememberLabel), /pasta docs\/features/);
+    cliente.send({ t: "adaptive_approval", id: lembrar.id, action: "approve", remember: true });
+    assert.equal((await runner.inbox.take((m) => m.t === "task_bridge_result" && m.reqId === "r8")).ok, true);
+    runner.inbox.send({ t: "task_bridge", reqId: "r9", sessionId: "s-remota", op: "create", args: { title: "Sem perguntar" } });
+    assert.equal((await runner.inbox.take((m) => m.t === "task_bridge_result" && m.reqId === "r9")).ok, true, "decisão lembrada dispensa o cartão");
+    cliente.send({ t: "approval_memory" });
+    const [lembrada] = (await cliente.take((m) => m.t === "approval_memory")).items;
+    assert.equal(lembrada.decision, "allow");
+    cliente.send({ t: "approval_memory_forget", key: lembrada.key });
+    assert.deepEqual((await cliente.take((m) => m.t === "approval_memory")).items, []);
+    runner.inbox.send({ t: "task_bridge", reqId: "r10", sessionId: "s-remota", op: "create", args: { title: "Pergunta de novo" } });
+    cliente.send({ t: "adaptive_approval", id: (await cartao("Pergunta de novo")).id, action: "reject" });
+    assert.equal((await runner.inbox.take((m) => m.t === "task_bridge_result" && m.reqId === "r10")).ok, false);
   } finally {
     runner?.close();
     ws?.close();

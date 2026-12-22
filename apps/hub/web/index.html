@@ -1728,6 +1728,9 @@
     .cockpit-prod-presence[data-voice-state="listening"] { --cp-accent:#4de1d0; --cp-glow:#4de1d066; }
     .cockpit-prod-presence[data-voice-state="idle"] { --cp-accent:#62d9d1; --cp-glow:#4de1d044; }
     .cockpit-presence-visual { position:relative; display:grid; place-items:center; min-height:245px; border:1px solid #31516b; border-radius:16px; background:#07131f75; overflow:hidden; }
+    .cockpit-orb { display:none; position:absolute; inset:0; margin:auto; height:100%; max-width:100%; aspect-ratio:1; }
+    #cockpitPanel[data-stage="orb"] .cockpit-orb { display:block; }
+    #cockpitPanel[data-stage="orb"] .cockpit-presence-ring, #cockpitPanel[data-stage="orb"] .cockpit-presence-core, #cockpitPanel[data-stage="orb"] .cockpit-presence-wave { display:none; }
     .cockpit-presence-ring { position:absolute; border:1px solid var(--cp-accent,#62d9d1); border-radius:50%; box-shadow:0 0 32px var(--cp-glow,#4de1d044); }
     .cockpit-presence-ring.ring-a { width:180px; height:180px; animation:cockpit-orbit 7s linear infinite; }
     .cockpit-presence-ring.ring-b { width:128px; height:128px; border-style:dashed; opacity:.58; animation:cockpit-orbit-reverse 11s linear infinite; }
@@ -2220,6 +2223,7 @@
       #composer .controls > * { flex:0 0 auto; }
       #composer .controls .spacer { display:none; }
       #composer .controls #attach,
+      #composer .controls #cameraBtn,
       #composer .controls #aiBtn,
       #composer .controls #cwdBtn,
       #composer .controls #designBtn,
@@ -2429,6 +2433,7 @@
       #composer .ctlpills > * { scroll-snap-align:start; }
       #composer .ctlpills .cap { display:none!important; }
       #composer .ctlpills #attach,
+      #composer .ctlpills #cameraBtn,
       #composer .ctlpills #aiBtn,
       #composer .ctlpills #cwdBtn,
       #composer .ctlpills #designBtn,
@@ -2486,6 +2491,7 @@
       html.kb-open #composer .ctlpills > *,
       html.kb-open #composer .controls > #stopBtn { height:38px; min-height:38px!important; }
       html.kb-open #composer .ctlpills #attach,
+      html.kb-open #composer .ctlpills #cameraBtn,
       html.kb-open #composer .ctlpills #aiBtn,
       html.kb-open #composer .ctlpills #cwdBtn,
       html.kb-open #composer .ctlpills #designBtn,
@@ -2589,6 +2595,7 @@
           <button type="button" id="optsBtn" class="ghost" title="Opções" aria-label="Opções" aria-expanded="false">⋯</button>
           <div class="ctlpills">
             <button type="button" id="attach" class="ghost" title="Anexar">＋</button>
+            <button type="button" id="cameraBtn" class="ghost" title="Tirar uma foto e anexar" aria-label="Tirar uma foto e anexar">📷</button>
             <button type="button" id="designBtn" class="ghost hidden" title="Design Mode — apontar num elemento do preview">🎯</button>
             <span id="status"></span>
             <span class="spacer"></span>
@@ -2818,11 +2825,11 @@
           <div class="cockpit-prod-brand"><span class="cockpit-prod-orb">J</span><div><strong>JARVIS COCKPIT</strong><small>visão · atenção · execução</small></div></div>
           <div class="cockpit-prod-head-copy"><span id="cockpitEyebrow">Agora · visão operacional</span><h1 id="cockpitTitle">O que está rolando?</h1><p id="cockpitMeta">Sessões, trabalhos e decisões em uma única leitura.</p></div>
           <div class="cockpit-prod-actions"><button id="cockpitPrefsBtn" class="ghost" type="button" aria-controls="cockpitPrefs" aria-expanded="false">⚙ Aparência</button><button id="cockpitClose" class="ghost" type="button">Voltar ao chat</button></div>
-          <div id="cockpitPrefs" class="cockpit-prefs hidden" role="dialog" aria-label="Preferências visuais do cockpit" aria-hidden="true"><b>Preferências do cockpit</b><div class="cockpit-pref-row"><span>Escala</span><button type="button" data-cockpit-pref="scale" data-value="normal">Normal</button><button type="button" data-cockpit-pref="scale" data-value="large">Grande</button></div><div class="cockpit-pref-row"><span>Densidade</span><button type="button" data-cockpit-pref="density" data-value="comfortable">Confortável</button><button type="button" data-cockpit-pref="density" data-value="compact">Compacta</button></div><div class="cockpit-pref-row"><span>Movimento</span><button type="button" data-cockpit-pref="motion" data-value="full">Completo</button><button type="button" data-cockpit-pref="motion" data-value="reduced">Reduzido</button></div><div class="cockpit-pref-row"><span>Barra</span><button type="button" data-cockpit-pref="rail" data-value="expanded">Aberta</button><button type="button" data-cockpit-pref="rail" data-value="compact">Compacta</button></div></div>
+          <div id="cockpitPrefs" class="cockpit-prefs hidden" role="dialog" aria-label="Preferências visuais do cockpit" aria-hidden="true"><b>Preferências do cockpit</b><div class="cockpit-pref-row"><span>Escala</span><button type="button" data-cockpit-pref="scale" data-value="normal">Normal</button><button type="button" data-cockpit-pref="scale" data-value="large">Grande</button></div><div class="cockpit-pref-row"><span>Densidade</span><button type="button" data-cockpit-pref="density" data-value="comfortable">Confortável</button><button type="button" data-cockpit-pref="density" data-value="compact">Compacta</button></div><div class="cockpit-pref-row"><span>Movimento</span><button type="button" data-cockpit-pref="motion" data-value="full">Completo</button><button type="button" data-cockpit-pref="motion" data-value="reduced">Reduzido</button></div><div class="cockpit-pref-row"><span>Palco</span><button type="button" data-cockpit-pref="stage" data-value="rings">Anéis</button><button type="button" data-cockpit-pref="stage" data-value="orb">Esfera</button></div><div class="cockpit-pref-row"><span>Barra</span><button type="button" data-cockpit-pref="rail" data-value="expanded">Aberta</button><button type="button" data-cockpit-pref="rail" data-value="compact">Compacta</button></div></div>
         </header>
         <div class="cockpit-prod-content">
           <section id="cockpitPresence" class="cockpit-prod-presence" data-voice-state="idle" aria-live="polite">
-            <div class="cockpit-presence-visual"><span class="cockpit-presence-ring ring-a"></span><span class="cockpit-presence-ring ring-b"></span><span class="cockpit-presence-core" id="cockpitPresenceGlyph">J</span><span class="cockpit-presence-wave"><i></i><i></i><i></i><i></i><i></i></span></div>
+            <div class="cockpit-presence-visual"><canvas id="cockpitOrb" class="cockpit-orb" aria-hidden="true"></canvas><span class="cockpit-presence-ring ring-a"></span><span class="cockpit-presence-ring ring-b"></span><span class="cockpit-presence-core" id="cockpitPresenceGlyph">J</span><span class="cockpit-presence-wave"><i></i><i></i><i></i><i></i><i></i></span></div>
             <div class="cockpit-presence-copy"><span class="cockpit-kicker">Presença do Jarvis · <b id="cockpitVoiceState">pronto para você</b></span><h2 id="cockpitPresenceTitle">Visão geral pronta.</h2><p id="cockpitPresenceCopy">Sessões, trabalhos e decisões ficam visíveis aqui; o histórico completo continua na conversa correspondente.</p><div class="cockpit-presence-meta"><span>histórico preservado · visão geral</span><span id="cockpitStatusCode">idle</span></div><div class="cockpit-presence-actions"><button id="cockpitListen" class="primary" type="button">◉ Ouvir agora</button><button id="cockpitNext" class="ghost" data-cockpit-action="activity" type="button">Acompanhar agora →</button></div></div>
           </section>
           <section class="cockpit-briefing" aria-label="Visão rápida">
@@ -3111,6 +3118,8 @@
         </section>
 
         <section class="spanel hidden" data-panel="fontes">
+          <div id="mailSettings" class="hidden"></div>
+          <div id="screenSettings" class="hidden"></div>
           <div class="sec sec-help"><span data-i18n="contextSources">Fontes de contexto</span><button type="button" class="sec-help-btn" data-help="sources" data-i18n-title="helpMoreLabel" data-i18n-aria="helpMoreLabel" title="Ajuda detalhada" aria-label="Ajuda detalhada">?</button></div>
           <div class="personal-note" data-i18n="sourcesDesc">Cada consulta usa somente fontes com consentimento para a finalidade escolhida. Segredos ficam em variáveis do Hub e nunca retornam ao navegador.</div>
           <div id="personalSourceList" class="personal-list"><span class="personal-note" data-i18n="loading">Carregando...</span></div>
@@ -3336,12 +3345,14 @@
               <button id="setPolicyProject" class="ghost" type="button">Aplicar nesta pasta</button>
               <button id="setPolicySession" class="ghost" type="button">Aplicar nesta sessão</button>
             </div>
+            <div style="font-size:12.5px"><b>Decisões lembradas</b><div class="mut" style="font-size:11.5px">Pedidos que você mandou sempre permitir ou sempre recusar. Enviar e-mail nunca entra aqui.</div><div id="approvalMemoryList" style="margin-top:4px">—</div></div>
             <label>Overrides avançados por projeto/subescopo/sessão/tarefa <span class="mut">JSON</span><textarea id="setPolicyOverrides" spellcheck="false" rows="5" placeholder='{"projects":[],"sessions":[],"tasks":[]}'></textarea></label>
           </div>
           <div id="routinesSection" class="hidden">
             <div class="sec"><span data-i18n="secRoutines">Rotinas agendadas</span> <span class="soon">roda sozinho e te avisa</span></div>
             <div id="routinesList" class="mut" style="font-size:12px;margin:4px 0">—</div>
             <div class="routine-builder">
+              <label class="row routine-toggle" style="justify-content:flex-start"><input type="checkbox" id="rtBrief"> <span>☀️ Resumo da manhã: clima, agenda, e-mail, notícias e o que espera por você. Sem usar IA</span></label>
               <label>Nome da rotina<input id="rtName" placeholder="Ex.: Briefing da manhã" autocomplete="off"></label>
               <label>Instrução<input id="rtPrompt" placeholder="Ex.: rode os testes e me resuma" autocomplete="off"></label>
               <div class="routine-grid">
@@ -3571,6 +3582,10 @@
   <script src="/i18n.js"></script>
   <script src="/conversation.js"></script>
   <script src="/news.js"></script>
+  <script src="/mail.js"></script>
+  <script src="/screen-read.js"></script>
+  <script src="/camera.js"></script>
+  <script src="/outbox.js"></script>
   <script src="/realtime.js"></script>
   <script src="/file-downloads.js"></script>
   <!-- defer: só é usado ao abrir um .html; não pode segurar o app.js num link lento -->

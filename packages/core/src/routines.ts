@@ -9,11 +9,17 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { writeJsonAtomic, readJson } from "./persist.js";
 
+/** `morning_brief`: clima, agenda, e-mail, notícias e pendências, montados pelo Hub. */
+export type RoutineKind = "morning_brief";
+const routineKind = (value: unknown): RoutineKind | undefined => value === "morning_brief" ? value : undefined;
+
 export interface Routine {
   id: string;
   name: string;
   /** the instruction sent to the agent when it fires */
   prompt: string;
+  /** Trabalho feito pelo próprio Hub, sem IA nem máquina. Ausente = o normal: manda `prompt` a um agente. */
+  kind?: RoutineKind;
   hour: number;    // 0–23, local time
   minute: number;  // 0–59
   /** Standard five-field cron expression. When present it supersedes legacy hour/minute/days. */
@@ -161,6 +167,8 @@ export function scheduleLabel(r: Routine): string {
 }
 
 export interface NewRoutine {
+  /** `null` numa edição volta a rotina ao normal (o JSON não carrega `undefined`). */
+  kind?: RoutineKind | null;
   name: string; prompt: string; hour: number; minute: number;
   cron?: string; days?: number[]; runnerId?: string; agent?: string; model?: string; effort?: string; auto?: { agent?: boolean; model?: boolean; effort?: boolean }; cwd?: string; speak?: boolean; enabled?: boolean;
 }
@@ -334,7 +342,7 @@ export class RoutineStore {
     if (n.enabled !== false) this.assertEnabledCapacity();
     const r: Routine = {
       id: randomBytes(6).toString("hex"),
-      name: n.name || "Rotina", prompt: n.prompt || "",
+      name: n.name || "Rotina", prompt: n.prompt || "", kind: routineKind(n.kind),
       hour: clamp(n.hour, 0, 23), minute: clamp(n.minute, 0, 59), cron: cron?.expression,
       days: Array.isArray(n.days) ? n.days.filter((d) => d >= 0 && d <= 6) : undefined,
       runnerId: n.runnerId, agent: n.agent, model: n.model, effort: n.effort, auto: n.auto ? { ...n.auto } : undefined, cwd: n.cwd, speak: !!n.speak,
@@ -354,6 +362,7 @@ export class RoutineStore {
     if (enabling) this.assertEnabledCapacity();
     if (patch.name !== undefined) r.name = patch.name;
     if (patch.prompt !== undefined) r.prompt = patch.prompt;
+    if (patch.kind !== undefined) r.kind = routineKind(patch.kind);
     if (patch.hour !== undefined) r.hour = clamp(patch.hour, 0, 23);
     if (patch.minute !== undefined) r.minute = clamp(patch.minute, 0, 59);
     if (patch.cron !== undefined) r.cron = cron?.expression;

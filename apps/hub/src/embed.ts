@@ -13,6 +13,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface, type Interface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { childProcessEnv } from "@jarvis/core";
 import { pythonBin } from "./python.js";
 
 const SERVICE = fileURLToPath(new URL("../../../services/voice/embed_service.py", import.meta.url));
@@ -64,7 +65,7 @@ async function spawnProc(): Promise<void> {
   const tSpawn = Date.now();
   const child = spawn(await pythonBin(), [SERVICE], {
     windowsHide: true,
-    env: { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" },
+    env: { ...(childProcessEnv() ?? process.env), PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" },
   });
   proc = child;
   let readyResolve!: () => void;

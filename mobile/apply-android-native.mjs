@@ -1098,6 +1098,12 @@ patch(join(main, "AndroidManifest.xml"), (text) => {
       out = out.replace("</manifest>", `    <uses-permission android:name="${permission}" />\n</manifest>`);
     }
   }
+  // Foto pelo app de câmera do aparelho (botão 📷). Sem declarar a consulta, o Android 11+ esconde o app
+  // de câmera e o WebView cai no seletor de arquivos. A permissão CAMERA fica de fora de propósito:
+  // declarada e não concedida, ela passaria a BLOQUEAR essa mesma chamada.
+  if (!out.includes("android.media.action.IMAGE_CAPTURE")) {
+    out = out.replace("</manifest>", `    <queries>\n        <intent>\n            <action android:name="android.media.action.IMAGE_CAPTURE" />\n        </intent>\n    </queries>\n</manifest>`);
+  }
   return out;
 });
 

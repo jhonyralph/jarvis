@@ -1,3 +1,6 @@
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+
 /**
  * Bounded "have I already seen this id?" set — the primitive behind idempotent turn execution.
  *
@@ -30,6 +33,30 @@ export function createSeenSet(cap = 500): SeenSet {
     },
     has(id: string): boolean { return seen.has(id); },
     get size(): number { return seen.size; },
+  };
+}
+
+/**
+ * O mesmo conjunto, lembrado em disco: um id já recebido continua recebido depois de reiniciar o Hub.
+ * Uma linha por id (append), compactado na abertura — reescrever o arquivo inteiro a cada mensagem
+ * prenderia o event loop à toa. Falha de disco não barra a mensagem: vale a memória do processo.
+ */
+export function createFileSeenSet(file: string, cap = 2000): SeenSet {
+  const set = createSeenSet(cap);
+  try {
+    const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
+    for (const id of lines.slice(-cap)) set.add(id);
+    if (lines.length > cap) { writeFileSync(file + ".tmp", lines.slice(-cap).join("\n") + "\n"); renameSync(file + ".tmp", file); }
+    else mkdirSync(dirname(file), { recursive: true });
+  } catch { /* começa vazio */ }
+  return {
+    add(id: string): boolean {
+      if (/[\r\n]/.test(id) || !set.add(id)) return false;
+      try { appendFileSync(file, id + "\n"); } catch { /* fica só na memória */ }
+      return true;
+    },
+    has: (id) => set.has(id),
+    get size(): number { return set.size; },
   };
 }
 

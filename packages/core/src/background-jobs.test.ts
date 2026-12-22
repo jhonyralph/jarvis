@@ -276,3 +276,14 @@ test("a corrupt first line yields an empty store rather than throwing", () => {
     assert.equal(isTerminalJobStatus("running"), false);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
+
+test("o job guarda de quem é, e isso sobrevive ao reinício", () => {
+  const d = dir();
+  try {
+    const s = new BackgroundJobStore({ dir: d, now: clock() });
+    const known = s.create({ originSessionId: "s", command: "a", cwd: "/w", principalId: "u:membro" }), unknown = s.create({ originSessionId: "s", command: "b", cwd: "/w" });
+    const reloaded = new BackgroundJobStore({ dir: d, now: clock() });
+    assert.equal(reloaded.get(known.jobId)!.principalId, "u:membro");
+    assert.equal(reloaded.get(unknown.jobId)!.principalId, undefined, "sem saber quem pediu, não inventa");
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});

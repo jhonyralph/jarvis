@@ -184,4 +184,6 @@ test("toda chave usada no código existe na tabela", () => {
   assert.deepEqual(missing, [], "chaves usadas no código e ausentes da tabela");
   // sourceLabel() monta a chave dinamicamente (`source.${origem}`), fora do alcance da varredura.
   for (const s of ["app", "env", "local", "runner", "fallback"]) assert.ok(`source.${s}` in STRINGS.pt, `source.${s}`);
+  // O estado da bolinha de voz também (`widget.${estado}`).
+  for (const s of ["idle", "listening", "thinking", "working", "speaking", "waiting_user", "offline"]) assert.ok(`widget.${s}` in STRINGS.pt, `widget.${s}`);
 });

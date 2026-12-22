@@ -7,6 +7,7 @@
  */
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { detectInjection, type InjectionReason } from "./injection-guard.js";
 import { writeJsonAtomic, readJson } from "./persist.js";
 
 export type MemoryScope = "project" | "personal" | "general";
@@ -42,6 +43,9 @@ export interface MemoryEntry {
   runnerId?: string;
   /** Private manual notes are visible only to their owner; session indexes remain shared. */
   ownerId?: string;
+  /** Quarentena: o texto parece uma instrução escondida para a IA. Fica guardado (o dono pode ver e
+   *  auditar), mas nunca entra numa busca que alimenta o modelo. Recalculado do texto a cada carga. */
+  quarantine?: InjectionReason[];
 }
 
 export interface MemoryHit extends MemoryEntry { score: number; }
@@ -54,6 +58,8 @@ export interface MemoryProjectStats {
 
 export interface MemoryStats {
   total: number;
+  /** Quantas estão em quarentena (contadas no total). */
+  quarantined: number;
   byScope: Record<string, number>;
   byTopic: Record<string, number>;
   projects: MemoryProjectStats[];
@@ -92,6 +98,9 @@ export interface MemorySearchOpts {
   principalId?: string;
   /** exact session fallback for sessions without a cwd */
   sessionId?: string;
+  /** Só para a TELA do dono e para pontuação interna. Sem isto a quarentena fica de fora — quem monta
+   *  prompt e esquecer a opção erra para o lado seguro. */
+  includeQuarantined?: boolean;
 }
 
 const PROJECT_WORDS = [
@@ -137,8 +146,11 @@ export function classifyMemoryText(input: { text: string; cwd?: string; namespac
 function normalizeEntry(e: MemoryEntry): MemoryEntry {
   const classification = classifyMemoryText({ text: e.text || "", cwd: e.cwd, namespaces: e.namespaces });
   const legacyRemote = /^runner:([^:]+):(.+)$/.exec(e.id || "");
+  const { quarantine: _stale, ...rest } = e;
+  const scan = detectInjection(`${e.title || ""}\n${e.text || ""}`);
   return {
-    ...e,
+    ...rest,
+    ...(scan.flagged ? { quarantine: scan.reasons } : {}),
     sessionId: e.sessionId || legacyRemote?.[2] || e.id,
     runnerId: e.runnerId || legacyRemote?.[1],
     namespaces: classification.namespaces,
@@ -193,13 +205,14 @@ export class MemoryStore {
   stats(opts: Pick<MemorySearchOpts, "runnerIds" | "principalId" | "projectKey" | "sessionId"> = {}): MemoryStats {
     const byScope: Record<string, number> = {}, byTopic: Record<string, number> = {}, projects = new Map<string, MemoryProjectStats>();
     const runnerIds = opts.runnerIds?.map(normalizeMemoryNamespace).filter(Boolean);
-    let total = 0;
+    let total = 0, quarantined = 0;
     for (const e of this.data) {
       if (runnerIds && !runnerIds.includes(normalizeMemoryNamespace(e.runnerId || "local"))) continue;
       if (e.ownerId && e.ownerId !== opts.principalId) continue;
       if (opts.sessionId && e.sessionId !== opts.sessionId) continue;
       if (opts.projectKey && e.projectKey !== projectMemoryKey(opts.projectKey)) continue;
       total++;
+      if (e.quarantine) quarantined++;
       const scope = e.scope || "general", topic = e.topic || "general";
       byScope[scope] = (byScope[scope] || 0) + 1;
       byTopic[topic] = (byTopic[topic] || 0) + 1;
@@ -208,7 +221,7 @@ export class MemoryStore {
         p.count++; p.latestTs = Math.max(p.latestTs, e.ts || 0); projects.set(e.projectKey, p);
       }
     }
-    return { total, byScope, byTopic, projects: [...projects.values()].sort((a, b) => (b.count - a.count) || (b.latestTs - a.latestTs)) };
+    return { total, quarantined, byScope, byTopic, projects: [...projects.values()].sort((a, b) => (b.count - a.count) || (b.latestTs - a.latestTs)) };
   }
 
   /** Cosine top-K over the query vector, newest-first as the tiebreak, with optional filters. */
@@ -221,6 +234,7 @@ export class MemoryStore {
       const runnerId = normalizeMemoryNamespace(e.runnerId || "local");
       if (runnerIds && !runnerIds.includes(runnerId)) continue;
       if (e.ownerId && e.ownerId !== opts.principalId) continue;
+      if (e.quarantine && !opts.includeQuarantined) continue;
       if (opts.sessionId && e.sessionId !== opts.sessionId) continue;
       if (opts.cwd && e.cwd !== opts.cwd) continue;
       if (opts.agent && e.agent !== opts.agent) continue;

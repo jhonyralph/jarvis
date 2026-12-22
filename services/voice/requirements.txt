@@ -25,6 +25,7 @@ faster-whisper>=1.2.0   # STT (working; bundles PyAV, no system ffmpeg needed; r
 openwakeword>=0.6.0     # local Silero VAD used to delimit the Portuguese "Jarvis" trigger
 sounddevice>=0.4.6      # machine mic + speaker for the wake listener
 websocket-client>=1.7.0 # wake listener's WS clients (Hub + GPT Realtime)
+comtypes>=1.4.0 ; sys_platform == "win32"  # desktop_reader.py: UI Automation (leitura da tela, só leitura)
 setuptools<81           # mantido por precaução, não por causa do webrtcvad (que saiu daqui para
                         # o requirements-voiceid.txt). Não foi feita varredura de pkg_resources na
                         # árvore transitiva do núcleo, então o pin fica até alguém provar que sai.

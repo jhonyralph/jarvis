@@ -67,6 +67,9 @@ runs `pod install`, so that final dependency step requires macOS; an SPM tree ne
 - **Mic** (voice + wake-word): Android `android/app/src/main/AndroidManifest.xml` →
   `RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS`; iOS `ios/App/App/Info.plist` →
   `NSMicrophoneUsageDescription`.
+- **Camera** (📷 in the composer, one photo at a time): Android only declares the `IMAGE_CAPTURE` query and
+  uses the phone's own camera app — do **not** declare `CAMERA`, it would start blocking that intent;
+  iOS `NSCameraUsageDescription`.
 - **Wake-word foreground:** Android uses local OpenWakeWord + `AudioRecord` for the app-open
   **Jarvis** trigger and keeps `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MICROPHONE` for the
   Android service lifecycle. The detector keeps one audio stream open, releases it after the wake

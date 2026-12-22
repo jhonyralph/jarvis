@@ -12,7 +12,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { platform, homedir, tmpdir } from "node:os";
 import { existsSync, readFileSync, writeFileSync, mkdirSync, unlinkSync } from "node:fs";
 import { open as openAsync, readdir as readdirAsync, access as accessAsync, stat as statAsync } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { toolFileStat } from "./native.js";
@@ -42,6 +42,7 @@ import { estimateCodexCost } from "./codex-pricing.js";
 import { BACKGROUND_JOB_STEERING } from "./background-jobs.js";
 import { ensurePermissionBridge } from "./permission-bridge.js";
 import { ensureTaskBridge } from "./task-bridge.js";
+import { assistantBridgeMcpServer, CLAUDE_ASSISTANT_ALLOWED_TOOLS, codexAssistantMcpArgs, type AssistantToolsAccess } from "./tool-bridge.js";
 import { browserBridgeMcpServer, codexBrowserMcpArgs, CLAUDE_BROWSER_ALLOWED_TOOLS, type BrowserToolsAccess } from "./browser-agent.js";
 import { EXECUTION_ADAPTER_PROFILES, EXECUTION_ADAPTER_IDS, mapProviderExecutionFixture, type ExecutionAdapterId } from "./execution-adapters.js";
 
@@ -510,6 +511,8 @@ export interface SendOpts {
   /** BRW-IDE-00 F2 — ponte MCP `jarvisbrowser` deste turno (só turno do DONO numa máquina com browser).
    *  O adaptador só pluga; quem aplica os níveis é o endpoint (token morre com o turno). */
   browserTools?: BrowserToolsAccess;
+  /** Ponte MCP `jarvisassistant` deste turno: ferramentas do dono na máquina do Hub (e-mail…). */
+  assistantTools?: AssistantToolsAccess;
 }
 
 function codexFastModeArgs(opts?: SendOpts): string[] {
@@ -878,6 +881,7 @@ export interface StreamEvent {
   name?: string; // for kind:"tool" — the tool name (Bash, Edit, Read…)
   summary?: string; // for kind:"tool" — a human one-liner (e.g. "Editando foo.ts")
   detail?: string; // for kind:"tool" — the FULL command/args (untruncated), shown when the row is expanded
+  argsKey?: string; // for kind:"tool" — hash of name + full args, equal only for the very same call
   toolId?: string; parentId?: string; // sub-agent linkage (Task/Agent → its nested tools)
   path?: string; adds?: number; dels?: number; rows?: any[]; // file tools: touched path + diff
   status?: "started" | "completed" | "failed";
@@ -927,7 +931,7 @@ export function createAgentEventBridge(turnId: string, sequencer: EventSequencer
     callId: ev.toolId || `${turnId}:tool:${++anonymousTool}`,
     name: ev.name || "Tool",
     summary: ev.summary || ev.name || "Ferramenta",
-    detail: ev.detail,
+    detail: ev.detail, argsKey: ev.argsKey,
     status: ev.status || "started" as const,
     parentId: ev.parentId, path: ev.path, adds: ev.adds, dels: ev.dels, rows: ev.rows,
     // Unico campo da atividade sem teto ate aqui — e o que mais pesa no historico. Ver boundToolError.
@@ -1109,6 +1113,11 @@ export class AgentRegistry {
 
 // ---------------------------------------------------------------------------
 
+async function mockOwnerToolCall(access?: AssistantToolsAccess): Promise<string> {
+  if (!access) return "nenhuma";
+  const res = await fetch(access.url, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${access.token}` }, body: JSON.stringify({ op: "call", tool: "screen_windows", args: {} }) });
+  return `aberta: ${((await res.json()) as { content?: Array<{ text?: string }> }).content?.[0]?.text}`;
+}
 export class MockAgentAdapter implements AgentAdapter {
   readonly name = "mock";
   sessionContinuity(): SessionContinuity { return "jarvis_history"; }
@@ -1120,9 +1129,11 @@ export class MockAgentAdapter implements AgentAdapter {
   }
   async send(_sid: string, text: string, cwd = process.cwd(), opts?: SendOpts, onEvent?: OnEvent): Promise<AgentReply> {
     if (opts?.managed) managedAdapterSecurityArgs(this.name, opts.managed, process.env.JARVIS_ENABLE_MOCK === "1");
-    const reply = text.includes("[fixture:decision]")
+    let reply = text.includes("[fixture:decision]")
       ? "Qual caminho seguir? [fixture:decision]"
       : `Recebi: "${text}". (agente mock — Hub/chat/voz OK.)`;
+    // O que este turno recebeu do Hub: o modo e a ponte com as ferramentas do dono (chamada de verdade).
+    if (text.includes("[fixture:owner-tool]")) reply += ` modo=${opts?.permissionMode || "padrão"} ponte=${await mockOwnerToolCall(opts?.assistantTools)}`;
     const replayFixture = text.includes("[fixture:replay]") || text.includes("[fixture:replay-long]");
     if (replayFixture) {
       const path = join(cwd, "fixture-replay.ts");
@@ -1412,6 +1423,7 @@ export class ClaudeCodeAdapter implements AgentAdapter {
         mcpServers.jarvistask = { command: "node", args: [taskBridgePath], env: { JARVIS_TASK_URL: process.env.JARVIS_TASK_URL, JARVIS_TASK_TOKEN: process.env.JARVIS_TASK_TOKEN, JARVIS_TASK_SESSION: sessionId } };
       }
       if (opts?.browserTools) mcpServers.jarvisbrowser = browserBridgeMcpServer(opts.browserTools);
+      if (opts?.assistantTools) mcpServers.jarvisassistant = assistantBridgeMcpServer(opts.assistantTools);
       if (mode === "manual" && process.env.JARVIS_PERM_URL && process.env.JARVIS_PERM_TOKEN) {
         const bridgePath = ensurePermissionBridge().replace(/\\/g, "/");
         mcpServers.jarvisperm = { command: "node", args: [bridgePath], env: { JARVIS_PERM_URL: process.env.JARVIS_PERM_URL, JARVIS_PERM_TOKEN: process.env.JARVIS_PERM_TOKEN, JARVIS_PERM_SESSION: sessionId } };
@@ -1424,7 +1436,9 @@ export class ClaudeCodeAdapter implements AgentAdapter {
         if (mcpServers.jarvisperm) args.push("--permission-prompt-tool", "mcp__jarvisperm__approve");
         // Browser: fora do modo manual as ferramentas valem sem perguntar (o nível do Jarvis é a
         // permissão delas); no manual cada chamada passa pela aprovação do dono, como qualquer tool.
-        if (mcpServers.jarvisbrowser && mode !== "manual") args.push("--allowedTools", CLAUDE_BROWSER_ALLOWED_TOOLS);
+        // Idem para as do dono: enviar e-mail pede confirmação no Hub em QUALQUER modo.
+        const allowed = [mcpServers.jarvisbrowser && CLAUDE_BROWSER_ALLOWED_TOOLS, mcpServers.jarvisassistant && CLAUDE_ASSISTANT_ALLOWED_TOOLS].filter(Boolean);
+        if (allowed.length && mode !== "manual") args.push("--allowedTools", allowed.join(","));
       }
     }
     const model = safeIdent(opts?.model), effort = safeIdent(opts?.effort);
@@ -1514,7 +1528,7 @@ export class ClaudeCodeAdapter implements AgentAdapter {
                 taskIds.add(b.id);
                 onEvent({ kind: "execution_spawn", providerId: b.id, node: { title: String(b.input?.description || b.input?.subagent_type || "Subagente Claude").slice(0, 200), role: b.input?.subagent_type, prompt: b.input?.prompt, kind: "agent" } });
               }
-              onEvent({ kind: "tool", name: b.name, summary: toolSummary(b.name, b.input), detail: toolDetail(b.name, b.input), toolId: b.id, parentId, path: st.path, adds: st.adds, dels: st.dels, rows: st.rows as any });
+              onEvent({ kind: "tool", name: b.name, summary: toolSummary(b.name, b.input), detail: toolDetail(b.name, b.input), argsKey: toolArgsKey(b.name, b.input), toolId: b.id, parentId, path: st.path, adds: st.adds, dels: st.dels, rows: st.rows as any });
             }
             else if (b.type === "thinking") onEvent({ kind: "thinking", parentId });
           }
@@ -2116,6 +2130,7 @@ export class CodexAdapter implements AgentAdapter {
     args.push(...codexFastModeArgs(opts));
     // BRW-IDE-00 F2 — ponte de browser do turno (nunca em execução gerenciada/subagente).
     if (!opts?.managed && opts?.browserTools) args.push(...codexBrowserMcpArgs(opts.browserTools));
+    if (!opts?.managed && opts?.assistantTools) args.push(...codexAssistantMcpArgs(opts.assistantTools));
     const model = safeIdent(opts?.model), effort = safeIdent(opts?.effort);
     if (model) args.push("-m", model);
     if (effort) args.push("-c", `model_reasoning_effort=${effort}`);
@@ -2386,7 +2401,7 @@ function toolEvent(name: string, args: any, id?: string, status: StreamEvent["st
   if (normalized === "Glob" && !normalizedArgs.pattern) normalizedArgs.pattern = normalizedArgs.glob || explicitPath;
   const stat = fileToolStat(normalized, normalizedArgs);
   const explicitAdds = Number(normalizedArgs?.adds ?? normalizedArgs?.additions), explicitDels = Number(normalizedArgs?.dels ?? normalizedArgs?.deletions);
-  return { kind: "tool", name: normalized, summary: toolSummary(normalized, normalizedArgs), detail: toolDetail(normalized, normalizedArgs), toolId: id, status, error, providerEvent,
+  return { kind: "tool", name: normalized, summary: toolSummary(normalized, normalizedArgs), detail: toolDetail(normalized, normalizedArgs), argsKey: toolArgsKey(normalized, normalizedArgs), toolId: id, status, error, providerEvent,
     path: explicitPath || stat.path,
     adds: Number.isFinite(explicitAdds) ? explicitAdds : stat.adds,
     dels: Number.isFinite(explicitDels) ? explicitDels : stat.dels,
@@ -3203,6 +3218,9 @@ function toolDetail(name: string, input: any): string | undefined {
 }
 
 /** Human one-liner for a tool_use (shown as a collapsible activity block). */
+function toolArgsKey(name: string, input: any): string | undefined {
+  try { return createHash("sha1").update(name + "\0" + JSON.stringify(input ?? {})).digest("hex").slice(0, 16); } catch { return undefined; }
+}
 function toolSummary(name: string, input: any): string {
   const base = (p: string) => (p || "").split(/[\\/]/).pop() || p;
   try {

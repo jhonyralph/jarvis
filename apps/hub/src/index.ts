@@ -28,6 +28,11 @@ import { AgentRegistry, MockAgentAdapter, ClaudeCodeAdapter, CodexAdapter, Aider
 import { synthesize, listVoices, listVoiceCatalog, hasVoice, warmUp as warmUpTts } from "./tts.js";
 import { transcribeDetailed, openTranscriptionStream, warmUp as warmUpStt } from "./stt.js";
 import { NewsService } from "./news.js";
+import { parseInstantCommand, pcCommandSpeaks, sayNow, type PcCommand } from "./pcCommands.js";
+import { MailService, type MailDecision, type MailPreview } from "./mail.js";
+import { ScreenService, type ScreenOp } from "./screen.js";
+import { buildMorningBrief, dateKey, endOfDay, type BriefEvent, type MorningBrief } from "./morningBrief.js";
+import { LoopGuard, loopNotice } from "./loopGuard.js";
 import { VoiceStreams } from "./voiceStream.js";
 import { warmUp as warmUpEmbed } from "./embed.js";
 import { pythonDiagnostics } from "./python.js";
@@ -59,7 +64,7 @@ import { voiceAnswerRefused, voiceQuestionExpired } from "./voiceConfirm.js";
 import { VoiceEcho, parseVoiceEchoMode } from "./voiceEcho.js";
 import { listNative, refreshNativeList, onNativeListChange, nativeHistory, nativeTitleCached, isNativeId, nativeInfo, nativeFilePath, nativeIdForAgent, filterUnboundNativeSessions, parseNativeEvents, deleteNative, sessionFiles, sessionFileDiff, purgeProbeJunk, purgeScratch, searchNative, snippetAround, nativeParseHealth, lineDiff, type SessionHit } from "@jarvis/core";
 import { parseVoiceIntent } from "./voiceIntent.js";
-import { Store, updateCheck, updateApply, updateRollback, restartService, repoRemoteUrl, repoCommit, repoVersion, runnerUpdateDeliveryDecision, runnerUpdateTargetDecision, commitContains, readProjectFile, listDirectoryAsync, writeJsonAtomic, readJson, cleanupOrphanBackups, RoutineStore, routineNeedsOwner, scheduleLabel, validateRoutineCron, ROUTINE_MAX_CONSECUTIVE_FAILURES, ROUTINE_MISSED_GRACE_MS, type RoutineOutcome, createSeenSet, filterForDispatch, MemoryStore, classifyMemoryText, projectMemoryKey, StagingStore, buildRefinePrompt, parseRefine, Metrics, VERSION, AGENT_EVENT_SCHEMA_VERSION, buildRelevancePrompt, parseRelevanceVerdict, buildVoicePreflightPrompt, parseVoicePreflight, listCommandsPublic, expandCommand, cmdAgentOf, listNativeCatalog, collectNativeCatalogFiles, nativeSourceId, listMentionFiles, expandBang, previewMemoryAppend, applyMemoryAppend, MemoryProvenanceStore, ContextManifestStore, buildContextManifest, buildTurnAttachments, touchedFilesFromMessages, fileDiffFromMessages, UsageLedger, ExecutionStore, ExecutionTracker, ManagedWorktreeManager, isProviderExecutionEvent, redactProviderExecutionActivity, EXECUTION_ADAPTER_PROFILES, loadAdaptivePolicyDocument, saveAdaptivePolicyDocument, normalizeAdaptivePolicyDocument, resolveAdaptivePolicy, decideMemoryWrite, decideAdaptiveRun, mergeAdaptiveManagedPolicy, adaptiveApprovalVoiceCommand, createAdaptiveApprovalRequest, explainAdaptivePolicy, upsertAdaptivePolicyScope, removeAdaptivePolicyScope, pendingActivityReplay, buildCouncilPlan, COUNCIL_MODES, SOLUTION_WORKSPACE_MODES, formatCouncilFinalMessage, formatCouncilRequestMessage, managedChildExecutionId, managedPhaseExecutionId, buildTournamentPlan, parseJudgeScores, selectTournamentWinner, formatTournamentFinalMessage, tournamentCandidateResults, parseWorkflowFromSkill, normalizeWorkflowDefinition, workflowToFile, workflowFromFile, dedupeWorkflowsById, WorkflowRunStore, ProjectTaskBindingStore, TaskMetaStore, parseTaskInput, parseFeatureTask, projectKeyFor, resolveTaskSource, resolveFeaturesRoot, listTasksFromMcp, loadTaskMcpConfig, taskMcpConfigFile, LocalTaskCache, formatParallelRunsLine, createTaskViaMcp, listProviderTasks, listProviderStates, windowsUpdaterBody, featureFileContent, featureFileName, validateTaskMcpServerInput, writeTaskMcpConfig, describeTaskMcpServers, TASK_MCP_SCHEMA_VERSION, TaskConnectionStore, resolveTaskConnection, publicTaskConnections, remoteMismatchWarning, remoteCheckApplies, fetchProviderIdentity, searchProviderTasks, getProviderTask, createProviderTask, TASK_PROVIDERS, SecretVault, secretNameFor, hideEnvFromChildren, unhideEnvFromChildren, createRun, markStep, advanceRun, jumpToStep, focusStep, attachEvidence, setRunTask, linkSession, summarizeRun, normalizeTaskRef, taskLabel, parseStepDirectives, applyStepDirectives, buildWorkflowSteering, type WorkflowRun, type RunStepState, type MarkedBy, runDebate, mergeActiveRunSessions, trimMessageActivity, attachPartialTurn, turnProducedWork, ACTIVITY_PAGE_DEFAULT, clampDebateRounds, buildDebateOpeningPrompt, buildDebateRebuttalPrompt, buildDebateJudgePrompt, buildDebateSynthesisPrompt, parseDebateVerdict, formatDebateRoundMessage, formatDebateFinalMessage, DEBATE_INTERJECTION_MAX_CHARS, buildSessionBriefingBlock, pruneStoredBriefings, SESSION_BRIEFING_MAX_CHARS, SESSION_BRIEFING_MAX_PER_SESSION, SESSION_BRIEFING_TTL_MS, type StoredSessionBriefing, resolveEffortLevel, normalizeEffortLevel, type EffortLevel, type DebateDebater, type DebaterResponse, type DebateVerdict, TerminalManager, type TournamentCompetitor, type TournamentCandidateResult, type ManagedTaskState, readCanonicalFramework, materializeFramework, pruneFrameworkResidue, writeFrameworkFile, deleteFrameworkFile, deleteFrameworkFolder, importFrameworkFromNative, installFrameworkStarterPack, starterFrameworkFiles, collectNativeFrameworkFiles, frameworkRoot, normalizeFrameworkPreference, FrameworkProvenanceStore, type FrameworkPreference, type FrameworkManifest, type CouncilMode, type SolutionWorkspaceMode, type ExecutionAdapterId, type ManagedExecutionPlan, type ManagedExecutionPolicyInput, type Routine, type AdaptivePolicyDocument, type AdaptiveApprovalRequest, type PolicyScope, type MemoryAppendPreview, parseTaskSourceCommand, planTaskSourceCommand, formatTaskSourceConfirmation, resolveFanoutTasks, fanoutConfirmText, fanoutSeedMessage, fanoutParentMessage, type FanoutResolution, MachineSampler, nativeHistoryAsync, searchNativeAsync } from "@jarvis/core";
+import { type ApprovalKind, createFileSeenSet, detectInjection, ApprovalMemory, approvalKey, ASSISTANT_CONFIRM_TTL_MS, AssistantToolService, serveAssistantToolsHttp, Store, updateCheck, updateApply, updateRollback, restartService, repoRemoteUrl, repoCommit, repoVersion, runnerUpdateDeliveryDecision, runnerUpdateTargetDecision, commitContains, readProjectFile, listDirectoryAsync, writeJsonAtomic, readJson, cleanupOrphanBackups, RoutineStore, routineNeedsOwner, scheduleLabel, validateRoutineCron, ROUTINE_MAX_CONSECUTIVE_FAILURES, ROUTINE_MISSED_GRACE_MS, type RoutineOutcome, createSeenSet, filterForDispatch, MemoryStore, classifyMemoryText, projectMemoryKey, StagingStore, buildRefinePrompt, parseRefine, Metrics, VERSION, AGENT_EVENT_SCHEMA_VERSION, buildRelevancePrompt, parseRelevanceVerdict, buildVoicePreflightPrompt, parseVoicePreflight, listCommandsPublic, expandCommand, cmdAgentOf, listNativeCatalog, collectNativeCatalogFiles, nativeSourceId, listMentionFiles, expandBang, previewMemoryAppend, applyMemoryAppend, MemoryProvenanceStore, ContextManifestStore, buildContextManifest, buildTurnAttachments, touchedFilesFromMessages, fileDiffFromMessages, UsageLedger, ExecutionStore, ExecutionTracker, ManagedWorktreeManager, isProviderExecutionEvent, redactProviderExecutionActivity, EXECUTION_ADAPTER_PROFILES, loadAdaptivePolicyDocument, saveAdaptivePolicyDocument, normalizeAdaptivePolicyDocument, resolveAdaptivePolicy, decideMemoryWrite, decideAdaptiveRun, mergeAdaptiveManagedPolicy, adaptiveApprovalVoiceCommand, createAdaptiveApprovalRequest, explainAdaptivePolicy, upsertAdaptivePolicyScope, removeAdaptivePolicyScope, pendingActivityReplay, buildCouncilPlan, COUNCIL_MODES, SOLUTION_WORKSPACE_MODES, formatCouncilFinalMessage, formatCouncilRequestMessage, managedChildExecutionId, managedPhaseExecutionId, buildTournamentPlan, parseJudgeScores, selectTournamentWinner, formatTournamentFinalMessage, tournamentCandidateResults, parseWorkflowFromSkill, normalizeWorkflowDefinition, workflowToFile, workflowFromFile, dedupeWorkflowsById, WorkflowRunStore, ProjectTaskBindingStore, TaskMetaStore, parseTaskInput, parseFeatureTask, projectKeyFor, resolveTaskSource, resolveFeaturesRoot, listTasksFromMcp, loadTaskMcpConfig, taskMcpConfigFile, LocalTaskCache, formatParallelRunsLine, createTaskViaMcp, listProviderTasks, listProviderStates, windowsUpdaterBody, featureFileContent, featureFileName, validateTaskMcpServerInput, writeTaskMcpConfig, describeTaskMcpServers, TASK_MCP_SCHEMA_VERSION, TaskConnectionStore, resolveTaskConnection, publicTaskConnections, remoteMismatchWarning, remoteCheckApplies, fetchProviderIdentity, searchProviderTasks, getProviderTask, createProviderTask, TASK_PROVIDERS, SecretVault, secretNameFor, hideEnvFromChildren, unhideEnvFromChildren, type OpenMeteoWeatherData, createRun, markStep, advanceRun, jumpToStep, focusStep, attachEvidence, setRunTask, linkSession, summarizeRun, normalizeTaskRef, taskLabel, parseStepDirectives, applyStepDirectives, buildWorkflowSteering, type WorkflowRun, type RunStepState, type MarkedBy, runDebate, mergeActiveRunSessions, trimMessageActivity, attachPartialTurn, turnProducedWork, ACTIVITY_PAGE_DEFAULT, clampDebateRounds, buildDebateOpeningPrompt, buildDebateRebuttalPrompt, buildDebateJudgePrompt, buildDebateSynthesisPrompt, parseDebateVerdict, formatDebateRoundMessage, formatDebateFinalMessage, DEBATE_INTERJECTION_MAX_CHARS, buildSessionBriefingBlock, pruneStoredBriefings, SESSION_BRIEFING_MAX_CHARS, SESSION_BRIEFING_MAX_PER_SESSION, SESSION_BRIEFING_TTL_MS, type StoredSessionBriefing, resolveEffortLevel, normalizeEffortLevel, type EffortLevel, type DebateDebater, type DebaterResponse, type DebateVerdict, TerminalManager, type TournamentCompetitor, type TournamentCandidateResult, type ManagedTaskState, readCanonicalFramework, materializeFramework, pruneFrameworkResidue, writeFrameworkFile, deleteFrameworkFile, deleteFrameworkFolder, importFrameworkFromNative, installFrameworkStarterPack, starterFrameworkFiles, collectNativeFrameworkFiles, frameworkRoot, normalizeFrameworkPreference, FrameworkProvenanceStore, type FrameworkPreference, type FrameworkManifest, type CouncilMode, type SolutionWorkspaceMode, type ExecutionAdapterId, type ManagedExecutionPlan, type ManagedExecutionPolicyInput, type Routine, type AdaptivePolicyDocument, type AdaptiveApprovalRequest, type PolicyScope, type MemoryAppendPreview, parseTaskSourceCommand, planTaskSourceCommand, formatTaskSourceConfirmation, resolveFanoutTasks, fanoutConfirmText, fanoutSeedMessage, fanoutParentMessage, type FanoutResolution, MachineSampler, nativeHistoryAsync, searchNativeAsync } from "@jarvis/core";
 import { QueueBlockRegistry, readPackDir, packDirLabel, pendingInstructions, buildInstructionsSteering, buildInventory, scanFramework, validateFramework, unzip, extractFrameworkFiles, buildImportPreview, applyFrameworkImport, parseGithubSpec, fetchGithubFramework, FrameworkSourceStore, githubSourceId, zipSourceId, hashFrameworkFiles, AgentAvailabilityStore, nextLocalMidnight, buildPackIndex, packTemplateFiles, zipStore, checkConformance, PACK_TEMPLATE_FILENAME, type FrameworkFile, type GithubSpec, type FrameworkSourceType, type PackManifest, type PackRef } from "@jarvis/core";
 import { embed, embedOne } from "./embed.js";
 import { RUNNER_PROTOCOL_VERSION, RUNNER_CAPABILITY_SINCE, isExecutionState, isPersonalClientMessage, type ContextActor, type ContextManifest, type RunnerInfo, type ExecutionEvent, type ExecutionNode, type ExecutionState, type ExecutionManifestEntry, type VoiceOwnershipState } from "@jarvis/protocol";
@@ -252,15 +257,18 @@ async function serveTaskBridge(ctx: { runnerId: string; sessionId: string; op: s
           const cwdProjeto = sessionProjectDir(runnerId, sessionId);
           const vinculo = cwdProjeto ? projectTasks.get(cwdProjeto) : undefined;
           if (vinculo?.autoApprove?.includes("create")) { await executar(); return; }
+          const lembrar = rememberable("task_create", `Criar tarefa em ${ondeCria} (${maquina})`, cwdProjeto || sessionId, runnerId, ondeCria);
+          if (applyRemembered(lembrar, () => void executar(), () => reply({ ok: false, error: "o dono recusa sempre a criação de tarefa neste projeto" }))) return;
           const politica = resolveAdaptivePolicy(adaptivePolicyDoc, { cwd: cwdProjeto, sessionId });
           const aprovacao = createAdaptiveApprovalRequest({
+            rememberLabel: lembrar.label,
             id: `task:create:${Date.now()}:${randomUUID().slice(0, 8)}`, action: "task_write",
             title: `🧭 ${preview}`, reason: descricao ? descricao.slice(0, 200) : "pedida pela IA da sessão",
             policy: politica.policy, sessionId, ttlMs: 30 * 60 * 1000,
           });
           const expira = setTimeout(() => { if (pendingAdaptiveApprovals.delete(aprovacao.id)) { broadcastAdaptiveApprovals(); reply({ ok: false, error: "aprovação expirou sem resposta" }); } }, 30 * 60 * 1000);
           (expira as { unref?: () => void }).unref?.();
-          pendingAdaptiveApprovals.set(aprovacao.id, { approval: aprovacao, resolve: (aprovado) => { clearTimeout(expira); if (aprovado) void executar(); else reply({ ok: false, error: "você recusou a criação" }); } });
+          pendingAdaptiveApprovals.set(aprovacao.id, { approval: aprovacao, remember: lembrar, resolve: (aprovado) => { clearTimeout(expira); if (aprovado) void executar(); else reply({ ok: false, error: "você recusou a criação" }); } });
           broadcastAdaptiveApprovals();
           notifyEvent("machine", "Tarefa aguardando aprovação", preview, sessionId);
           return;
@@ -317,15 +325,19 @@ async function serveTaskBridge(ctx: { runnerId: string; sessionId: string; op: s
           };
           // Divergência remote×conexão NUNCA é auto-aprovável — é o acidente da conta errada.
           if (binding?.autoApprove?.includes("create") && !warning && !remoteIncerto) { await execute(); return; }
+          // Com aviso no preview o pedido não é lembrável — nem "sempre" vale para ele, nem ele o cria.
+          const remember = warning || remoteIncerto ? undefined : rememberable("task_create", `Criar tarefa em ${resolved.connection.label} · ${target}`, cwd || sessionId, runnerId, resolved.connection.id, target);
+          if (applyRemembered(remember, () => void execute(), () => reply({ ok: false, error: "o dono recusa sempre a criação de tarefa neste projeto" }))) return;
           const resolvedPolicy = resolveAdaptivePolicy(adaptivePolicyDoc, { cwd, sessionId });
           const approval = createAdaptiveApprovalRequest({
+            rememberLabel: remember?.label,
             id: `task:create:${Date.now()}:${randomUUID().slice(0, 8)}`, action: "task_write",
             title: `🧭 ${preview}`, reason: description ? description.slice(0, 200) : "pedida pela IA da sessão",
             policy: resolvedPolicy.policy, sessionId, ttlMs: 30 * 60 * 1000,
           });
           const expire = setTimeout(() => { if (pendingAdaptiveApprovals.delete(approval.id)) { broadcastAdaptiveApprovals(); reply({ ok: false, error: "aprovação expirou sem decisão" }); } }, 30 * 60 * 1000);
           (expire as { unref?: () => void }).unref?.();
-          pendingAdaptiveApprovals.set(approval.id, { approval, resolve: (approved) => { clearTimeout(expire); if (approved) void execute(); else reply({ ok: false, error: "criação recusada pelo dono" }); } });
+          pendingAdaptiveApprovals.set(approval.id, { approval, remember, resolve: (approved) => { clearTimeout(expire); if (approved) void execute(); else reply({ ok: false, error: "criação recusada pelo dono" }); } });
           broadcastAdaptiveApprovals();
           notifyEvent("machine", "Tarefa aguardando aprovação", preview, sessionId);
           return;
@@ -616,7 +628,19 @@ function adaptivePolicyPayload(sessionId?: string, saved = false): unknown {
 }
 /** `routineId` roda uma rotina ao aprovar; `resolve` generaliza para qualquer operação que espera o
  *  dono (ex.: escrita em provedor de tarefas) — exatamente UM dos dois está presente. */
-interface PendingAdaptiveApproval { approval: AdaptiveApprovalRequest; routineId?: string; resolve?: (approved: boolean) => void; }
+interface PendingAdaptiveApproval { approval: AdaptiveApprovalRequest; routineId?: string; remember?: RememberTarget; resolve?: (approved: boolean) => void; }
+/** "Sempre"/"Nunca" do dono por tipo de pedido + alvo. O risco vem da tabela do core, não do pedido. */
+const approvalMemory = new ApprovalMemory({ dir: join(JARVIS_DIR, "hub") });
+interface RememberTarget { kind: ApprovalKind; key: string; label: string }
+function rememberable(kind: ApprovalKind, label: string, ...target: string[]): RememberTarget { return { kind, label, key: approvalKey(kind, ...target) }; }
+/** Aplica a decisão lembrada, se houver. `true` = resolvido aqui, sem cartão. */
+function applyRemembered(target: RememberTarget | undefined, allow: () => void, deny: () => void): boolean {
+  const decision = target && approvalMemory.get(target.key);
+  if (!target || !decision) return false;
+  auth.audit("approval_remembered", { runnerId: LOCAL_ID, detail: `${decision === "allow" ? "sempre" : "nunca"}: ${target.label}`.slice(0, 400) });
+  if (decision === "allow") allow(); else deny();
+  return true;
+}
 const pendingAdaptiveApprovals = new Map<string, PendingAdaptiveApproval>();
 function adaptiveApprovalList(): AdaptiveApprovalRequest[] {
   const now = Date.now();
@@ -625,13 +649,25 @@ function adaptiveApprovalList(): AdaptiveApprovalRequest[] {
   }
   return [...pendingAdaptiveApprovals.values()].map((item) => item.approval).sort((a, b) => a.createdAt - b.createdAt);
 }
-function broadcastAdaptiveApprovals(): void { broadcastAll({ t: "adaptive_approvals", approvals: adaptiveApprovalList() }); }
+/** Pedido com `detail` (e-mail) é só do dono: destinatário e corpo não vão para as telas de convidados. */
+function broadcastAdaptiveApprovals(): void {
+  const approvals = adaptiveApprovalList();
+  const owner = { t: "adaptive_approvals", approvals }, others = { t: "adaptive_approvals", approvals: approvals.filter((a) => !a.detail) };
+  for (const c of wss.clients) {
+    const w = c as WebSocket;
+    if (w.readyState === WebSocket.OPEN && !runnerSockets.has(w) && !liveConnections.has(w)) send(w, isOwnerSocket(w) ? owner : others);
+  }
+}
 function queueRoutineApproval(r: Routine, reason: string): void {
   const sid = "routine-" + r.id;
   const existing = [...pendingAdaptiveApprovals.values()].find((item) => item.routineId === r.id);
   if (existing) { broadcastAdaptiveApprovals(); return; }
+  // O texto da rotina faz parte da chave: mudou o que ela faz, o "sempre" antigo não vale mais.
+  const remember = rememberable("routine_background", `Rodar a rotina ${r.name}`, r.id, r.prompt, r.runnerId || LOCAL_ID, r.cwd || "");
+  if (applyRemembered(remember, () => void runRoutine(r, true), () => {})) return;
   const resolved = resolveAdaptivePolicy(adaptivePolicyDoc, { cwd: r.cwd || CWD, sessionId: sid });
   const approval = createAdaptiveApprovalRequest({
+    rememberLabel: remember.label,
     id: `routine:${r.id}:${Date.now()}`,
     action: "routine_background",
     title: "⏰ " + r.name,
@@ -640,15 +676,20 @@ function queueRoutineApproval(r: Routine, reason: string): void {
     sessionId: sid,
     ttlMs: 12 * 60 * 60 * 1000,
   });
-  pendingAdaptiveApprovals.set(approval.id, { approval, routineId: r.id });
+  pendingAdaptiveApprovals.set(approval.id, { approval, remember, routineId: r.id });
   recordAdaptiveDecision({ kind: "routine", action: "ask", reason, sessionId: sid, detail: r.name, policyId: approval.policyId });
   notifyEvent("machine", "Rotina aguardando aprovação", `${r.name}: ${reason}`, sid);
   broadcastAdaptiveApprovals();
 }
-function completeAdaptiveApproval(id: string, action: "approve" | "reject", audit?: { userId?: string; deviceId?: string }): AdaptiveApprovalRequest | undefined {
+function completeAdaptiveApproval(id: string, action: "approve" | "reject", audit?: { userId?: string; deviceId?: string }, remember = false): AdaptiveApprovalRequest | undefined {
   const pending = pendingAdaptiveApprovals.get(id);
   if (!pending) return undefined;
   pendingAdaptiveApprovals.delete(id);
+  if (remember && pending.remember) {
+    const { kind, key, label } = pending.remember;
+    approvalMemory.remember(kind, key, label, action === "approve" ? "allow" : "deny");
+    auth.audit("approval_memory_set", { ...audit, detail: `${action === "approve" ? "sempre" : "nunca"}: ${label}`.slice(0, 400) });
+  }
   if (action === "approve") {
     if (pending.resolve) pending.resolve(true);
     else if (pending.routineId) { const routine = routines.get(pending.routineId); if (routine) void runRoutine(routine, true); }
@@ -1114,9 +1155,11 @@ function routinePushTarget(actor: ContextActor): PushActor | undefined {
 }
 function rememberSessionNotificationTarget(runnerId: string, sessionId: string, actor?: ContextActor): void {
   const key = notificationKey(runnerId, sessionId);
-  if (actor?.source === "routine" && !routinePushTarget(actor)) { sessionNotificationTargets.delete(key); return; }
-  const principalId = actor?.userId || "local";
-  sessionNotificationTargets.set(key, { principalId });
+  const id = actor?.userId || "local";
+  // Fala do listener e continuação de job trazem a IDENTIDADE ("owner", "u:<id>"), que não é um login de
+  // aparelho: guardada assim, o aviso não achava ninguém.
+  if (id === "local" || id === auth.OWNER_IDENTITY || (actor?.source === "routine" && !routinePushTarget(actor))) { sessionNotificationTargets.delete(key); return; }
+  sessionNotificationTargets.set(key, { principalId: id.replace(/^u:/, "") });
 }
 function notificationTargetForSession(runnerId: string, sessionId: string): PushActor | undefined {
   const remembered = sessionNotificationTargets.get(notificationKey(runnerId, sessionId));
@@ -1178,7 +1221,7 @@ function secHeaders(nonce?: string, host?: string): Record<string, string> {
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY",
     "referrer-policy": "no-referrer",
-    "permissions-policy": "microphone=(self), camera=(), geolocation=(self)",
+    "permissions-policy": "microphone=(self), camera=(self), geolocation=(self)",
     "content-security-policy": csp(nonce, host),
   };
 }
@@ -1204,6 +1247,7 @@ const server = createServer((req, res) => {
   // BRW-IDE-00 F2 — ferramentas de browser da IA da máquina do HUB (sessões locais). Loopback + token
   // POR TURNO (só turno do dono recebe um); o nível de §3.1 é aplicado dentro do serviço.
   if (urlPath === "/internal/browser") { serveBrowserBridgeHttp(localBrowserAgent, req, res, secHeaders()); return; }
+  if (urlPath === "/internal/assistant") { serveAssistantToolsHttp(assistantTools, req, res, secHeaders()); return; }
   // Ponte de tarefas (C3) — jarvis_task_* de qualquer IA cai aqui: o Hub resolve sessão → projeto →
   // conexão do COFRE e executa com a conta certa. A IA nunca vê credencial nem escolhe conta.
   // `create` segura a resposta até a aprovação do dono (ou autoApprove do projeto, sem divergência).
@@ -1543,6 +1587,58 @@ function wakeLeaseFor(ws: WebSocket): { leaseId: string; epoch: number } | undef
   return wakeLeaseSockets.get(ws);
 }
 
+/** Listeners que sabem executar comandos do computador (sessão interativa do Windows). */
+const pcCommandListeners = new Set<WebSocket>();
+const pendingPcCommands = new Map<string, { ws: WebSocket; settle: (r: { ok: boolean; text: string }) => void }>();
+/** Qual PC executa: o próprio listener que ouviu; de outro aparelho, só quando a frase nomeia o computador. */
+function pcListenerFor(ws: WebSocket, namesPc: boolean): WebSocket | undefined {
+  if (pcCommandListeners.has(ws)) return ws;
+  if (!namesPc || !isOwnerSocket(ws)) return undefined;
+  const open = [...pcCommandListeners].filter((c) => c.readyState === WebSocket.OPEN);
+  // "o computador" é o que tem a vez da voz; sem nenhum, a máquina do Hub antes das outras.
+  return open.find(isCurrentWakeOwner) || open.find((c) => !voicePrincipalOf(c)) || open[0];
+}
+function sendPcCommand(target: WebSocket, command: PcCommand): Promise<{ ok: boolean; text: string }> {
+  return new Promise((done) => {
+    const id = randomUUID();
+    const settle = (r: { ok: boolean; text: string }): void => { clearTimeout(timer); pendingPcCommands.delete(id); done(r); };
+    const timer = setTimeout(() => settle({ ok: false, text: "O computador não respondeu ao comando." }), 20_000);
+    pendingPcCommands.set(id, { ws: target, settle });
+    send(target, { t: "pc_command", id, ...command });
+  });
+}
+/** Listener DESTA máquina que lê a tela (`reason` vazio = pronto). Um listener remoto nunca entra aqui. */
+let screenListener: { ws: WebSocket; reason: string } | undefined;
+const pendingScreenReads = new Map<string, { ws: WebSocket; settle: (r: { ok: boolean; data?: any; error?: string }) => void }>();
+function requestScreen(op: ScreenOp, window: string, signal: AbortSignal): Promise<any> {
+  return new Promise((done, fail) => {
+    const target = screenListener?.ws;
+    if (!target) { fail(new Error("o listener deste computador não está conectado")); return; }
+    if (signal.aborted) { fail(new Error("o pedido foi cancelado")); return; }
+    const id = randomUUID();
+    const settle = (r: { ok: boolean; data?: any; error?: string }): void => {
+      clearTimeout(timer); signal.removeEventListener("abort", onAbort); pendingScreenReads.delete(id);
+      if (r.ok && r.data) done(r.data); else fail(new Error(String(r.error || "não consegui ler a tela").slice(0, 300)));
+    };
+    const onAbort = (): void => settle({ ok: false, error: "o pedido foi cancelado" });
+    const timer = setTimeout(() => settle({ ok: false, error: "o computador não respondeu a tempo" }), 25_000);
+    signal.addEventListener("abort", onAbort, { once: true });
+    pendingScreenReads.set(id, { ws: target, settle });
+    send(target, { t: "desktop_request", id, op, window });
+  });
+}
+/** Hora, volume, mídia, travar, abrir programa: resolvido aqui, sem IA. `null` = não é comigo. */
+async function runInstantCommand(ws: WebSocket, text: string): Promise<{ text: string; spoken?: string; speak: boolean; personal?: boolean } | null> {
+  const instant = parseInstantCommand(text);
+  if (!instant) return null;
+  if (instant.kind === "brief") return spokenBrief(ws, instant.greeting);
+  if (instant.kind !== "pc") return { text: sayNow(instant.kind), speak: true };
+  const target = pcListenerFor(ws, instant.namesPc);
+  if (!target) return null;
+  const r = await sendPcCommand(target, instant.command);
+  auth.audit("pc_command", { runnerId: LOCAL_ID, deviceId: principalOf(ws)?.deviceId || undefined, detail: `${instant.command.action}: ${r.ok ? "ok" : "falhou"}` });
+  return { text: r.text || (r.ok ? "Feito." : "Não consegui."), speak: pcCommandSpeaks(instant.command, r.ok) };
+}
 function isCurrentWakeOwner(ws: WebSocket): boolean {
   const lease = wakeLeaseFor(ws);
   return wakeClients.has(ws) && !!lease && voiceOwnership.isCurrent(lease.leaseId, lease.epoch);
@@ -1945,6 +2041,15 @@ function broadcastOn(runnerId: string, sessionId: string, obj: unknown): void {
   for (const c of clientsAuthorizedFor(runnerId)) if (c.readyState === c.OPEN && subs.get(c) === sessionId && canAccessSession(c, runnerId, sessionId)) c.send(s);
 }
 function broadcast(sessionId: string, obj: unknown): void { broadcastOn(LOCAL_ID, sessionId, obj); }
+const loopGuard = new LoopGuard();
+/** IA repetindo a mesma chamada: avisa quem está na sessão e, se dobrar, também por notificação. */
+function warnAgentLoop(runnerId: string, sessionId: string, event: AgentEvent): void {
+  const loop = loopGuard.observe(runnerId + "\0" + sessionId, event);
+  if (!loop) return;
+  log.warn("agent_loop", { runnerId, sessionId, tool: loop.tool, times: loop.times, period: loop.period });
+  broadcastOn(runnerId, sessionId, { t: "notice", message: loopNotice(loop) });
+  if (loop.level === 2) notifyEvent("machine", "IA possivelmente em laço", loopNotice(loop), sessionId);
+}
 /** to every UI client (skips runner sockets) */
 function broadcastAll(obj: unknown): void {
   const s = JSON.stringify(obj);
@@ -2168,6 +2273,8 @@ function isWakeListenerFrame(msg: any): boolean {
   // Fila de fala (VOZ-01 F1, passo 5): o listener avisa "terminei", fecha a janela de resposta sem fala
   // e interrompe a fala quando ouve Jarvis no meio dela.
   if (msg.t === "speech_caps" || msg.t === "tts_played" || msg.t === "tts_started" || msg.t === "voice_client" || msg.t === "tts_window_closed" || msg.t === "wake_barge_in") return true;
+  // Comandos do computador (volume, mídia, travar, abrir programa): quem executa é o listener.
+  if (msg.t === "pc_caps" || msg.t === "pc_command_result" || msg.t === "desktop_result") return true;
   if (msg.t === "realtime_tool_call") return msg.sessionId === WAKE_SESSION && typeof msg.text === "string" && typeof msg.callId === "string";
   if (msg.t === "realtime_audio") return msg.sessionId === WAKE_SESSION && typeof msg.audioId === "string" && typeof msg.audio === "string";
   if (msg.t === "voice") return msg.sessionId === WAKE_SESSION && msg.speak === true && typeof msg.audio === "string";
@@ -3059,6 +3166,7 @@ const localBrowserAgent = new BrowserAgentService(localBrowser, {
   onGrants: (g) => onBrowserAgentGrants(LOCAL_ID, g),
 });
 const LOCAL_BROWSER_AGENT_URL = `http://127.0.0.1:${PORT}/internal/browser`;
+const ASSISTANT_TOOLS_URL = `http://127.0.0.1:${PORT}/internal/assistant`;
 const browserDeniedAuditAt = new WeakMap<WebSocket, number>();
 function watchBrowser(ws: WebSocket, runnerId: string): void {
   for (const [rid, set] of browserWatchers) if (rid !== runnerId && set.delete(ws) && !set.size) browserWatchers.delete(rid);
@@ -3810,7 +3918,7 @@ function relayRunner(rc: RunnerConn, m: any): void {
     if (!pending || !request || pending.runnerId !== rc.id || pending.ws !== request.socket || typeof m.token !== "string") return;
     const confirmation: PendingMemoryConfirmation = { runnerId: rc.id, sessionId: pending.sessionId, actor: pending.actor, mode: "repo-remote", expiresAt: Number(m.expiresAt) || Date.now() + MEMORY_PREVIEW_TTL_MS, ownerGeneration: pending.sessionId ? captureSessionOwnerGeneration(rc.id, pending.sessionId) : undefined };
     pendingMemoryConfirmations.set(m.token, confirmation);
-    sendMemoryFrame(request.socket, confirmation, { t: "memory_preview", token: m.token, target: m.target, note: m.note, appendText: m.appendText, beforeHash: m.beforeHash, exists: !!m.exists, expiresAt: m.expiresAt, runnerId: rc.id, sessionId: pending.sessionId, mode: "repo" });
+    sendMemoryFrame(request.socket, confirmation, { t: "memory_preview", token: m.token, target: m.target, note: m.note, appendText: m.appendText, beforeHash: m.beforeHash, exists: !!m.exists, expiresAt: m.expiresAt, runnerId: rc.id, sessionId: pending.sessionId, mode: "repo", suspicious: detectInjection(String(m.note || "")).flagged || undefined });
     return;
   }
   if (m.t === "memory_applied") {
@@ -3946,6 +4054,7 @@ function relayRunner(rc: RunnerConn, m: any): void {
   if (m.t === "filediff") { const request = takePendingRequest(rc, m.reqId, ["filediff"]); if (request) send(request.socket, { t: "filediff", path: m.path, name: m.name, rows: m.rows, adds: m.adds, dels: m.dels, error: m.error }); return; }
   if (m.t === "agent_event") {
     const event = m.event as AgentEvent, sid = m.sessionId, mkey = rc.id + "\0" + sid;
+    warnAgentLoop(rc.id, sid, event);
     if (event.kind === "accepted") { activityBuf.set(mkey, []); remoteTurnStart.set(mkey, Date.now()); }
     const b = activityBuf.get(mkey); if (b && b.length < 600) b.push(event);
     if (event.kind === "usage" && event.usage) addUsage(sid, m.agent || "remote-unknown", event.usage, rc.id);
@@ -4776,6 +4885,39 @@ const localSeenTurns = createSeenSet();
 // The automatic router runs before runManagedTurn/Runner dedupe. Guard the inbound frame as well,
 // otherwise a reconnect could spend a second routing call even though the main turn is at-most-once.
 const incomingTurns = createSeenSet(1000);
+/**
+ * Mensagens já RECEBIDAS dos aparelhos, por (pessoa, id), lembradas em disco. O aparelho guarda cada
+ * mensagem até ouvir `msg_ack`; se o socket morreu no caminho ele reenvia o MESMO id na reconexão, e
+ * o reenvio não pode virar um segundo turno — nem quando o Hub reiniciou no meio.
+ */
+const receivedMessages = createFileSeenSet(join(JARVIS_DIR, "hub", "received-messages.log"));
+const CLIENT_MSG_ID = /^[A-Za-z0-9_.:-]{6,80}$/;
+/** Confirma a mensagem ao aparelho. `true` = repetida: quem chama para por aqui. */
+function acknowledgeClientMessage(ws: WebSocket, msgId: string): boolean {
+  const duplicate = !receivedMessages.add(`${auth.identityOf(socketPrincipalId(ws))}|${msgId}`);
+  send(ws, { t: "msg_ack", msgId, ok: true, duplicate });
+  return duplicate;
+}
+/** Mensagem guardada no aparelho enquanto não havia conexão: entra na FILA da sessão dela, na máquina
+ *  dela — não na que está aberta na tela agora — e roda quando a sessão estiver livre. */
+function acceptOutboxMessage(ws: WebSocket, msg: any): void {
+  const msgId = String(msg.msgId || ""), sid = String(msg.sessionId || ""), rid = String(msg.runnerId || LOCAL_ID);
+  const refuse = (error: string): void => send(ws, { t: "msg_ack", msgId, ok: false, error });
+  if (!CLIENT_MSG_ID.test(msgId)) return;
+  if (!sid || typeof msg.text !== "string") { refuse("mensagem incompleta"); return; }
+  if (rid !== LOCAL_ID && !runners.has(rid)) { refuse("a máquina desta conversa não existe mais"); return; }
+  if (!canUseRunner(ws, rid) || !canAccessSession(ws, rid, sid) || isInternalExecutionSession(rid, sid)) { refuse("sem acesso a esta conversa"); return; }
+  if (acknowledgeClientMessage(ws, msgId)) return;
+  auth.audit("send", { userId: principalOf(ws)?.userId, deviceId: principalOf(ws)?.deviceId, runnerId: rid, detail: `${sid} (fila do aparelho): ${msg.text.slice(0, 80)}` });
+  enqueueChatTurn(rid, sid, {
+    text: msg.text, atts: Array.isArray(msg.attachments) ? msg.attachments : [], model: typeof msg.model === "string" ? msg.model : undefined,
+    effort: typeof msg.effort === "string" ? msg.effort : undefined, fastMode: msg.fastMode === true, auto: autoFlags(msg.auto),
+    // Escrita em modo "planejar", sai em "planejar": sem isto a mensagem guardada rodava no modo da sessão.
+    permissionMode: normalizePermissionMode(typeof msg.permissionMode === "string" ? msg.permissionMode : undefined),
+    runnerId: rid !== LOCAL_ID ? rid : undefined, msgId, actor: actorOf(ws, "queue"),
+  });
+  void maybeFlushQueue(rid, sid, false);
+}
 /** Conversation reads existing execution journals. It never invents completion from an ACK. */
 const conversationListRequests = new WeakMap<WebSocket, ConversationListRequest>();
 function conversationTasks(ws: WebSocket): ConversationTask[] {
@@ -5169,7 +5311,17 @@ async function conversationRequest(ws: WebSocket, msg: any, text: string): Promi
     }
   }
 }
-const executionPrincipalContext = new AsyncLocalStorage<string>();
+/** De quem é o turno em curso. `known: false` = o Hub não sabe quem pediu e usou o padrão (o dono). */
+interface TurnPrincipal { principalId: string; known: boolean }
+const executionPrincipalContext = new AsyncLocalStorage<TurnPrincipal>();
+/** Sem dono conhecido, o trabalho é atribuído ao dono da máquina (dado antigo, serviço local), mas isso
+ *  é atribuição, não identidade: quem abre as ferramentas dele precisa olhar `known`. */
+function turnPrincipal(sid: string, userId?: string | null): TurnPrincipal {
+  const id = String(userId ?? "").trim();
+  if (id && id !== "local") return { principalId: auth.identityOf(id), known: true };
+  const bound = captureSessionOwnerGeneration(LOCAL_ID, sid).principalId;
+  return { principalId: bound || auth.OWNER_IDENTITY, known: !!bound || !auth.AUTH_ENABLED };
+}
 const turnCtx: TurnCtx = {
   seen: (turnId) => localSeenTurns.add(turnId),
   afterStored: (sid) => { activityBuf.delete(scopedSessionKey(LOCAL_ID, sid)); },
@@ -5241,8 +5393,7 @@ async function runOwnedManagedTurn(sid: string, input: ManagedTurnInput): Promis
   turnInitiators.set(LOCAL_ID, sid, turnInitiatorOf(input.actor, { voice: !!input.voiceFlowId, turnId: input.turnId }));
   // The caller owns the dispatch reservation; activeRuns may already mark this preflight.
   await reconcileFromNative(store.ensure(sid), true);
-  const principalId = input.actor?.userId ? actorPrincipalId(input.actor) : captureSessionOwnerGeneration(LOCAL_ID, sid).principalId || auth.OWNER_IDENTITY;
-  return executionPrincipalContext.run(principalId, () => runManagedTurn(turnCtx, sid, input));
+  return executionPrincipalContext.run(turnPrincipal(sid, input.actor?.userId), () => runManagedTurn(turnCtx, sid, input));
 }
 
 /** One full turn against a session's agent: store+broadcast the user msg, get the reply, speak if asked. */
@@ -5289,6 +5440,8 @@ async function runRoutine(r: Routine, approved = false, actorOverride?: ContextA
   const sid = "routine-" + r.id;
   const routineActor: ContextActor = actorOverride || { userId: r.principalId || "local", deviceId: r.deviceId || "local", source: "routine" };
   const routineTarget = routinePushTarget(routineActor);
+  // Não passa pela política de segundo plano: nenhum agente roda e nada é alterado, só lê e entrega ao dono.
+  if (r.kind === "morning_brief") { await runMorningBriefRoutine(r, sid, routineActor, routineTarget); return; }
   const flags = autoFlags(r.auto);
   if (!approved) {
     const resolved = resolveAdaptivePolicy(adaptivePolicyDoc, { cwd: r.cwd || CWD, sessionId: sid });
@@ -5388,6 +5541,178 @@ function handleNewsMsg(ws: WebSocket, msg: any): boolean {
   } catch (e: any) { send(ws, { t: "error", message: "Notícias: " + String(e?.message || e) }); return true; }
   return false;
 }
+// ---- E-mail do dono (Gmail) + ferramentas do dono para as IAs desta máquina ----
+/** Cartão de envio: a mensagem inteira na tela do dono, e a resposta segura a ferramenta da IA. */
+function confirmMailSend(preview: MailPreview, ctx: { sessionId: string; signal: AbortSignal }): Promise<MailDecision> {
+  return new Promise((done) => {
+    if (ctx.signal.aborted) { done("cancelled"); return; }
+    const recipients = preview.to.join(", ");
+    const approval = createAdaptiveApprovalRequest({
+      id: `mail:${randomUUID()}`, action: "mail_send", title: `✉ ${preview.reply ? "Responder" : "Enviar"} e-mail para ${recipients}`.slice(0, 200), reason: "pedido pela IA da sessão",
+      policy: resolveAdaptivePolicy(adaptivePolicyDoc, { sessionId: ctx.sessionId }).policy, sessionId: ctx.sessionId, ttlMs: ASSISTANT_CONFIRM_TTL_MS,
+      detail: { rows: [{ label: "De", value: preview.from }, { label: "Para", value: recipients }, ...(preview.cc.length ? [{ label: "Cc", value: preview.cc.join(", ") }] : []), { label: "Assunto", value: preview.subject }], body: preview.body },
+    });
+    const finish = (decision: MailDecision): void => {
+      clearTimeout(timer); ctx.signal.removeEventListener("abort", onAbort);
+      if (pendingAdaptiveApprovals.delete(approval.id)) broadcastAdaptiveApprovals();
+      done(decision);
+    };
+    const onAbort = (): void => finish("cancelled");
+    const timer = setTimeout(() => finish("expired"), ASSISTANT_CONFIRM_TTL_MS);
+    timer.unref?.();
+    ctx.signal.addEventListener("abort", onAbort, { once: true });
+    pendingAdaptiveApprovals.set(approval.id, { approval, resolve: (approved) => finish(approved ? "approved" : "rejected") });
+    broadcastAdaptiveApprovals();
+    notifyEvent("machine", "E-mail esperando sua confirmação", `Para ${recipients}: ${preview.subject}`, ctx.sessionId);
+  });
+}
+function sendToOwners(payload: unknown): void {
+  for (const c of wss.clients) { const w = c as WebSocket; if (w.readyState === WebSocket.OPEN && !runnerSockets.has(w) && isOwnerSocket(w)) send(w, payload); }
+}
+const mail = new MailService({
+  dir: join(JARVIS_DIR, "hub"),
+  // Mesmo contrato do resto do cofre: valor no env do Hub, escondido dos processos filhos.
+  secrets: {
+    get: (name) => process.env[name] || undefined,
+    set: (name, value) => { secretVault.set(name, value); if (process.env[name] === undefined || vaultEnvOwned.has(name)) { process.env[name] = value; vaultEnvOwned.add(name); hideEnvFromChildren(name); } },
+    remove: (name) => { secretVault.remove(name); if (vaultEnvOwned.delete(name)) { delete process.env[name]; unhideEnvFromChildren(name); } },
+  },
+  confirmSend: confirmMailSend,
+  onState: () => sendToOwners(mail.state()),
+  audit: (event, detail) => auth.audit(event, { runnerId: LOCAL_ID, detail: detail.slice(0, 400) }),
+});
+const screen = new ScreenService({
+  dir: join(JARVIS_DIR, "hub"),
+  request: requestScreen,
+  unavailable: () => screenListener ? screenListener.reason : "o listener deste computador não está conectado (é ele que enxerga a sua área de trabalho)",
+  onState: () => sendToOwners(screen.state()),
+  audit: (event, detail) => auth.audit(event, { runnerId: LOCAL_ID, detail: detail.slice(0, 400) }),
+});
+/** O que vem do e-mail, da agenda ou da tela fica na conversa: dali em diante ela é só do dono. Lança se
+ *  a sessão já é de outra pessoa — quem chama não pode escrever o conteúdo nela. */
+function keepSessionToOwner(sid: string): void {
+  try { bindPersonalSession(LOCAL_ID, sid, { userId: auth.OWNER_IDENTITY, source: "system" }); }
+  catch { throw new Error("esta conversa é de outra pessoa: os dados do dono não entram nela"); }
+}
+const assistantTools = new AssistantToolService([mail, screen], (turn) => keepSessionToOwner(turn.sessionId));
+function handleScreenMsg(ws: WebSocket, msg: any): boolean {
+  if (msg?.t !== "screen_state" && msg?.t !== "screen_access" && msg?.t !== "screen_test") return false;
+  if (!requireOwner(ws)) return true;
+  if (msg.t === "screen_access") { screen.setAiAccess(msg.on === true); return true; }
+  if (msg.t === "screen_test") {
+    void screen.test(AbortSignal.timeout(50_000)).then((r) => send(ws, { t: "screen_test", ok: true, ...r }), (e) => send(ws, { t: "screen_test", ok: false, error: String(e?.message ?? e).slice(0, 300) }));
+    return true;
+  }
+  send(ws, screen.state());
+  return true;
+}
+// ---- Resumo da manhã: rotina agendada ou "bom dia" por voz, montado pelo Hub sem IA ----
+/** De quem são a localização e a agenda: esses dados ficam guardados por login de aparelho. */
+function briefActor(ws: WebSocket): ContextActor {
+  const actor = actorOf(ws);
+  if (actor.userId || !auth.AUTH_ENABLED) return actor;
+  // O listener do PC não tem login: vale o de quem agendou o resumo ou, na falta, o de uma tela aberta do dono.
+  const scheduled = routines.list().find((r) => r.kind === "morning_brief" && r.principalId);
+  if (scheduled) return { userId: scheduled.principalId, deviceId: scheduled.deviceId, source: "user" };
+  const screen = [...wss.clients].find((c) => c.readyState === WebSocket.OPEN && !runnerSockets.has(c as WebSocket) && isOwnerSocket(c as WebSocket)) as WebSocket | undefined;
+  return screen ? actorOf(screen) : actor;
+}
+async function morningBriefFor(actor: ContextActor, now = new Date()): Promise<MorningBrief> {
+  const person = { principalId: actor.userId || "local", deviceId: actor.deviceId || "local", owner: false };
+  const personalOn = personalAssistant.isOperational(person);
+  const window = { startAt: now.getTime(), endAt: Math.max(endOfDay(now), now.getTime() + 60 * 60_000) };
+  type PersonalQuery = Parameters<typeof personalAssistant.queryContext>[1];
+  /** `null` = nenhuma fonte ligada para isto; todas as ligadas falharam = erro. */
+  const candidates = async (query: PersonalQuery, signal: AbortSignal) => {
+    const r = await personalAssistant.queryContext(randomUUID(), query, person, signal);
+    if (r.results.length) return r.results.flatMap((x) => x.items);
+    if (r.errors.length) throw new Error(r.errors.map((e) => `${e.sourceId}: ${e.error}`).join("; "));
+    return null;
+  };
+  return buildMorningBrief({
+    weather: async (signal) => {
+      if (!personalOn) return null;
+      // De manhã a última localização do aparelho já venceu: usa a casa, se ela está liberada para clima.
+      const places = personalAssistant.store.get(person.principalId).favorites.filter((f) => f.purposes.includes("weather"));
+      const home = places.find((f) => [f.label, ...f.aliases].some((n) => /^(casa|home|lar|hogar)$/i.test(n.trim()))) || places[0];
+      const located = personalAssistant.hasPointFor("weather", person);
+      if (!located && !home) return null; // sem lugar nenhum não há previsão a pedir: não é falha
+      const items = await candidates({ purpose: "weather", ...window, limit: 1, ...(located ? {} : { filters: { favoriteId: home!.id } }) }, signal);
+      const forecast = items?.find((c) => c.kind === "weather_forecast");
+      return forecast ? forecast.data as unknown as OpenMeteoWeatherData : null;
+    },
+    calendar: async (signal) => {
+      if (!personalOn) return null;
+      const items = await candidates({ purpose: "calendar", ...window, limit: 50 }, signal);
+      if (!items) return null;
+      // Agenda que só mostra livre/ocupado não tem título: o horário ocupado ainda vale.
+      return items.filter((c) => c.kind === "calendar_event" || (c.kind === "calendar_availability" && (c.data as { availability?: string })?.availability === "busy")).map((c): BriefEvent => {
+        const d = c.data as Partial<BriefEvent>;
+        return { title: c.kind === "calendar_event" && c.title !== "Busy" ? c.title : "", startAt: Number(d.startAt), endAt: Number(d.endAt), allDay: d.allDay === true, location: typeof d.location === "string" ? d.location : undefined };
+      });
+    },
+    mail: async (signal) => {
+      if (!mail.isConnected) return null;
+      const rows = await mail.unread(10, signal);
+      return { rows, more: rows.length >= 10, detail: mail.aiAllowed };
+    },
+    news: async () => {
+      const date = news.dates(1)[0], yesterday = new Date(now); yesterday.setDate(yesterday.getDate() - 1);
+      return date && date >= dateKey(yesterday) ? { date, reports: news.reports(date) } : null;
+    },
+    work: async () => ({
+      questions: pendingAsks.list().map((row) => row.runnerId === LOCAL_ID ? store.get(row.sessionId)?.title || "sessão" : `sessão em ${runnerLabels[row.runnerId] || row.runnerId}`),
+      approvals: adaptiveApprovalList().map((a) => a.title),
+      stopped: routines.list().filter((r) => r.disabledReason).map((r) => r.name),
+    }),
+  }, { now, onError: (part, error) => log.warn("morning_brief_part_failed", { part, error: String((error as Error)?.message || error).slice(0, 300) }) });
+}
+async function runMorningBriefRoutine(r: Routine, sid: string, actor: ContextActor, target?: PushActor): Promise<void> {
+  // E-mail, agenda e pendências são do dono: rotina de quem deixou de ser dono não os lê.
+  if (auth.identityOf(actor.userId) !== auth.OWNER_IDENTITY) { noteRoutineOutcome(r, { ok: false, error: "o resumo da manhã só roda para o dono" }, target); return; }
+  try {
+    const brief = await morningBriefFor(actor), title = "⏰ " + r.name;
+    store.ensure(sid, { agent: agents.default, cwd: CWD, title });
+    keepSessionToOwner(sid);
+    const message = { role: "assistant" as const, text: brief.text, ts: Date.now(), agent: "jarvis" };
+    store.add(sid, message); broadcast(sid, { t: "message", message: { sessionId: sid, ...message } });
+    pushSessions(); // sem turno de IA não há evento que atualize a lista: a sessão nova só apareceria depois
+    notifyEvent("done", title, brief.text.replace(/\*\*/g, ""), sid, target);
+    if (r.speak && !speech.isOff()) {
+      const viewers = sessionViewers(LOCAL_ID, sid);
+      await speakReplyChunks([voiceKey(LOCAL_ID, sid)], brief.spoken, (frame) => enqueueSpeech(LOCAL_ID, sid, { ...frame }, viewers)).catch((e) => log.warn("morning_brief_speech_failed", { error: String(e?.message || e).slice(0, 200) }));
+    }
+    noteRoutineOutcome(r, !brief.parts.length && brief.failed.length ? { ok: false, error: `não consegui ver: ${brief.failed.join(", ")}` } : { ok: true }, target);
+  } catch (e: any) { noteRoutineOutcome(r, { ok: false, error: String(e?.message || e).slice(0, 240) }, target); }
+}
+let briefGreetedOn = "";
+/** Resumo por voz. "Bom dia" sozinho só vira resumo na primeira vez de cada manhã, e se houver o que dizer. */
+async function spokenBrief(ws: WebSocket, greeting: boolean): Promise<{ text: string; spoken: string; speak: boolean; personal: true } | null> {
+  if (!wakeClients.has(ws) && !isOwnerSocket(ws)) return null;
+  const now = new Date(), today = dateKey(now);
+  if (greeting && (now.getHours() < 4 || now.getHours() >= 12 || briefGreetedOn === today)) return null;
+  if (greeting) briefGreetedOn = today; // antes do await: dois "bom dia" seguidos não geram dois resumos
+  const brief = await morningBriefFor(briefActor(ws), now);
+  if (greeting && !brief.parts.length) return null;
+  briefGreetedOn = now.getHours() < 12 ? today : briefGreetedOn;
+  return { text: brief.text, spoken: brief.spoken, speak: true, personal: true };
+}
+function handleMailMsg(ws: WebSocket, msg: any): boolean {
+  if (typeof msg?.t !== "string" || !msg.t.startsWith("mail_")) return false;
+  if (!requireOwner(ws)) return true;
+  const fail = (e: any): void => send(ws, { t: "mail_error", message: String(e?.message ?? e).slice(0, 300) });
+  const text = (v: unknown, max: number): string | undefined => (typeof v === "string" ? v.slice(0, max) : undefined);
+  try {
+    if (msg.t === "mail_state") send(ws, mail.state());
+    else if (msg.t === "mail_configure") mail.configure({ json: text(msg.json, 8_000), clientId: text(msg.clientId, 300), clientSecret: text(msg.clientSecret, 300) });
+    else if (msg.t === "mail_connect") mail.startLogin().then((url) => send(ws, { t: "mail_login_url", url }), fail);
+    else if (msg.t === "mail_finish") mail.finishLogin(text(msg.url, 4_000) || "").catch(fail);
+    else if (msg.t === "mail_disconnect") mail.disconnect().catch(fail);
+    else if (msg.t === "mail_ai_access") mail.setAiAccess(msg.on === true);
+    else return false;
+  } catch (e: any) { fail(e); }
+  return true;
+}
 const legacyRoutineWarned = new Set<string>();
 // Até onde o agendador já olhou. No boot começa ROUTINE_MISSED_GRACE_MS atrás: o minuto perdido enquanto
 // o Hub subia (boot de 170–200 s) ou atualizava ainda dispara — uma vez, ver dueSlot. Durante o update o
@@ -5434,7 +5759,7 @@ async function looksLikeTopicShift(sid: string, text: string): Promise<boolean> 
   if (!memory.has(sid)) return false;
   const vec = await embedOne(text);
   if (!vec.length) return false;
-  const [hit] = memory.search(vec, { topK: 1, minScore: 0, sessionId: sid });
+  const [hit] = memory.search(vec, { topK: 1, minScore: 0, sessionId: sid, includeQuarantined: true }); // só a nota, nunca o texto
   return !!hit && hit.score < 0.15;
 }
 // ---- voz ambiente: staging (refinar a fala por voz ANTES de comprometer no chat real) --------
@@ -6037,7 +6362,8 @@ function injectJobContinuation(job: BackgroundJob, text: string): { ok: true } |
   // se a sessão ainda EXISTE de alguma forma: transcript nativo legível, ou linha no store.
   if (!originSessionAlive(sid, runnerId)) return { ok: false, reason: "a sessão de origem não existe mais nesta máquina" };
   const owner = captureSessionOwnerGeneration(runnerId, sid);
-  const actor: ContextActor = { userId: owner.principalId || "local", deviceId: "hub", source: "system" };
+  // Quem pediu o job, e não "local": sem saber quem foi, a continuação roda sem as ferramentas do dono.
+  const actor: ContextActor = { userId: job.principalId || owner.principalId || "local", deviceId: "hub", source: "system" };
   enqueueChatTurn(runnerId, sid, { text, atts: [], actor, msgId: `job:${job.jobId}` });
   void maybeFlushQueue(runnerId, sid, false);
   return { ok: true };
@@ -6073,14 +6399,14 @@ const JOB_CHAIN_WINDOW_MS = 15 * 60_000;
  *  survives this turn (and the Hub); pollBackgroundJobs picks up its completion. Anti-loop: refuse if
  *  this session already spawned MAX jobs in the recent window (a runaway background→continue→background
  *  chain), so the depth carried into planJobContinuation stays bounded. */
-function startLocalBackgroundJob(originSessionId: string, command: string, cwd: string): BackgroundJob | undefined {
+function startLocalBackgroundJob(originSessionId: string, command: string, cwd: string, principalId?: string): BackgroundJob | undefined {
   const now = Date.now();
   const depth = backgroundJobs.list().filter((j) => j.originSessionId === originSessionId && now - j.createdAt < JOB_CHAIN_WINDOW_MS).length;
   if (depth >= DEFAULT_MAX_AUTO_CONTINUE_DEPTH) {
     broadcastOn(LOCAL_ID, originSessionId, { t: "notice", message: `Limite de tarefas em segundo plano nesta sessão atingido (${DEFAULT_MAX_AUTO_CONTINUE_DEPTH}); rode manualmente.` });
     return undefined;
   }
-  const job = backgroundJobs.create({ originSessionId, command, cwd, runnerId: LOCAL_ID, autoContinueDepth: depth });
+  const job = backgroundJobs.create({ originSessionId, command, cwd, runnerId: LOCAL_ID, autoContinueDepth: depth, principalId });
   try {
     spawnDetachedJob(command, cwd, jobPaths(HUB_JOB_DIR, job.jobId));
     backgroundJobs.setStatus(job.jobId, "running");
@@ -7152,17 +7478,24 @@ async function agentTurn(sid: string, agent: AgentAdapter, agentText: string, cw
   const turnId = opts.turnId || randomUUID();
   // F2 — ponte de browser deste turno: só turno do DONO, numa máquina (o Hub) com browser para a IA.
   // O token morre no `finally` — e com ele a liberação do nível 3 da sessão (expira no fim do turno).
+  // "Do dono" aqui é identidade CONHECIDA: o padrão de quando não se sabe quem pediu não abre nada dele.
+  const principal = executionPrincipalContext.getStore() || turnPrincipal(sid);
+  const ownerTurn = principal.known && principal.principalId === auth.OWNER_IDENTITY;
   const browserToken = !opts.managed && browserToolsForTurn({
-    ownerTurn: auth.identityOf(executionPrincipalContext.getStore() || captureSessionOwnerGeneration(LOCAL_ID, sid).principalId) === auth.OWNER_IDENTITY,
+    ownerTurn,
     machineOffers: LOCAL_BROWSER_AGENT_ON && localBrowser.available,
   }) ? localBrowserAgent.openTurn(sid, { turnId, readOnly: (opts.permissionMode ?? sessionPermissionMode(sid)) === "plan" }) : undefined;
   if (browserToken) opts = { ...opts, browserTools: { url: LOCAL_BROWSER_AGENT_URL, token: browserToken } };
+  // Ferramentas do dono (e-mail…): só turno do DONO e só nesta máquina — a caixa dele não vai para
+  // máquinas remotas. Sem nada ligado, `openTurn` devolve undefined e o turno sai igual a antes.
+  const assistantToken = !opts.managed && ownerTurn ? assistantTools.openTurn({ sessionId: sid, turnId, readOnly: (opts.permissionMode ?? sessionPermissionMode(sid)) === "plan" }) : undefined;
+  if (assistantToken) opts = { ...opts, assistantTools: { url: ASSISTANT_TOOLS_URL, token: assistantToken } };
   const sequencer = createEventSequencer(turnId);
   const bridge = createAgentEventBridge(turnId, sequencer);
   const profile = (EXECUTION_ADAPTER_PROFILES as Partial<Record<string, (typeof EXECUTION_ADAPTER_PROFILES)[ExecutionAdapterId]>>)[agent.name];
   const tracker = new ExecutionTracker(localExecutionStore, { runnerId: LOCAL_ID, sessionId: sid, turnId, agent: agent.name, cwd, model: opts.model, effort: opts.effort, profile },
     executionCfg.enabled ? (event) => broadcastExecutionEvent(LOCAL_ID, event) : undefined, (usage) => addUsage(sid, agent.name, usage));
-  executionOwnership.claim(LOCAL_ID, tracker.rootExecutionId, auth.identityOf(executionPrincipalContext.getStore() || captureSessionOwnerGeneration(LOCAL_ID, sid).principalId));
+  executionOwnership.claim(LOCAL_ID, tracker.rootExecutionId, principal.principalId);
   localExecutionAborts.set(tracker.rootExecutionId, ctrl);
   const emit = (event: AgentEvent, project = true): void => {
     if (buf.length < 600) buf.push(event);
@@ -7175,6 +7508,7 @@ async function agentTurn(sid: string, agent: AgentAdapter, agentText: string, cw
       catch (error) { console.warn(`[hub] falha ao projetar execução ${tracker?.rootExecutionId || turnId} (${event.kind}):`, String(error)); }
     }
     broadcast(sid, { t: "agent_event", sessionId: sid, event, sessionCost: costOf(sid), sessionUsage: sessionUsage(sid) });
+    warnAgentLoop(LOCAL_ID, sid, event);
   };
   try {
     emit(bridge.accepted()); emit(bridge.started());
@@ -7237,7 +7571,7 @@ async function agentTurn(sid: string, agent: AgentAdapter, agentText: string, cw
         // tinha uma cerca jarvis-run mas o parser nao extraiu comando" — antes, indistinguivel.
         const looksLikeDirective = /```[ \t]*jarvis-run\b/i.test(reply.text || "");
         if (directives.length || looksLikeDirective) log.info("job_directives", { sessionId: sid, parsed: directives.length, fenced: looksLikeDirective });
-        for (const command of directives) startLocalBackgroundJob(sid, command, cwd);
+        for (const command of directives) startLocalBackgroundJob(sid, command, cwd, principal.known ? principal.principalId : undefined);
       } catch (e) { log.warn("job_directive_failed", { sessionId: sid, error: String((e as any)?.message ?? e) }); }
     }
     if (!opts.managed) applyWorkflowFromReply(sid, reply.text || "");   // F4: registra o que a IA declarou
@@ -7268,6 +7602,7 @@ async function agentTurn(sid: string, agent: AgentAdapter, agentText: string, cw
     throw e;
   } finally {
     localBrowserAgent.closeTurn(browserToken);
+    assistantTools.closeTurn(assistantToken);
     if (localExecutionAborts.get(tracker.rootExecutionId) === ctrl) localExecutionAborts.delete(tracker.rootExecutionId);
     if (localAborts.get(sid) === ctrl) localAborts.delete(sid);
     activeRuns.delete(sid); broadcastRuns();
@@ -7677,10 +8012,9 @@ async function deliverNativeTurn(ws: WebSocket | null, sid: string, text: string
   // colado no try/finally — uma exceção entre marcar e o finally silenciaria o tail para sempre.
   nativeTurnPaused.add(sid);
   try {
-    const principalId = opts.actor?.userId || captureSessionOwnerGeneration(LOCAL_ID, sid).principalId || "local";
     const vk = voiceKey(LOCAL_ID, sid);
     voiceTurns.dispatched(vk, "native");
-    const reply = await executionPrincipalContext.run(principalId, () => agentTurn(sid, agent, agentSend, info.cwd || CWD, { model: opts.model, effort: opts.effort, fastMode: opts.fastMode && supportsFastMode(agent.name), permissionMode: opts.permissionMode, turnId })).finally(() => voiceTurns.agentDone(vk));
+    const reply = await executionPrincipalContext.run(turnPrincipal(sid, opts.actor?.userId), () => agentTurn(sid, agent, agentSend, info.cwd || CWD, { model: opts.model, effort: opts.effort, fastMode: opts.fastMode && supportsFastMode(agent.name), permissionMode: opts.permissionMode, turnId })).finally(() => voiceTurns.agentDone(vk));
     if (opts.speak) {
       await speakReplyChunks([vk], reply.text, (frame) => enqueueSpeech(LOCAL_ID, sid, { ...frame }, sessionViewers(LOCAL_ID, sid)));
     }
@@ -8012,7 +8346,7 @@ async function broadcastVoiceState(): Promise<void> {
 // as soon as any critical asset is edited; connected clients then reload after their active turn.
 function webVersion(): string {
   let latest = 0;
-  for (const name of ["index.html", "app.js", "i18n.js", "i18n-catalog.js", "file-downloads.js", "html-view.js", "conversation.js", "news.js", "sw.js"]) try { latest = Math.max(latest, statSync(join(WEB, name)).mtimeMs); } catch { /* missing asset contributes nothing */ }
+  for (const name of ["index.html", "app.js", "i18n.js", "i18n-catalog.js", "file-downloads.js", "html-view.js", "conversation.js", "news.js", "mail.js", "screen-read.js", "camera.js", "neural-orb.js", "outbox.js", "sw.js"]) try { latest = Math.max(latest, statSync(join(WEB, name)).mtimeMs); } catch { /* missing asset contributes nothing */ }
   return String(Math.floor(latest));
 }
 let lastWebVersion = webVersion();
@@ -9058,6 +9392,8 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFram
     const callId = typeof msg.callId === "string" ? msg.callId.slice(0, 120) : "";
     const requestId = typeof msg.requestId === "string" && /^[A-Za-z0-9_-]{6,64}$/.test(msg.requestId) ? msg.requestId : `rt_${randomUUID().replace(/-/g, "").slice(0, 28)}`;
     if (!text || !callId) { send(ws, { t: "conversation_reply", requestId, text: "Não recebi o pedido de voz.", error: true, realtimeCallId: callId }); return true; }
+    const instant = await runInstantCommand(ws, text);
+    if (instant) { send(ws, { t: "conversation_reply", requestId, text: instant.spoken || instant.text, realtimeCallId: callId }); return true; }
     await conversationRequest(ws, { ...msg, t: "conversation_request", vtid: requestId, msgId: requestId, speak: false, voiceMode: "realtime", realtimeCallId: callId }, text);
     return true;
   }
@@ -9182,6 +9518,27 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFram
   }
   // VOZ-01: avisos do aparelho que toca a fila de fala ("terminei", "a janela fechou sem fala").
   if (msg.t === "speech_caps") { if (msg.queue === 1) speech.markCapable(ws); return true; }
+  if (msg.t === "pc_caps") {
+    // Só listener de verdade, registrado: uma aba qualquer que se anunciasse receberia (e "executaria") os comandos.
+    if (msg.commands === 1 && wakeRegisteredSockets.has(ws) && trustedListenerFrame) { pcCommandListeners.add(ws); ws.once("close", () => pcCommandListeners.delete(ws)); }
+    // Só o listener local (token em disco + loopback): o de outra máquina tem token próprio e mostraria a tela dela.
+    if (typeof msg.desktop === "string" && wakeRegisteredSockets.has(ws) && trustedListenerFrame && !voicePrincipalOf(ws)) {
+      screenListener = { ws, reason: msg.desktop === "ok" ? "" : msg.desktop.slice(0, 200) };
+      ws.once("close", () => { if (screenListener?.ws === ws) { screenListener = undefined; sendToOwners(screen.state()); } });
+      sendToOwners(screen.state());
+    }
+    return true;
+  }
+  if (msg.t === "desktop_result") {
+    const pending = pendingScreenReads.get(String(msg.id || ""));
+    if (pending && pending.ws === ws) pending.settle({ ok: msg.ok === true, data: msg.data, error: typeof msg.error === "string" ? msg.error : undefined });
+    return true;
+  }
+  if (msg.t === "pc_command_result") {
+    const pending = pendingPcCommands.get(String(msg.id || ""));
+    if (pending && pending.ws === ws) pending.settle({ ok: msg.ok === true, text: String(msg.text || "").slice(0, 300) });
+    return true;
+  }
   if (msg.t === "tts_started" && typeof msg.qid === "string") { speech.started(msg.qid, ws); updateVoiceFlowForTts(msg); return true; }
   if (msg.t === "tts_played" && typeof msg.qid === "string") {
     const status = msg.status === "error" ? "error" : msg.status === "skipped" ? "skipped" : "completed";
@@ -9610,6 +9967,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     // --- per-runner authorization (drive gate) -------------------------------
     // A member may only act on machines granted in their invite; the owner has all. Checked BEFORE
     // routing and for both local + remote, so the default (unselected → LOCAL_ID) case is covered too.
+    if (msg.t === "outbox_send") { acceptOutboxMessage(ws, msg); return; }
     if (RUNNER_OPS.has(msg.t) && !trustedWakeMsg && !canUseRunner(ws, activeRunner(ws))) { send(ws, { t: "error", message: "sem acesso a esta máquina" }); return; }
     // Local-only ops (execute/read the Hub's OWN store) → require access to the LOCAL machine. Active-
     // machine ops (queue/cancel/summarize) → require access to the selected runner. Owner passes both.
@@ -9620,6 +9978,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       send(ws, { t: "error", message: "esta sessão contém contexto pessoal de outro usuário" });
       return;
     }
+    if (msg.ack === true && (msg.t === "send" || msg.t === "enqueue") && typeof msg.msgId === "string" && CLIENT_MSG_ID.test(msg.msgId) && acknowledgeClientMessage(ws, msg.msgId)) return;
     if (holdForHubUpdate(ws, msg)) return;
 
     if (msg.t === "conversation_list") {
@@ -9885,7 +10244,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
           target = pending.preview.file; beforeHash = pending.preview.beforeHash; exists = pending.preview.exists;
         }
         pendingMemoryConfirmations.set(token, pending);
-        sendMemoryFrame(ws, pending, { t: "memory_preview", token, target, note, appendText: pending.preview?.appendText || note, beforeHash, exists, expiresAt, runnerId, sessionId, mode: pending.mode === "jarvis" ? "jarvis" : "repo", reason: decision.reason });
+        sendMemoryFrame(ws, pending, { t: "memory_preview", token, target, note, appendText: pending.preview?.appendText || note, beforeHash, exists, expiresAt, runnerId, sessionId, mode: pending.mode === "jarvis" ? "jarvis" : "repo", reason: decision.reason, suspicious: detectInjection(note).flagged || undefined });
       } catch (error: any) { send(ws, { t: "error", message: "memória: " + String(error?.message ?? error) }); }
       return;
     }
@@ -11660,7 +12019,13 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     }
     if (msg.t === "adaptive_approval" && typeof msg.id === "string") {
       if (!requireOwner(ws)) return;
-      if (!completeAdaptiveApproval(msg.id, msg.action === "approve" ? "approve" : "reject", { userId: principalOf(ws)?.userId || undefined, deviceId: principalOf(ws)?.deviceId || undefined })) send(ws, { t: "adaptive_approvals", approvals: adaptiveApprovalList() });
+      if (!completeAdaptiveApproval(msg.id, msg.action === "approve" ? "approve" : "reject", { userId: principalOf(ws)?.userId || undefined, deviceId: principalOf(ws)?.deviceId || undefined }, msg.remember === true)) send(ws, { t: "adaptive_approvals", approvals: adaptiveApprovalList() });
+      return;
+    }
+    if (msg.t === "approval_memory" || msg.t === "approval_memory_forget") {
+      if (!requireOwner(ws)) return;
+      if (msg.t === "approval_memory_forget" && typeof msg.key === "string" && approvalMemory.forget(msg.key)) auth.audit("approval_memory_set", { userId: principalOf(ws)?.userId, deviceId: principalOf(ws)?.deviceId, detail: "esquecida: " + msg.key });
+      send(ws, { t: "approval_memory", items: approvalMemory.list() });
       return;
     }
     if (msg.t === "set_adaptive_policy_scope") {
@@ -11738,6 +12103,8 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     if (handleRoutineMsg(ws, msg)) return;
     // --- radar de notícias (owner-only): temas, relatórios do dia, coleta agora ---
     if (handleNewsMsg(ws, msg)) return;
+    if (handleMailMsg(ws, msg)) return;
+    if (handleScreenMsg(ws, msg)) return;
     // --- fleet dashboard: a read-only snapshot of every machine + totals + plan + parse health ---
     if (msg.t === "fleet") {
       const machines = machineList(ws).map((m: any) => ({ ...m, active: m.local ? activeRuns.size + localManagedRuns.size : (runnerActive.get(m.id)?.size || 0) }));
@@ -11784,12 +12151,12 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         const scopedRunnerIds = hasBoundary ? runnerIds : [];
         const hits = vec.length && hasBoundary ? memory.search(vec, {
           topK: 10, minScore: 0.2, runnerIds: scopedRunnerIds, principalId,
-          projectKey, sessionId,
+          projectKey, sessionId, includeQuarantined: true, // tela do dono: mostra, marcado
         }) : [];
         send(ws, { t: "memory_result", query: q, searchScope: all ? "all" : "project", classification: cls, stats: memory.stats({ runnerIds: scopedRunnerIds, principalId, projectKey, sessionId }), hits: hits.map((h) => {
           const legacyRoute = /^runner:([^:]+):(.+)$/.exec(h.id);
           const hitRunner = h.runnerId || legacyRoute?.[1] || LOCAL_ID;
-          return { id: h.sessionId, runnerId: hitRunner, title: h.title, agent: h.agent, cwd: h.cwd, snippet: h.text, score: Math.round(h.score * 100), namespaces: h.namespaces, scope: h.scope, topic: h.topic, projectKey: h.projectKey };
+          return { id: h.sessionId, runnerId: hitRunner, title: h.title, agent: h.agent, cwd: h.cwd, snippet: h.text, score: Math.round(h.score * 100), namespaces: h.namespaces, scope: h.scope, topic: h.topic, projectKey: h.projectKey, quarantined: h.quarantine ? true : undefined };
         }) });
       } catch { send(ws, { t: "memory_result", query: q, hits: [], error: "memória local indisponível — instale sentence-transformers na máquina do Hub (pip install sentence-transformers)" }); }
       return;
@@ -12249,6 +12616,28 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     // Digitou com a voz ligada: a resposta fala neste aparelho, não no último em que falou.
     if (msg.t === "send" && msg.speak === true && !heardByWake) speech.useDevice(ws);
     if (msg.t === "voice" || heardByWake) {
+      // Comando do computador, sem IA. Só na conversa de voz do Jarvis: dentro de uma sessão de trabalho
+      // a frase é ditado para ela, e sequestrá-la faria a mensagem sumir do histórico. Antes de
+      // `speech.heard`: isto não é resposta à sessão que tem a vez na fila de fala.
+      let instant = sid === WAKE_SESSION && activeRunner(ws) === LOCAL_ID ? await runInstantCommand(ws, text) : null;
+      if (instant?.personal) {
+        try { keepSessionToOwner(sid); } catch (error) { instant = { text: `Não mostrei o resumo: ${(error as Error).message}.`, speak: true }; }
+      }
+      if (instant) {
+        speech.useDevice(ws);
+        clearPendingInboundTurn(inboundKey);
+        failVoiceIngressFlow(msg, "wake_rejected", "comando do computador resolvido sem IA");
+        if (msg.t === "voice") voiceTurns.end(voiceKey(LOCAL_ID, sid), "no_audio");
+        for (const [role, said] of [["user", text], ["assistant", instant.text]] as const) {
+          const message = { role, text: said, ts: Date.now(), agent: "jarvis", ...(role === "user" ? { speaker } : {}) };
+          store.add(sid, message); broadcast(sid, { t: "message", message: { sessionId: sid, ...message } });
+        }
+        if (instant.speak && msg.speak === true) {
+          const said = instant.spoken || instant.text;
+          try { const wav = await synthesize(said, VOICE); enqueueSpeech(LOCAL_ID, sid, { audio: wav.toString("base64"), text: said }, [ws]); } catch { /* a resposta já está na tela */ }
+        }
+        return;
+      }
       const heard = speech.heard(ws, activeRunner(ws), sid, text, heardByWake && sid === WAKE_SESSION);
       if (heard.handled) {
         clearPendingInboundTurn(inboundKey);
@@ -12272,8 +12661,10 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       if (!approvals.length) reply = "Não há aprovações pendentes.";
       else if (approvalCommand === "list") reply = `${approvals.length} aprovação(ões) pendente(s): ${approvals.slice(0, 3).map((a) => a.title).join("; ")}.`;
       else {
-        const done = completeAdaptiveApproval(approvals[0].id, approvalCommand, { userId: owner.userId || undefined, deviceId: owner.deviceId || undefined });
-        reply = done ? `${approvalCommand === "approve" ? "Aprovado" : "Rejeitado"}: ${done.title}.` : "Essa aprovação não está mais pendente.";
+        // Pedido com conteúdo a LER (e-mail) não se aprova por voz: o dono estaria aprovando às cegas.
+        const target = approvalCommand === "approve" ? approvals.find((a) => !a.detail) : approvals[0];
+        const done = target && completeAdaptiveApproval(target.id, approvalCommand, { userId: owner.userId || undefined, deviceId: owner.deviceId || undefined });
+        reply = !target ? "Esse pedido precisa ser lido e aprovado na tela." : done ? `${approvalCommand === "approve" ? "Aprovado" : "Rejeitado"}: ${done.title}.` : "Essa aprovação não está mais pendente.";
       }
       send(ws, { t: "message", message: { sessionId: sid, role: "assistant", text: reply, ts: Date.now(), agent: "jarvis" } });
       if (msg.speak) {
@@ -12867,9 +13258,11 @@ setTimeout(() => armLoopStallExit("carencia_de_boot_esgotada"), 15 * 60_000).unr
 // ── Framework auto-update: once a day (and shortly after boot) re-check every tracked source for drift
 // and raise "update available" alerts. Policy is NOTIFY-ONLY — nothing is ever applied automatically;
 // the owner reviews each drift (scan + diff) and confirms. Zip sources have no origin to re-fetch.
+/** Tela do dono já liberada: token aceito E senha extra conferida. Sem a segunda parte, um aparelho parado
+ *  na tela de senha recebia o que o Hub transmite aos donos (rascunho de e-mail, estado da tela). */
 function isOwnerSocket(ws: WebSocket): boolean {
   if (!auth.AUTH_ENABLED) return true;
-  return principalOf(ws)?.role === "owner";
+  return principalOf(ws)?.role === "owner" && fullyAuthed(ws);
 }
 function broadcastFrameworkUpdates(): void {
   const payload = { t: "framework_updates" as const, alerts: frameworkUpdateAlerts };

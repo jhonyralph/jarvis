@@ -10,13 +10,15 @@
 //
 // Runs with no build step: `npm install && npm start`.
 
-const { app, BrowserWindow, shell, ipcMain, webContents, Menu, clipboard, dialog } = require("electron")
+const { app, BrowserWindow, shell, ipcMain, webContents, Menu, clipboard, dialog, session, globalShortcut, screen } = require("electron")
 const path = require("node:path")
 const http = require("node:http")
 const { spawn } = require("node:child_process")
 const { registerBrowserIpc } = require("./src/browser/register-browser-ipc")
 const { registerUpdaterIpc } = require("./src/updater/register-updater-ipc")
 const { createTray } = require("./src/control/tray")
+const { createVoiceWidget } = require("./src/widget/voice-widget")
+const { installMediaPermission } = require("./src/shared/media-permission")
 const { createLogger } = require("./src/shared/logger")
 // Texto nativo (menus, diálogos, bandeja, tela de endereço) no idioma escolhido na UI web. O idioma
 // fica em userData/preferences.json e vale desde o boot, antes de haver Hub; sem escolha gravada,
@@ -87,8 +89,15 @@ const JARVIS_BROWSER_PARTITION = "persist:jarvis-browser"
 const browserDownloadSessions = new WeakSet()
 let reloadTimer = null
 let reloadDelay = RELOAD_BASE_MS
-/** @type {{destroy:()=>void, refresh?:()=>void}|null} */
+/** @type {{destroy:()=>void, refresh?:()=>void, notify:(text:string)=>void}|null} */
 let tray = null
+/** @type {ReturnType<typeof createVoiceWidget>|null} */
+let voiceWidget = null
+/** A página do Hub, ou null quando a janela mostra outra coisa (tela de endereço, sem conexão). */
+function hubPage() {
+  if (!mainWindow || mainWindow.isDestroyed()) return null
+  try { return new URL(mainWindow.webContents.getURL()).origin === new URL(hubUrl()).origin ? mainWindow.webContents : null } catch { return null }
+}
 app.isQuitting = false
 
 /**
@@ -99,6 +108,7 @@ app.isQuitting = false
 function onLanguageChanged(lang, prev) {
   log.info("idioma_trocado", { de: prev, para: lang })
   if (tray && tray.refresh) tray.refresh()
+  if (voiceWidget) voiceWidget.refresh()
   // O título do navegador do Jarvis só é nosso até a página impor o dela; troca apenas se ainda
   // for o texto padrão do idioma anterior, para não apagar o título de um site.
   const w = jarvisBrowserWindow
@@ -113,6 +123,7 @@ function showWindow() {
 /** Real quit (tray "Sair"): a plain window close only HIDES to the tray. */
 function quitApp() {
   app.isQuitting = true
+  if (voiceWidget) { voiceWidget.destroy(); voiceWidget = null }
   if (tray) { tray.destroy(); tray = null }
   app.quit()
 }
@@ -312,6 +323,7 @@ function createWindow(show = true) {
   })
   installNativeContextMenu(mainWindow)
 
+  mainWindow.webContents.on("did-navigate", () => { if (voiceWidget) voiceWidget.pageLeft() })
   mainWindow.webContents.on("did-finish-load", () => {
     if (showingError) return          // a tela de erro nao conta como conexao: nao zera o backoff
     reloadDelay = RELOAD_BASE_MS // reset backoff once we're connected
@@ -329,6 +341,7 @@ function createWindow(show = true) {
   // separa de uma vez "crashed" (bug do Chromium/GPU) de "oom" e de "killed" — três causas com
   // três conversas diferentes, que sem esta linha são indistinguíveis.
   mainWindow.webContents.on("render-process-gone", (_e, details) => {
+    if (voiceWidget) voiceWidget.pageLeft()
     log.error("render_process_gone", { reason: details && details.reason, exitCode: details && details.exitCode, url: hubUrl() })
   })
   mainWindow.webContents.on("unresponsive", () => log.warn("janela_travada", { url: hubUrl() }))
@@ -427,6 +440,10 @@ app.whenReady().then(async () => {
     return result.canceled ? "" : (result.filePaths[0] || "")
   })
   registerBrowserIpc({ ipcMain, webContents })
+  installMediaPermission({
+    session: session.defaultSession, hubUrl, log,
+    isMainWindow: (contents) => !!mainWindow && !mainWindow.isDestroyed() && contents === mainWindow.webContents,
+  })
   // Auto-update is driven by the web UI (banner + "check" + "restart and install"), so the user
   // sees it in the same place as everything else instead of a native dialog. Packaged builds only;
   // a dev run reports "unsupported" and the UI simply hides the controls.
@@ -441,8 +458,16 @@ app.whenReady().then(async () => {
   const startHidden = process.argv.includes("--tray") || app.getLoginItemSettings().wasOpenedAtLogin
   createWindow(!startHidden)
   try {
+    voiceWidget = createVoiceWidget({
+      BrowserWindow, globalShortcut, screen, ipcMain, hubPage, showWindow, log,
+      userDataDir: app.getPath("userData"),
+      onChange: () => { if (tray && tray.refresh) tray.refresh() },
+      warn: (text) => { if (tray) tray.notify(text); else log.warn("widget_aviso", { detail: text }) },
+    })
+  } catch (e) { log.error("widget_falhou", { detail: e && e.message }) }
+  try {
     tray = createTray({
-      showWindow, quit: quitApp,
+      showWindow, quit: quitApp, voice: voiceWidget,
       // Abre a tela de endereço a pedido, não só depois de uma falha de carga: dá para corrigir o
       // Hub mesmo com a janela conectada em outro (ou escondida no tray).
       openHubSetup: () => { showWindow(); showSetupPage() },

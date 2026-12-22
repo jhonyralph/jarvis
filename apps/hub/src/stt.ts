@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface, Interface } from "node:readline";
 import { log } from "./logger.js";
+import { childProcessEnv } from "@jarvis/core";
 import { pythonBin } from "./python.js";
 import { voiceDeadline } from "./voiceDeadline.js";
 import { cleanVoiceTemps } from "./voiceTemps.js";
@@ -94,7 +95,7 @@ async function spawnProc(): Promise<void> {
   const tSpawn = Date.now();
   const epoch = generation, python = await pythonBin();
   if (epoch !== generation) throw new Error("STT: inicialização cancelada");
-  const child = spawn(python, [SERVICE], { windowsHide: true, env: { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" } });
+  const child = spawn(python, [SERVICE], { windowsHide: true, env: { ...(childProcessEnv() ?? process.env), PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" } });
   proc = child;
   let readyResolve!: () => void, readyReject!: (e: Error) => void;
   ready = new Promise<void>((res, rej) => { readyResolve = res; readyReject = rej; });

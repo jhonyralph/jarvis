@@ -987,6 +987,7 @@ function patchInfoPlist(text, path, iosBackgroundMode, iosAudioMode) {
   let output = text;
   const descriptions = [
     ["NSMicrophoneUsageDescription", "Jarvis uses the microphone for your live voice conversations."],
+    ["NSCameraUsageDescription", "Jarvis uses the camera only when you tap to take a photo for a message."],
     ["NSLocationWhenInUseUsageDescription", "Jarvis uses your location only when you request nearby context."],
     ["NSLocationAlwaysAndWhenInUseUsageDescription", "Jarvis uses background location only for geofence arrival and departure events you enable."],
     ["NSCalendarsFullAccessUsageDescription", "Jarvis reads calendar times to produce busy intervals without event details."],

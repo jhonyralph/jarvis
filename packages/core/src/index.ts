@@ -109,3 +109,7 @@ export * from "./voice-retention.js";
 export * from "./speech-markers.js";
 export * from "./voice-endpoint.js";
 export * from "./news.js";
+export * from "./injection-guard.js";
+export * from "./gmail.js";
+export * from "./tool-bridge.js";
+export * from "./approval-memory.js";

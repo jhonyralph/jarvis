@@ -1080,6 +1080,16 @@ export class PersonalAssistantService {
     return actions;
   }
 
+  /** Ligado, não pausado e liberado pela política? Para quem monta algo opcional sem tratar isso como falha. */
+  isOperational(actor: PersonalAssistantActor): boolean {
+    try { this.assertOperational(actor); return true; } catch { return false; }
+  }
+
+  /** Há um lugar para esta finalidade sem o pedido trazer um (aparelho localizado ou lugar do contexto)? */
+  hasPointFor(purpose: ContextPurpose, actor: PersonalAssistantActor): boolean {
+    return !!this.currentLocation(actor)?.point || !!this.contextualFavorite(actor)?.purposes.includes(purpose);
+  }
+
   async queryContext(requestId: string, input: Omit<PersonalContextQuery, "principalId" | "deviceId">, actor: PersonalAssistantActor, signal?: AbortSignal): Promise<PersonalContextQueryResponse> {
     throwIfAborted(signal);
     const state = this.assertOperational(actor);
