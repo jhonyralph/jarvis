@@ -29,6 +29,20 @@ while read -r _local_ref local_sha _remote_ref _remote_sha; do
 done
 [ "$only_deletes" = "1" ] && exit 0
 
+# A saída da 1ª rodada de testes vai para .git/pre-push-first-run.log (ver abaixo). Resolvido AQUI,
+# antes de limpar o ambiente do git logo a seguir.
+first_log="$(git rev-parse --git-dir 2>/dev/null || echo .git)/pre-push-first-run.log"   # set -e: sem o || um rev-parse falho mataria o hook mudo
+
+# Limpa as variáveis de repositório que o git exporta para o hook (GIT_DIR, GIT_INDEX_FILE,
+# GIT_WORK_TREE…). Num push feito DE DENTRO de uma worktree o GIT_DIR vem ABSOLUTO, e todo teste que
+# roda git numa pasta temporária herdava esse GIT_DIR e operava no repositório REAL: em 2026-12-20 o
+# `git init --bare` de update.test.ts gravou core.bare=true no .git/config compartilhado (o clone
+# principal de todas as sessões virou "must be run in a work tree"), o workspace.test.ts gravou
+# user.name/email de teste e fez commits no HEAD da worktree. Typecheck e testes não precisam de
+# nada disso; quem precisar de git descobre o repositório pelo diretório atual.
+# `--local-env-vars` é a lista oficial do próprio git (a mesma que os scripts dele usam).
+unset $(git rev-parse --local-env-vars)
+
 printf '\n[pre-push] validando antes de enviar (pule com --no-verify)\n'
 
 fail() { printf '\n[pre-push] BLOQUEADO: %s\n\n' "$1" >&2; exit 1; }
@@ -37,10 +51,9 @@ printf '  -> typecheck\n'
 npm run --silent typecheck || fail 'typecheck falhou'
 
 printf '  -> testes\n'
-# A saída da 1ª rodada fica em .git/pre-push-first-run.log (nunca versionado) e uma falha imprime os
+# A saída da 1ª rodada fica em $first_log (nunca versionado) e uma falha imprime os
 # testes que caíram. Antes ela ia para /dev/null: a falha que a 2ª rodada "perdoava" não deixava rastro
 # nenhum para investigar — e o aviso logo abaixo diz que os flakes catalogados aqui eram bug de verdade.
-first_log="$(git rev-parse --git-dir 2>/dev/null || echo .git)/pre-push-first-run.log"   # set -e: sem o || um rev-parse falho mataria o hook mudo
 if ! npm test --silent >"$first_log" 2>&1; then
   printf '\n[pre-push] a primeira rodada falhou — saída completa em %s\n' "$first_log"
   grep -E '^[[:space:]]*not ok' "$first_log" | head -20 | sed 's/^/    /' || true

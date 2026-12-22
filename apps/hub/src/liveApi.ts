@@ -5,6 +5,8 @@
  * answer, never the project key or a ChatGPT credential.
  */
 
+import { providerFetch } from "./providerFetch.js";
+
 export const GPT_LIVE_MODEL = process.env.JARVIS_LIVE_MODEL || "gpt-live-1.1";
 export const GPT_LIVE_VOICE = process.env.JARVIS_LIVE_VOICE || process.env.JARVIS_REALTIME_VOICE || "marin";
 const providerIdleTimeout = Number(process.env.JARVIS_LIVE_PROVIDER_IDLE_TIMEOUT_S);
@@ -61,7 +63,7 @@ export async function createGPTLiveCall(
     },
     delegation: { type: "client", acknowledgement_delay_ms: 800 },
   };
-  const response = await fetch("https://api.openai.com/v1/live/sessions", {
+  const response = await providerFetch("GPT-Live", "https://api.openai.com/v1/live/sessions", {
     method: "POST",
     headers: {
       authorization: `Bearer ${key}`,

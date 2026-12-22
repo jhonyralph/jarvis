@@ -552,7 +552,7 @@
       ]},
       framework:{title:'Framework',how:'Comandos, skills e instruções universais compartilhados entre as IAs e publicáveis nas máquinas (área do dono).',fields:[
         {name:'Preferência do framework',what:'Se os comandos “/x” expandem sempre, sob pedido, ou nunca.',use:'Escolha conforme o seu fluxo.',data:'Preferência do Hub.'},
-        {name:'Configurado hoje',what:'Inventário por arquivo: tipo, custo de token e o que mudou desde a última publicação.',use:'Confira o que está ativo, o que é novo/alterado e o orçamento de token (o sempre-ligado degrada acima de ~2k).',data:'Lido do Hub e comparado ao último snapshot publicado.'},
+        {name:'Configurado hoje',what:'Inventário por arquivo: o que existe hoje e o custo de token de cada um.',use:'Confira o que está ativo e o orçamento de token (o sempre-ligado degrada acima de ~2k). O que é novo ou alterado aparece na prévia ao importar.',data:'Lido do Hub.'},
         {name:'Editor e arquivos',what:'Onde você cria e edita os comandos, skills e instruções.',use:'Edite e salve; depois publique.',data:'Guardado no Hub e versionado.'},
         {name:'Importar pacote (.zip / GitHub)',what:'Traz comandos/skills/instruções de um zip ou repositório GitHub público.',use:'Suba o zip ou informe owner/repo; revise a prévia (scan de segurança + validação + token) e confirme.',data:'Nada é escrito sem confirmação; achados altos bloqueiam até override.'},
         {name:'Verificação de segurança',what:'Scan estático dos vetores conhecidos (execução dinâmica, shell amplo, credenciais, exfiltração, injeção).',use:'Leia os achados antes de aplicar. Reduz risco, não substitui a sua revisão.',data:'Local, sem enviar o conteúdo para fora.'},
@@ -5264,7 +5264,6 @@
     // Sentinela de abertura: o Hub antigo ainda responde framework_cfg/save (fatia 1), mas NÃO o
     // framework_inventory/import (fatia 2). Só o framework_inventory limpa esta — se estourar, é Hub velho.
     function fwArmInventory(){ if(fwInvTimer)clearTimeout(fwInvTimer); fwInvTimer=setTimeout(()=>{ fwInvTimer=null; fwLog('✖ Hub desatualizado — a árvore de arquivos e o import não respondem. <b>Reinicie o Hub</b> para ativar a gestão de framework.','#f87171'); },7000); }
-    const fwStatusBadge=(s)=>({new:'<span style="color:#4ade80">novo</span>',modified:'<span style="color:#f5b544">alterado</span>',unchanged:'<span class="mut">igual</span>',removed:'<span style="color:#f87171">removido</span>'})[s]||esc(s||'');
     const fwSevColor=(sev)=>sev==='high'?'#f87171':sev==='medium'?'#f5b544':'#8aa0c6';
     function fwBuildTree(files){
       const root={dirs:{},files:[]};
@@ -5294,7 +5293,7 @@
       node.files.slice().sort((a,b)=>a.leaf.localeCompare(b.leaf)).forEach(f=>{
         const row=document.createElement('div'); row.className='fw-file'; row.dataset.path=f.path; row.setAttribute('role','button'); row.tabIndex=0; row.style.paddingLeft=(depth*14+6)+'px';
         const nm=document.createElement('span'); nm.className='tn'; nm.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis'; nm.textContent='📄 '+f.leaf; nm.title=f.path;
-        const meta=document.createElement('span'); meta.className='mut'; meta.style.fontSize='11px'; meta.innerHTML=(f.tokens||0)+' tk · '+fwStatusBadge(f.status);
+        const meta=document.createElement('span'); meta.className='mut'; meta.style.fontSize='11px'; meta.textContent=(f.tokens||0)+' tk';
         const del=document.createElement('button'); del.type='button'; del.className='ghost fw-file-del'; del.title='Remover do framework'; del.setAttribute('aria-label','Remover '+f.path); del.textContent='🗑'; del.dataset.path=f.path;
         const pm=probMap[f.path];
         if(pm){ const cnt=pm.hi+pm.md+pm.lo+pm.err+pm.warn; const mk=document.createElement('span'); mk.className='fwmark '+((pm.hi||pm.err)?'hi':'md'); mk.textContent='⚠ '+cnt; mk.title='Problemas neste arquivo — clique para abrir na falha'; mk.dataset.path=f.path; mk.dataset.line=pm.line||0; mk.dataset.msg=pm.msg||''; row.append(nm,meta,mk,del); }
@@ -5305,7 +5304,10 @@
     let fwInvFiles=[];   // arquivos do inventário atual — usado p/ contar o que sai ao remover uma pasta
     function renderFwInventory(inv,scan,validation){
       if(!E.fwInventory) return;
-      const files=(inv&&inv.files)||[];
+      // Só o que EXISTE hoje. O Hub ainda manda as linhas 'removed' (estavam na última publicação e
+      // saíram) e o status novo/alterado/igual de cada arquivo, mas a árvore não mostra nem um nem
+      // outro: abrir um arquivo que não existe só confunde, e o "o que mudou" é assunto da prévia do import.
+      const files=((inv&&inv.files)||[]).filter(f=>f.status!=='removed');
       fwInvFiles=files;
       // Mapa de problemas por arquivo: achados de segurança + erros/avisos de validação + avisos de orçamento.
       // Alimenta tanto o marcador na árvore quanto o painel navegável.
@@ -6409,13 +6411,28 @@
         if(!tx({t:'realtime_token'})){ clearTimeout(timer); const i=realtimeTokenWaiters.indexOf(item); if(i>=0)realtimeTokenWaiters.splice(i,1); reject(new Error('Hub desconectado.')); }
       });
     }
-    function requestRealtimeOpen(){
+    // Abre o GPT-Live; se OUTRA sessão (outra janela/aparelho) ocupa o slot, pergunta se encerra
+    // aquela e começa aqui — nunca deixa uma sessão invisível no ar gastando (regra de inatividade
+    // à parte). Recusar mantém a outra e não abre nada.
+    function gptLiveWhere(x){ const p=x&&x.platform; return p==='android'?'no celular (Android)':p==='ios'?'no iPhone':'em outra janela do Jarvis'; }
+    async function requestRealtimeOpen(){
+      try{ return await sendRealtimeOpen(false); }
+      catch(e){
+        if(!e||e.code!=='live_already_active') throw e;
+        const x=e.existing||{}, where=gptLiveWhere(x);
+        const at=x.openedAt?new Date(x.openedAt).toLocaleTimeString(uiLocale(),{hour:'2-digit',minute:'2-digit'}):'';
+        const ok=confirm(at?('Já existe uma sessão GPT-Live ativa '+where+' (aberta às '+at+'). Encerrar essa sessão e iniciar uma nova aqui?'):('Já existe uma sessão GPT-Live ativa '+where+'. Encerrar essa sessão e iniciar uma nova aqui?'));
+        if(!ok) throw new Error('GPT-Live não iniciado: a sessão ativa '+where+' foi mantida.');
+        return await sendRealtimeOpen(true);
+      }
+    }
+    function sendRealtimeOpen(replace){
       let requestId='gpt_open_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
       try{ requestId='gpt_open_'+crypto.randomUUID().replace(/-/g,''); }catch(e){}
       return new Promise((resolve,reject)=>{
         const item={resolve,reject}; const timer=setTimeout(()=>{ if(realtimeOpenWaiters.get(requestId)!==item)return; realtimeOpenWaiters.delete(requestId); reject(new Error('Tempo esgotado ao abrir a sessão GPT-Live no Hub.')); },15000); item.timer=timer;
         item.resolve=(value)=>{clearTimeout(timer);realtimeOpenWaiters.delete(requestId);resolve(value);}; item.reject=(error)=>{clearTimeout(timer);realtimeOpenWaiters.delete(requestId);reject(error);}; realtimeOpenWaiters.set(requestId,item);
-        if(!tx({t:'gpt_live_open',requestId,deviceId:'browser:electron',sessionId:currentSession||'voice',runnerId:sessionRunner()})){ clearTimeout(timer); realtimeOpenWaiters.delete(requestId); reject(new Error('Hub desconectado.')); }
+        if(!tx({t:'gpt_live_open',requestId,deviceId:'browser:electron',sessionId:currentSession||'voice',runnerId:sessionRunner(),...(replace?{replace:true}:{})})){ clearTimeout(timer); realtimeOpenWaiters.delete(requestId); reject(new Error('Hub desconectado.')); }
       });
     }
     function requestRealtimeAnswer(sdp,liveSessionId){
@@ -6533,7 +6550,7 @@
         if(m.t==='realtime_token_error'){ const waiter=realtimeTokenWaiters.shift(); if(waiter)waiter.reject(new Error(m.message||'Realtime indisponível')); return; }
         if(m.t==='gpt_live_opened'||m.t==='gpt_live_open_error'){
           const waiter=realtimeOpenWaiters.get(m.requestId);
-          if(waiter){ if(m.t==='gpt_live_opened'&&m.liveSessionId)waiter.resolve(m); else waiter.reject(new Error(m.message||'O Hub não conseguiu abrir o GPT-Live')); }
+          if(waiter){ if(m.t==='gpt_live_opened'&&m.liveSessionId)waiter.resolve(m); else waiter.reject(Object.assign(new Error(m.message||'O Hub não conseguiu abrir o GPT-Live'),{code:m.code||'',existing:m.existing||null})); }
           return;
         }
         if(m.t==='gpt_live_answer'||m.t==='gpt_live_answer_error'){
@@ -6579,7 +6596,7 @@
           else { if(E.fwEditSave)E.fwEditSave.disabled=false; fwLog('✖ '+esc(m.error||'falha ao salvar'),'#f87171'); toast('Erro: '+(m.error||'falha')); } }
         else if(m.t==='framework_imported'){ fwArrived(); if(m.ok){ tx({t:'framework_cfg'}); tx({t:'framework_inventory'}); fwLog('✓ importado desta máquina: '+esc((m.imported||[]).join(', ')||'nada novo'),'#4ade80'); toast('Importado: '+((m.imported||[]).join(', ')||'nada novo')); } else { fwLog('✖ '+esc(m.error||'falha'),'#f87171'); toast('Erro: '+(m.error||'falha')); } }
         else if(m.t==='framework_seeded'){ fwArrived(); if(m.ok){ tx({t:'framework_cfg'}); tx({t:'framework_inventory'}); fwLog('✓ pacote base: '+((m.imported||[]).length)+' instalado(s), '+((m.skipped||[]).length)+' preservado(s)','#4ade80'); toast(`Pacote base: ${(m.imported||[]).length} instalado(s).`); } else { fwLog('✖ '+esc(m.error||'falha'),'#f87171'); toast('Erro: '+(m.error||'falha')); } }
-        else if(m.t==='framework_inventory'){ fwArrived(); fwInvCache=m; if(fwInvTimer){clearTimeout(fwInvTimer);fwInvTimer=null;} renderFwInventory(m.inventory,m.scan,m.validation); renderFwSources(m.sources); if(typeof m.version==='number')E.fwVersion.textContent='Versão atual: '+m.version; const n=((m.inventory&&m.inventory.files)||[]).length; fwLog('inventário: '+n+' arquivo(s) · seg. '+(((m.scan&&m.scan.counts)||{}).high||0)+' alto(s)'); }
+        else if(m.t==='framework_inventory'){ fwArrived(); fwInvCache=m; if(fwInvTimer){clearTimeout(fwInvTimer);fwInvTimer=null;} renderFwInventory(m.inventory,m.scan,m.validation); renderFwSources(m.sources); if(typeof m.version==='number')E.fwVersion.textContent='Versão atual: '+m.version; const n=((m.inventory&&m.inventory.files)||[]).filter(f=>f.status!=='removed').length; fwLog('inventário: '+n+' arquivo(s) · seg. '+(((m.scan&&m.scan.counts)||{}).high||0)+' alto(s)'); }
         else if(m.t==='framework_import_preview'){ fwArrived(); if(m.ok){ renderFwPreview(m.token,m.source||{},m.preview||{},!!m.isUpdate); const sc=((m.preview&&m.preview.scan&&m.preview.scan.counts)||{}); fwLog('prévia pronta: '+((m.preview&&m.preview.fileCount)||0)+' arquivo(s), '+(sc.high||0)+' alto(s)'+((sc.high)?' — <b style="color:#f87171">bloqueado até override</b>':''),(sc.high?'#f5b544':null)); } else { fwLog('✖ importar: '+esc(m.error||'falha'),'#f87171'); toast('Importar: '+(m.error||'falha')); } }
         else if(m.t==='framework_update'){ fwArrived(); if(m.ok){ if(m.hasUpdate){ renderFwPreview(m.token,m.source||{},m.preview||{},true); fwLog('atualização disponível — revise a prévia','#f5b544'); toast('Atualização disponível'); } else { fwLog('✓ já está atualizado','#4ade80'); toast('Já está atualizado'); } } else { fwLog('✖ atualização: '+esc(m.error||'falha'),'#f87171'); toast('Atualização: '+(m.error||'falha')); } }
         else if(m.t==='framework_import_applied'){ fwArrived(); if(m.ok){ closeFwPreview(); tx({t:'framework_cfg'}); tx({t:'framework_inventory'}); tx({t:'framework_updates'}); if(fwCatLoaded) tx({t:'framework_native_catalog'}); fwLog('✓ aplicado: '+((m.written||[]).length)+' escrito(s)'+((m.skippedExisting&&m.skippedExisting.length)?', '+m.skippedExisting.length+' mantido(s)':'')+(m.forced?' (override)':''),'#4ade80'); toast('Aplicado'); } else { if(E.fwPreviewApply)E.fwPreviewApply.disabled=false; fwLog('✖ aplicar: '+esc(m.error||'falha'),'#f87171'); toast('Aplicar: '+(m.error||'falha')); } }

@@ -6,6 +6,8 @@
  * short-lived-token path remains available as a browser compatibility fallback.
  */
 
+import { providerFetch } from "./providerFetch.js";
+
 export const REALTIME_MODEL = process.env.JARVIS_REALTIME_MODEL || "gpt-realtime-2.1";
 export const REALTIME_VOICE = process.env.JARVIS_REALTIME_VOICE || "marin";
 export const REALTIME_INSTRUCTIONS = "Você é o Jarvis. Converse em português do Brasil, seja direto e útil. Para qualquer pedido, pergunta, consulta ou ação do usuário, use a ferramenta jarvis_request e aguarde o resultado. Não invente que uma tarefa foi executada; o resultado da ferramenta é a fonte de verdade.";
@@ -35,7 +37,7 @@ export async function createRealtimeClientSecret(options?: { model?: string; voi
     audio: { output: { voice } },
   };
   if (options?.instructions) session.instructions = options.instructions;
-  const response = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
+  const response = await providerFetch("Realtime", "https://api.openai.com/v1/realtime/client_secrets", {
     method: "POST",
     headers: {
       authorization: `Bearer ${key}`,
@@ -76,7 +78,7 @@ export async function createRealtimeCall(sdp: string, options?: { model?: string
   const form = new FormData();
   form.set("sdp", sdp);
   form.set("session", JSON.stringify(session));
-  const response = await fetch("https://api.openai.com/v1/realtime/calls", {
+  const response = await providerFetch("Realtime", "https://api.openai.com/v1/realtime/calls", {
     method: "POST",
     headers: {
       authorization: `Bearer ${key}`,

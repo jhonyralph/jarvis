@@ -68,6 +68,12 @@ description: Triage with the framework checklist.
 ---
 Follow reference/checklists/triage.md for $ARGUMENTS.`);
 writeFileSync(join(CLAUDE, "commands", "proj.md"), `List the files under skills/ of this repository for $ARGUMENTS.`);
+// Comandos SEM `$ARGUMENTS` (o caso de quase todo o /ia:*): o texto depois do nome não pode sumir.
+writeFileSync(join(JF, "commands", "recap.md"), `---
+description: Recap the feature.
+---
+Summarize where the feature stands.`);
+writeFileSync(join(CLAUDE, "commands", "standup.md"), `Write today's standup notes.`);
 process.env.JARVIS_FRAMEWORK_HOME = JF;
 process.env.JARVIS_CLAUDE_HOME = CLAUDE;
 process.env.JARVIS_CODEX_HOME = CODEX;
@@ -269,6 +275,16 @@ test("sem caminho do framework no corpo, e em comando nativo, nada é acrescenta
   const native = expandCommand("/proj x", undefined, "claude")!;
   assert.match(native.expanded, /under skills\/ of this repository for x/);
   assert.doesNotMatch(native.expanded, /Framework Jarvis:/, "skills/ de um comando nativo é a pasta do projeto");
+});
+
+test("corpo sem $ARGUMENTS ainda recebe o que foi digitado depois do comando", () => {
+  const fw = expandCommand("/recap feat-0001-soma", undefined, "codex")!;
+  assert.equal(fw.expanded, "Summarize where the feature stands.\n\nContexto: feat-0001-soma", "comando do framework");
+  const nat = expandCommand("/standup only blockers", undefined, "claude")!;
+  assert.equal(nat.expanded, "Write today's standup notes.\n\nContexto: only blockers", "comando nativo também");
+  assert.equal(expandCommand("/recap", undefined, "codex")!.expanded, "Summarize where the feature stands.", "sem argumento, sem linha de contexto");
+  const ph = expandCommand("/plan the login flow", undefined, "codex")!.expanded;
+  assert.equal(ph, "Plan the work for the login flow across steps.", "com o marcador, o argumento entra só no lugar dele");
 });
 
 test.after(() => rmSync(HOME, { recursive: true, force: true }));

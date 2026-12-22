@@ -32,7 +32,8 @@ publicação faz.
 ### `commands/` — menu `/`, em todas as IAs
 
 Você digita `/ia:review`. Antes de enviar, o Hub **substitui o `/comando` pelo corpo do arquivo**,
-trocando `$ARGUMENTS` pelo que você escreveu depois. A IA recebe texto puro — é por isso que o mesmo
+trocando `$ARGUMENTS` pelo que você escreveu depois (sem o marcador no corpo, o texto vai no fim, como
+`Contexto: …`). A IA recebe texto puro — é por isso que o mesmo
 comando funciona no Claude, no Codex e no Cursor sem nenhum deles ter suporte a "comandos do Jarvis".
 
 ### `skills/` — também no menu `/`

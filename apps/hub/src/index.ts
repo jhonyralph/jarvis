@@ -65,7 +65,7 @@ import { VoiceEcho, parseVoiceEchoMode } from "./voiceEcho.js";
 import { listNative, refreshNativeList, onNativeListChange, nativeHistory, nativeTitleCached, isNativeId, nativeInfo, nativeFilePath, nativeIdForAgent, filterUnboundNativeSessions, parseNativeEvents, deleteNative, sessionFiles, sessionFileDiff, purgeProbeJunk, purgeScratch, searchNative, snippetAround, nativeParseHealth, lineDiff, type SessionHit } from "@jarvis/core";
 import { parseVoiceIntent } from "./voiceIntent.js";
 import { type ApprovalKind, createFileSeenSet, detectInjection, ApprovalMemory, approvalKey, ASSISTANT_CONFIRM_TTL_MS, AssistantToolService, serveAssistantToolsHttp, Store, updateCheck, updateApply, updateRollback, restartService, repoRemoteUrl, repoCommit, repoVersion, runnerUpdateDeliveryDecision, runnerUpdateTargetDecision, commitContains, readProjectFile, listDirectoryAsync, writeJsonAtomic, readJson, cleanupOrphanBackups, RoutineStore, routineNeedsOwner, scheduleLabel, validateRoutineCron, ROUTINE_MAX_CONSECUTIVE_FAILURES, ROUTINE_MISSED_GRACE_MS, type RoutineOutcome, createSeenSet, filterForDispatch, MemoryStore, classifyMemoryText, projectMemoryKey, StagingStore, buildRefinePrompt, parseRefine, Metrics, VERSION, AGENT_EVENT_SCHEMA_VERSION, buildRelevancePrompt, parseRelevanceVerdict, buildVoicePreflightPrompt, parseVoicePreflight, listCommandsPublic, expandCommand, cmdAgentOf, listNativeCatalog, collectNativeCatalogFiles, nativeSourceId, listMentionFiles, expandBang, previewMemoryAppend, applyMemoryAppend, MemoryProvenanceStore, ContextManifestStore, buildContextManifest, buildTurnAttachments, touchedFilesFromMessages, fileDiffFromMessages, UsageLedger, ExecutionStore, ExecutionTracker, ManagedWorktreeManager, isProviderExecutionEvent, redactProviderExecutionActivity, EXECUTION_ADAPTER_PROFILES, loadAdaptivePolicyDocument, saveAdaptivePolicyDocument, normalizeAdaptivePolicyDocument, resolveAdaptivePolicy, decideMemoryWrite, decideAdaptiveRun, mergeAdaptiveManagedPolicy, adaptiveApprovalVoiceCommand, createAdaptiveApprovalRequest, explainAdaptivePolicy, upsertAdaptivePolicyScope, removeAdaptivePolicyScope, pendingActivityReplay, buildCouncilPlan, COUNCIL_MODES, SOLUTION_WORKSPACE_MODES, formatCouncilFinalMessage, formatCouncilRequestMessage, managedChildExecutionId, managedPhaseExecutionId, buildTournamentPlan, parseJudgeScores, selectTournamentWinner, formatTournamentFinalMessage, tournamentCandidateResults, parseWorkflowFromSkill, normalizeWorkflowDefinition, workflowToFile, workflowFromFile, dedupeWorkflowsById, WorkflowRunStore, ProjectTaskBindingStore, TaskMetaStore, parseTaskInput, parseFeatureTask, projectKeyFor, resolveTaskSource, resolveFeaturesRoot, listTasksFromMcp, loadTaskMcpConfig, taskMcpConfigFile, LocalTaskCache, formatParallelRunsLine, createTaskViaMcp, listProviderTasks, listProviderStates, windowsUpdaterBody, featureFileContent, featureFileName, validateTaskMcpServerInput, writeTaskMcpConfig, describeTaskMcpServers, TASK_MCP_SCHEMA_VERSION, TaskConnectionStore, resolveTaskConnection, publicTaskConnections, remoteMismatchWarning, remoteCheckApplies, fetchProviderIdentity, searchProviderTasks, getProviderTask, createProviderTask, TASK_PROVIDERS, SecretVault, secretNameFor, hideEnvFromChildren, unhideEnvFromChildren, type OpenMeteoWeatherData, createRun, markStep, advanceRun, jumpToStep, focusStep, attachEvidence, setRunTask, linkSession, summarizeRun, normalizeTaskRef, taskLabel, parseStepDirectives, applyStepDirectives, buildWorkflowSteering, type WorkflowRun, type RunStepState, type MarkedBy, runDebate, mergeActiveRunSessions, trimMessageActivity, attachPartialTurn, turnProducedWork, ACTIVITY_PAGE_DEFAULT, clampDebateRounds, buildDebateOpeningPrompt, buildDebateRebuttalPrompt, buildDebateJudgePrompt, buildDebateSynthesisPrompt, parseDebateVerdict, formatDebateRoundMessage, formatDebateFinalMessage, DEBATE_INTERJECTION_MAX_CHARS, buildSessionBriefingBlock, pruneStoredBriefings, SESSION_BRIEFING_MAX_CHARS, SESSION_BRIEFING_MAX_PER_SESSION, SESSION_BRIEFING_TTL_MS, type StoredSessionBriefing, resolveEffortLevel, normalizeEffortLevel, type EffortLevel, type DebateDebater, type DebaterResponse, type DebateVerdict, TerminalManager, type TournamentCompetitor, type TournamentCandidateResult, type ManagedTaskState, readCanonicalFramework, materializeFramework, pruneFrameworkResidue, writeFrameworkFile, deleteFrameworkFile, deleteFrameworkFolder, importFrameworkFromNative, installFrameworkStarterPack, starterFrameworkFiles, collectNativeFrameworkFiles, frameworkRoot, normalizeFrameworkPreference, FrameworkProvenanceStore, type FrameworkPreference, type FrameworkManifest, type CouncilMode, type SolutionWorkspaceMode, type ExecutionAdapterId, type ManagedExecutionPlan, type ManagedExecutionPolicyInput, type Routine, type AdaptivePolicyDocument, type AdaptiveApprovalRequest, type PolicyScope, type MemoryAppendPreview, parseTaskSourceCommand, planTaskSourceCommand, formatTaskSourceConfirmation, resolveFanoutTasks, fanoutConfirmText, fanoutSeedMessage, fanoutParentMessage, type FanoutResolution, MachineSampler, nativeHistoryAsync, searchNativeAsync } from "@jarvis/core";
-import { QueueBlockRegistry, readPackDir, packDirLabel, pendingInstructions, buildInstructionsSteering, buildInventory, scanFramework, validateFramework, unzip, extractFrameworkFiles, buildImportPreview, applyFrameworkImport, parseGithubSpec, fetchGithubFramework, FrameworkSourceStore, githubSourceId, zipSourceId, hashFrameworkFiles, AgentAvailabilityStore, nextLocalMidnight, buildPackIndex, packTemplateFiles, zipStore, checkConformance, PACK_TEMPLATE_FILENAME, type FrameworkFile, type GithubSpec, type FrameworkSourceType, type PackManifest, type PackRef } from "@jarvis/core";
+import { QueueBlockRegistry, readPackDir, packDirLabel, pendingInstructions, buildInstructionsSteering, buildInventory, scanFramework, validateFramework, unzip, extractFrameworkFiles, buildImportPreview, applyFrameworkImport, parseGithubSpec, fetchGithubFramework, FrameworkSourceStore, githubSourceId, zipSourceId, hashFrameworkFiles, AgentAvailabilityStore, nextLocalMidnight, buildPackIndex, packTemplateFiles, zipStore, checkConformance, PACK_TEMPLATE_FILENAME, type FrameworkFile, type GithubSpec, type FrameworkSourceType, type PackManifest, type PackRef, provenancePaths } from "@jarvis/core";
 import { embed, embedOne } from "./embed.js";
 import { RUNNER_PROTOCOL_VERSION, RUNNER_CAPABILITY_SINCE, isExecutionState, isPersonalClientMessage, type ContextActor, type ContextManifest, type RunnerInfo, type ExecutionEvent, type ExecutionNode, type ExecutionState, type ExecutionManifestEntry, type VoiceOwnershipState } from "@jarvis/protocol";
 import * as auth from "./auth.js";
@@ -102,7 +102,7 @@ import { VoiceIngressRegistry, resolveVoiceTarget, realtimeFailureCode, isVoiceF
 import { VoiceOwnershipController } from "./voiceOwnership.js";
 import { parseVoiceOwnershipCommand, type VoiceOwnershipCommand } from "./voiceOwnershipCommands.js";
 import { buildVoiceOrchestrationContext, defaultVoiceSkills, permissionModeForVoicePlan, voicePlanMessage } from "./voiceOrchestrator.js";
-import { LiveSessionController, isLiveCommand, type LiveCommand, type LiveSessionRecord } from "./liveSession.js";
+import { LiveSessionController, isLiveCommand, isOpenLiveState, type LiveCommand, type LiveSessionRecord } from "./liveSession.js";
 
 // Fases do boot. Até o `listen` o Hub não atende nada, e em produção isso já levou de 85 a 190 s sem
 // registro de onde o tempo foi (análise de 2026-10-07). Cada marca guarda os ms desde o início do
@@ -8859,6 +8859,18 @@ function liveRecordForSocket(ws: WebSocket, liveSessionId: unknown): LiveSession
 
 setInterval(() => {
   const now = Date.now();
+  // Janela registrada numa sessão GPT-Live que já terminou por fora do finalizeLiveStop (ex.: a
+  // abertura venceu sem oferta e o controlador a marcou "error" sozinho): solta o registro — senão a
+  // janela fica presa em "já possui uma sessão" — e devolve o foco do wake ("Hey Jarvis") se nada
+  // mais estiver no ar. releaseLiveWakeFocus é idempotente e não faz nada com Live ativo.
+  for (const [liveSessionId, sockets] of liveBrowserSockets) {
+    const record = liveSessions.get(liveSessionId);
+    if (record && isOpenLiveState(record.state)) continue;
+    for (const socket of sockets) if (liveBrowserConnections.get(socket)?.liveSessionId === liveSessionId) liveBrowserConnections.delete(socket);
+    liveBrowserSockets.delete(liveSessionId);
+    log.info("gpt_live_orphan_cleared", { liveSessionId, state: record?.state || "missing" });
+  }
+  releaseLiveWakeFocus();
   const active = liveSessions.activeSessions();
   const activeIds = new Set(active.map((record) => record.liveSessionId));
   for (const liveSessionId of liveIdleWarnings) if (!activeIds.has(liveSessionId)) liveIdleWarnings.delete(liveSessionId);
@@ -9159,9 +9171,21 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFram
       send(ws, { t: "gpt_live_open_error", requestId, message: "pedido de abertura do GPT-Live inválido" });
       return true;
     }
-    if (liveBrowserConnections.has(ws)) {
-      send(ws, { t: "gpt_live_open_error", requestId, message: "esta conexão já possui uma sessão GPT-Live" });
-      return true;
+    // A janela só pede para abrir quando o cliente dela NÃO tem sessão ativa. Se o Hub ainda a
+    // registra, o registro é resto (abertura que estourou o tempo no cliente, abertura vencida,
+    // negociação que caiu): encerra o resto e segue. Antes isso respondia "esta conexão já possui
+    // uma sessão GPT-Live" para sempre — invisível para o usuário e fora da regra de inatividade.
+    const priorConnection = liveBrowserConnections.get(ws);
+    if (priorConnection) {
+      const prior = liveSessions.get(priorConnection.liveSessionId);
+      if (prior && isOpenLiveState(prior.state)) {
+        sendLiveControlFrame(prior, { t: "gpt_live_close_request", liveSessionId: prior.liveSessionId, reason: "replaced" });
+        finalizeLiveStop(prior.liveSessionId, "replaced");
+      }
+      liveBrowserConnections.delete(ws);
+      detachLiveBrowserSocket(ws);
+      releaseLiveWakeFocus();
+      log.info("gpt_live_stale_connection_cleared", { liveSessionId: priorConnection.liveSessionId, state: prior?.state || "missing" });
     }
     if (!canUseRunner(ws, runnerId) || !liveRunnerOnline(runnerId) || !liveSessionKnown(runnerId, sessionId) || !canAccessSession(ws, runnerId, sessionId)) {
       send(ws, { t: "gpt_live_open_error", requestId, message: "não tenho acesso à máquina ou à sessão selecionada" });
@@ -9169,8 +9193,24 @@ async function handleVoiceDeviceMsg(ws: WebSocket, msg: any, trustedListenerFram
     }
     const ownerId = socketPrincipalId(ws);
     const connectionId = `live-browser-${requestId}`;
+    // Outra sessão GPT-Live (outra janela/aparelho) ocupa o slot: só o dono decide. Com
+    // `replace:true` (confirmado na tela) ela é encerrada aqui — pedido de fechamento ao cliente
+    // dela (que derruba o WebRTC e para de gastar) + finalização imediata no Hub.
+    const occupying = liveSessions.active();
+    if (occupying && msg.replace === true && occupying.ownerId === ownerId) {
+      sendLiveControlFrame(occupying, { t: occupying.platform === "browser" ? "gpt_live_close_request" : "live_close_request", liveSessionId: occupying.liveSessionId, reason: "replaced" });
+      finalizeLiveStop(occupying.liveSessionId, "replaced");
+      log.info("gpt_live_replaced", { liveSessionId: occupying.liveSessionId, platform: occupying.platform, deviceId: occupying.deviceId });
+    }
     const opened = liveSessions.open({ requestId, ownerId, deviceId, platform: "browser", sessionId, runnerId, connectionId });
-    if (!opened.ok) { send(ws, { t: "gpt_live_open_error", requestId, code: opened.errorCode, message: opened.message }); return true; }
+    if (!opened.ok) {
+      const blocking = opened.errorCode === "live_already_active" ? liveSessions.active() : undefined;
+      send(ws, {
+        t: "gpt_live_open_error", requestId, code: opened.errorCode, message: opened.message,
+        ...(blocking ? { existing: { liveSessionId: blocking.liveSessionId, platform: blocking.platform, deviceId: blocking.deviceId, state: blocking.state, openedAt: blocking.openedAt } } : {}),
+      });
+      return true;
+    }
     const existingBrowser = [...(liveBrowserSockets.get(opened.value.liveSessionId) || [])]
       .find((candidate) => candidate !== ws && liveBrowserConnections.get(candidate)?.liveSessionId === opened.value.liveSessionId && candidate.readyState === WebSocket.OPEN);
     if (existingBrowser) {
@@ -11937,10 +11977,11 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         const mode = msg.mode === "overwrite" ? "overwrite" : "keep";
         const r = applyFrameworkImport(chosen, { mode });
         // A identidade declarada é gravada na fonte: é dela que sai a atribuição "de qual framework
-        // veio" na interface. `files` guarda o que foi REALMENTE aplicado (não a prévia inteira),
-        // senão um arquivo desmarcado continuaria sendo atribuído a este pacote.
+        // veio" na interface. `files` é o que o disco mostra DEPOIS de aplicar (`provenancePaths`):
+        // entra o inalterado que a prévia não marcou, sai o desmarcado e o conflito mantido em `keep`.
         const pack = pending.manifest ? { name: pending.manifest.name, title: pending.manifest.title, version: pending.manifest.version } : undefined;
-        const appliedPaths = chosen.map((f) => f.path);
+        const appliedPaths = provenancePaths(pending.files, readCanonicalFramework(frameworkRoot()).files);
+        const recorded = new Set(appliedPaths);
         if (pending.source.type === "github" && pending.source.spec) {
           const s = pending.source.spec; const id = pending.source.id || githubSourceId(s.owner, s.repo, s.subdir);
           const prior = frameworkSources.get(id);
@@ -11953,8 +11994,9 @@ wss.on("connection", (ws: WebSocket, req: any) => {
         } else if (pending.source.type === "native" && pending.source.nativeEntries) {
           const chosenPaths = new Set(chosen.map((f) => f.path));
           for (const ne of pending.source.nativeEntries) {
-            const appliedPaths = ne.paths.filter((p) => chosenPaths.has(p));
-            if (!appliedPaths.length) continue; // entry fully deselected in the preview → don't track it
+            if (!ne.paths.some((p) => chosenPaths.has(p))) continue; // entry fully deselected in the preview → don't track it
+            const appliedPaths = ne.paths.filter((p) => recorded.has(p));
+            if (!appliedPaths.length) continue; // nada desta entrada ficou no disco (conflitos mantidos em `keep`)
             const id = nativeSourceId(ne.entryId);
             const prior = frameworkSources.get(id);
             // Track the FULL entry hash (over all of the skill's files) so a future drift check —

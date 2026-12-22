@@ -1,3 +1,39 @@
+## [0.69.5](https://github.com/jhonyralph/jarvis/compare/v0.69.4...v0.69.5) (2026-12-20)
+
+
+### Bug Fixes
+
+* **hub:** erro de rede do provedor mostra a causa real (certificado, DNS, timeout) ([08fb294](https://github.com/jhonyralph/jarvis/commit/08fb294cbc8a034da526945ad8351e20d05fdf47))
+* **live:** GPT-Live não fica preso em "já existe uma conexão" ([a391aa9](https://github.com/jhonyralph/jarvis/commit/a391aa98f1340f5a9dcd9ece97d52f64df6b8860))
+
+## [0.69.4](https://github.com/jhonyralph/jarvis/compare/v0.69.3...v0.69.4) (2026-12-20)
+
+
+### Bug Fixes
+
+* **hooks:** pre-push limpa GIT_DIR e afins antes de typecheck e testes ([ebe3c90](https://github.com/jhonyralph/jarvis/commit/ebe3c90164220164b3426e9cf18091e65b3736b0))
+
+## [0.69.3](https://github.com/jhonyralph/jarvis/compare/v0.69.2...v0.69.3) (2026-12-20)
+
+
+### Bug Fixes
+
+* **framework:** árvore de arquivos mostra só o que existe, sem selo novo/alterado ([bbd8b88](https://github.com/jhonyralph/jarvis/commit/bbd8b888231ef861eef2b5179da061b2a1130c2f))
+
+## [0.69.2](https://github.com/jhonyralph/jarvis/compare/v0.69.1...v0.69.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **framework:** argumentos em comando sem $ARGUMENTS e origem dos arquivos inalterados na importação ([30e9a77](https://github.com/jhonyralph/jarvis/commit/30e9a7717626c3637893a751adb3a3f285775672))
+
+## [0.69.1](https://github.com/jhonyralph/jarvis/compare/v0.69.0...v0.69.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **framework:** escolher a pasta do import no computador do Hub + textos e erro mais claros ([96d4802](https://github.com/jhonyralph/jarvis/commit/96d48026433857c45cd9e74a33209c542927ce26))
+
 # [0.69.0](https://github.com/jhonyralph/jarvis/compare/v0.68.0...v0.69.0) (2026-12-20)
 
 

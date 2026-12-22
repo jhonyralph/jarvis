@@ -69,7 +69,8 @@ Processo detalhado é **skill** (carrega sob demanda), não instrução.
 ### `commands/<nome>.md` — comandos `/`
 
 Um arquivo `.md` por comando. O nome do arquivo é o nome do comando. `$ARGUMENTS` é substituído pelo
-que você digitar depois do comando. Subpastas viram namespace (`commands/git/pr.md` → `/git:pr`).
+que você digitar depois do comando; num corpo sem `$ARGUMENTS`, esse texto vai no fim, como
+`Contexto: …`. Subpastas viram namespace (`commands/git/pr.md` → `/git:pr`).
 
 Frontmatter opcional, mas `description` é recomendado — sem ele o comando aparece sem explicação:
 
@@ -160,6 +161,9 @@ mostrar **de qual framework veio** na interface.
 zip, o repositório) em vez de declarada pelo pacote, e a prévia avisa. A atribuição é por metadado:
 o disco continua plano, e quem sabe de onde cada caminho veio é o registro de fontes. Reimportar o
 mesmo caminho de outro pacote transfere a origem para o mais recente, que é o que está no disco.
+Ao aplicar, o pacote fica com os arquivos cujo conteúdo no disco é igual ao dele — inclusive os que
+não mudaram e por isso não vinham marcados na prévia. O que você desmarcou, ou manteve no modo
+"Manter existentes", não fica com este pacote.
 
 ### `map` — projeção, para quem já tem uma estrutura própria
 
