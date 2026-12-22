@@ -2889,15 +2889,24 @@
       return {groups,total:filtered.length,shownCount,groupBy,sortBy,status}; }
 
     function bumpSession(sid){ if(!sid)return; const runner=sessionRunner(); lastBump={sid,runner,ts:Date.now()}; const i=sessions.findIndex(s=>s.id===sid&&(currentMachine!=='all'||(s.runnerId||'local')===runner)); if(i>0){ const [s]=sessions.splice(i,1); sessions.unshift(s); renderRecents(); } }
+    // Arquivar/desarquivar. O pedido leva a máquina DONA da conversa: sem ela o Hub usa a última máquina
+    // aberta. Na visão "todas" a resposta é a lista de uma máquina só, que essa visão descarta — por isso
+    // a linha muda aqui na hora e o agregado é pedido em seguida (ele desfaz, se a máquina não gravou).
+    function setSessionArchived(s,runner,archived){
+      if(!tx({t:'archive',sessionId:s.id,runnerId:runner,archived})){ toast('Não foi possível arquivar ou desarquivar a conversa.'); return; }
+      toast(archived?'Arquivando…':'Desarquivando…');
+      if(currentMachine!=='all') return;
+      const row=sessions.find(x=>x.id===s.id&&(x.runnerId||'local')===runner); if(row) row.archived=archived;
+      renderRecents(); scheduleAllRefresh(); }
     // Menu "⋯" de ações da conversa (Resumir / Arquivar / Remover) — junta os botões antes soltos na
     // linha, liberando espaço. `anchor` é o botão ⋯ (leva o estado ⏳ do resumo mesmo após fechar o menu).
     function buildRowMenu(p,s,anchor,runner,nat){ p.appendChild(ph(s.title||'Sessão'));
       const item=(icon,label,danger,fn)=>{ const o=document.createElement('div'); o.className='opt'+(danger?' danger':''); o.innerHTML='<span class="aiico">'+icon+'</span> '+esc(label); o.onclick=(e)=>{ e.preventDefault(); e.stopPropagation(); fn(); }; p.appendChild(o); };
       item('🔊','Resumir e falar',false,()=>{ closePop(); if(!startVoiceOp('summarize',anchor,'⏳',s.id))return; status('speaking',t('stSummarizing')); tx({t:'summarize',sessionId:s.id,speak:true}); });
-      if(!nat) item(s.archived?'📤':'📥', s.archived?'Desarquivar':'Arquivar', false, ()=>{ closePop(); tx({t:'archive',sessionId:s.id,archived:!s.archived}); toast(s.archived?'Desarquivando…':'Arquivando…'); });
+      if(!nat) item(s.archived?'📤':'📥', s.archived?'Desarquivar':'Arquivar', false, ()=>{ closePop(); setSessionArchived(s,runner,!s.archived); });
       item('🗑','Remover',true,async()=>{ closePop(); const ia=(s.agent==='codex')?'codex':'claude';
         const ok=await dialog({title:`Remover "${s.title||'conversa'}"? Apaga no Jarvis e a sessão no ${ia} — não dá pra desfazer.`, okText:'Remover', danger:true});
-        if(!ok) return; tx({t:'delete',sessionId:s.id,alsoNative:true}); toast('Removendo…'); }); }
+        if(!ok) return; toast(tx({t:'delete',sessionId:s.id,runnerId:runner,alsoNative:true})?'Removendo…':t('tDelFail')); }); }
     // Monta o item (linha ÚNICA) de UMA conversa — extraído para o render agrupado reaproveitar.
     function renderRecentRow(s){ const runner=s.runnerId||selectedRunner(), run=(activeRunsByRunner[runner]||[]).includes(s.id), un=unread.has(sessionStateKey(s.id,runner))&&!run&&!(s.id===currentSession&&runner===currentSessionRunner);
       const d=document.createElement('div'); d.className='item'+(s.id===currentSession&&runner===currentSessionRunner?' active':'')+(run?' running':'')+(un?' unread':'')+(s.archived?' archived':'');
@@ -6905,9 +6914,12 @@
         else if(m.t==='usage'){ if(currentFrame(m)&&m.usage){ E.usage.textContent=usageSummary(m.usage); applyUsageMeter(m.usage); } }
         else if(m.t==='usage_info'){ planUsage=m.plan||null; planStatus=m.planStatus||null; planError=m.planError||''; planKey=(m.runnerId||'local')+'\0'+(m.agent||''); if(typeof m.total==='number') costTotalAll=m.total; if(popMode==='usage'){ renderPlan(planUsage); const sc=document.getElementById('usessc'); if(sc) sc.innerHTML=sessCostRow(); } }
         else if(m.t==='session'){ if(currentFrame(m) && m.nativeId && !curNative){ curNativeId=m.nativeId; renderNativeChip(); } }
-        else if(m.t==='deleted'){ const deleted=Array.isArray(m.ids)?m.ids:[], inCur=deleted.includes(currentSession);
+        else if(m.t==='archived'){ if(!m.ok) toast('Não foi possível arquivar ou desarquivar a conversa.'); }
+        else if(m.t==='deleted'){ const deleted=Array.isArray(m.ids)?m.ids:[], delRunner=m.runnerId||sessionRunner(), inCur=deleted.includes(currentSession)&&delRunner===sessionRunner();
+          // Visão "todas": a lista de uma máquina só é descartada, então a linha confirmada sai aqui e o agregado confere.
+          if(currentMachine==='all'&&deleted.length){ deleted.forEach(id=>optimisticSessions.delete(delRunner+'|'+id)); sessions=sessions.filter(s=>!(deleted.includes(s.id)&&(s.runnerId||'local')===delRunner)); renderRecents(); scheduleAllRefresh(); }
           if(inCur){ currentSession=null; clearQueue(); resetUsageMeter(); E.log.innerHTML=''; E.title.textContent='—'; refreshTitleInfo(); curNativeId=''; renderNativeChip(); setHash(''); }
-          deleted.forEach(id=>{ const key=sessionStateKey(id,sessionRunner()); if(sessionPrefs[key])delete sessionPrefs[key]; if(sessionRunner()==='local'&&sessionPrefs[id])delete sessionPrefs[id]; }); saveSessionPrefs();
+          deleted.forEach(id=>{ const key=sessionStateKey(id,delRunner); if(sessionPrefs[key])delete sessionPrefs[key]; if(delRunner==='local'&&sessionPrefs[id])delete sessionPrefs[id]; }); saveSessionPrefs();
           if(!m.ok) toast(t('tDelFail')); }
         else if(m.t==='tts'){ if(m.for==='ask'){ if(!m.sessionId||currentFrame(m))askVoicePlayAndListen(m.audio); } else if(m.qid) playQueuedTTS(m); else if(currentFrame(m)) playTTS(m.audio,!!m.closing,m.vtid,!!m.more,m.rid); }
         else if(m.t==='voice_window'){ onVoiceWindow(m); }

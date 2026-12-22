@@ -450,6 +450,102 @@ test("the unified list only accepts the aggregate, never a single machine's list
   assert.deepEqual(client.sessions.map((s: any) => s.id), ["s-desktop", "s-notebook"], "lista de máquina única não pode sobrescrever o agregado");
 });
 
+/** Abre o menu ⋯ da conversa e aciona a opção pelo rótulo, como o usuário faz. */
+function clickRowAction(client: ClientHandle, title: string, label: string): void {
+  const row = client.el("recents").children.find((c: any) => String(c.innerHTML || "").includes(title));
+  assert.ok(row, `a conversa "${title}" precisa estar na lista`);
+  row.children.find((c: any) => c.className.includes("rmore")).onclick({ stopPropagation() {} });
+  const option = client.el("pop").children.filter((c: any) => String(c.innerHTML || "").endsWith(" " + label)).pop();
+  assert.ok(option, `o menu precisa oferecer "${label}"`);
+  option.onclick({ preventDefault() {}, stopPropagation() {} });
+}
+
+test("archiving in the unified view removes the row, targets the owning machine and re-asks the aggregate", async () => {
+  const client = loadClient({ machine: "all" });
+  const sock = await authenticate(client, MACHINES);
+  const aggregate = (archived: string[]) => ({ t: "sessions", runnerId: "all", sessions: [
+    { id: "s-desktop", title: "Conversa do Desktop", runnerId: "local", machine: "Desktop", updatedAt: 200, archived: archived.includes("s-desktop") },
+    { id: "s-notebook", title: "Conversa do Notebook", runnerId: "notebook-1", machine: "Notebook", updatedAt: 100, archived: archived.includes("s-notebook") },
+  ], machines: [
+    { runnerId: "local", label: "Desktop", online: true, contributed: true },
+    { runnerId: "notebook-1", label: "Notebook", online: true, contributed: true },
+  ] });
+  const listed = (title: string) => client.recentsHtml.some((html) => html.includes(title));
+  sock.deliver(aggregate([]));
+  sock.sent.length = 0;
+
+  clickRowAction(client, "Conversa do Desktop", "Arquivar");
+  clickRowAction(client, "Conversa do Notebook", "Arquivar");
+
+  // O Hub roteia pela última máquina ABERTA; sem o dono explícito o pedido da Notebook ia para o Desktop.
+  assert.deepEqual(sock.sent.filter((f) => f.t === "archive").map((f) => [f.sessionId, f.runnerId, f.archived]),
+    [["s-desktop", "local", true], ["s-notebook", "notebook-1", true]]);
+  // A resposta do Hub é a lista de UMA máquina, que esta visão descarta: a linha tem de sair sem ela.
+  sock.deliver({ t: "archived", ids: ["s-desktop"], archived: true, ok: true, okCount: 1 });
+  sock.deliver({ t: "sessions", runnerId: "local", sessions: [{ id: "s-desktop", title: "Conversa do Desktop", updatedAt: 200, archived: true }], recentDirs: [] });
+  assert.equal(listed("Conversa do Desktop"), false, "arquivada sai da lista de Ativas na hora");
+  assert.equal(listed("Conversa do Notebook"), false);
+
+  await new Promise((r) => setTimeout(r, 1700));
+  assert.equal(sock.sent.filter((f) => f.t === "listAll").length, 1, "confirma com o agregado, uma vez só");
+  // O servidor é a verdade: se uma das máquinas não gravou, a conversa volta a aparecer.
+  sock.deliver(aggregate(["s-desktop"]));
+  assert.equal(listed("Conversa do Desktop"), false);
+  assert.equal(listed("Conversa do Notebook"), true, "arquivamento que não valeu não pode sumir com a conversa");
+});
+
+test("archiving with a single machine selected waits for that machine's list", async () => {
+  const client = loadClient({ machine: "notebook-1" });
+  const sock = await authenticate(client, MACHINES);
+  const list = (archived: boolean) => ({ t: "sessions", runnerId: "notebook-1", sessions: [{ id: "s-notebook", title: "Conversa do Notebook", updatedAt: 100, archived }], recentDirs: [] });
+  sock.deliver(list(false));
+  sock.sent.length = 0;
+  clickRowAction(client, "Conversa do Notebook", "Arquivar");
+  assert.deepEqual(sock.sent.filter((f) => f.t === "archive").map((f) => [f.sessionId, f.runnerId, f.archived]), [["s-notebook", "notebook-1", true]]);
+  sock.deliver(list(true));
+  assert.equal(client.recentsHtml.some((html) => html.includes("Conversa do Notebook")), false);
+});
+
+test("removing in the unified view targets the owning machine and drops only the confirmed row", async () => {
+  const client = loadClient({ machine: "all" });
+  const sock = await authenticate(client, MACHINES);
+  // Sessão nativa com o MESMO id nas duas máquinas (pasta sincronizada): só a da Notebook pode sair.
+  sock.deliver({ t: "sessions", runnerId: "all", sessions: [
+    { id: "claude:x", title: "Cópia do Desktop", runnerId: "local", machine: "Desktop", updatedAt: 200 },
+    { id: "claude:x", title: "Cópia do Notebook", runnerId: "notebook-1", machine: "Notebook", updatedAt: 100 },
+  ], machines: [
+    { runnerId: "local", label: "Desktop", online: true, contributed: true },
+    { runnerId: "notebook-1", label: "Notebook", online: true, contributed: true },
+  ] });
+  const listed = () => client.sessions.map((s: any) => s.runnerId);
+  sock.sent.length = 0;
+
+  clickRowAction(client, "Cópia do Notebook", "Remover");
+  assert.equal(sock.sent.some((f) => f.t === "delete"), false, "nada é apagado antes da confirmação");
+  client.dlgConfirm();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(sock.sent.filter((f) => f.t === "delete").map((f) => [f.sessionId, f.runnerId, f.alsoNative]), [["claude:x", "notebook-1", true]]);
+  assert.deepEqual(listed(), ["local", "notebook-1"], "apagar é irreversível: a linha só sai quando a máquina confirma");
+
+  sock.deliver({ t: "deleted", runnerId: "notebook-1", sessionId: "claude:x", ids: [], ok: false, okCount: 0 });
+  assert.deepEqual(listed(), ["local", "notebook-1"], "recusada, a conversa continua na lista");
+  sock.deliver({ t: "deleted", runnerId: "notebook-1", sessionId: "claude:x", ids: ["claude:x"], ok: true, okCount: 1 });
+  assert.deepEqual(listed(), ["local"], "sai só a da máquina que apagou");
+  assert.equal(client.recentsHtml.some((html) => html.includes("Cópia do Notebook")), false);
+  await new Promise((r) => setTimeout(r, 1700));
+  assert.equal(sock.sent.filter((f) => f.t === "listAll").length, 1, "confirma com o agregado, uma vez só");
+});
+
+test("a deletion on another machine does not close the open conversation with the same id", async () => {
+  const client = loadClient({ machine: "all" });
+  const sock = await authenticate(client, MACHINES);
+  client.setSession("claude:x", "local");
+  sock.deliver({ t: "deleted", runnerId: "notebook-1", sessionId: "claude:x", ids: ["claude:x"], ok: true, okCount: 1 });
+  assert.equal(client.currentSession, "claude:x");
+  sock.deliver({ t: "deleted", runnerId: "local", sessionId: "claude:x", ids: ["claude:x"], ok: true, okCount: 1 });
+  assert.equal(client.currentSession, null, "a conversa aberta que foi apagada fecha");
+});
+
 test("a machine missing from the unified view is named, not silently dropped", async () => {
   const client = loadClient({ machine: "all" });
   const sock = await authenticate(client, MACHINES);

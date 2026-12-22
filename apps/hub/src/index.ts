@@ -2927,8 +2927,14 @@ function canUseRunner(ws: WebSocket, rid: string): boolean {
 function allowedRunnerIds(ws: WebSocket): string[] {
   return [...new Set([LOCAL_ID, ...runners.keys(), ...Object.keys(runnerLabels)])].filter((runnerId) => canUseRunner(ws, runnerId));
 }
+/** Máquina alvo do pedido. `archive`/`delete` nomeiam a DONA da conversa (na visão "todas as máquinas" ela
+ *  pode não ser a última aberta); o resto segue a selecionada. Permissão, dono da sessão e roteamento usam
+ *  esta mesma resposta — se cada um olhasse uma máquina, nomear outra no pedido contornaria o convite. */
+function targetRunner(ws: WebSocket, msg: any): string {
+  return (msg.t === "archive" || msg.t === "delete") && typeof msg.runnerId === "string" ? msg.runnerId : activeRunner(ws);
+}
 function messageSessionScope(ws: WebSocket, msg: any): { runnerId: string; sessionIds: string[] } | undefined {
-  const runnerId = msg.t === "sendTo" ? LOCAL_ID : activeRunner(ws);
+  const runnerId = msg.t === "sendTo" ? LOCAL_ID : targetRunner(ws, msg);
   const sessionIds: string[] = Array.isArray(msg.sessionIds)
     ? msg.sessionIds.filter((value: unknown): value is string => typeof value === "string" && value.length > 0)
     : typeof msg.sessionId === "string" && msg.sessionId ? [msg.sessionId] : [];
@@ -2939,7 +2945,7 @@ function messageSessionScope(ws: WebSocket, msg: any): { runnerId: string; sessi
 }
 // The session ops that act on a machine (local or the selected runner). A member without a grant for
 // the target machine may not run any of these — mirrors the forwarded-op list below.
-const RUNNER_OPS = new Set(["list", "open", "send", "new", "listdir", "configure", "readfile", "readdiff", "delete", "dropLast", "getWorktreePreview"]);
+const RUNNER_OPS = new Set(["list", "open", "send", "new", "listdir", "configure", "readfile", "readdiff", "delete", "archive", "dropLast", "getWorktreePreview"]);
 // Ops that ALWAYS read or execute the LOCAL (Hub) machine's own sessions, regardless of which runner
 // is selected — they never take the remote-forward path. These were NOT in RUNNER_OPS, so a member
 // without local access reached them: `sendTo` executes a turn ON THE HUB (normally full-access),
@@ -4008,7 +4014,7 @@ function relayRunner(rc: RunnerConn, m: any): void {
       const state = runnerSessionState.get(rc.id); state?.delete(sessionId);
       for (const snapshot of invalidated) await removeSessionExecutionAndMemory(rc.id, snapshot.sessionId);
     }
-    send(request.socket, { t: "deleted", sessionId: m.sessionId, ids: accepted, ok: accepted.length === request.sessionIds.length, okCount: accepted.length });
+    send(request.socket, { t: "deleted", runnerId: rc.id, sessionId: m.sessionId, ids: accepted, ok: accepted.length === request.sessionIds.length, okCount: accepted.length });
     })().catch((error) => send(request.socket, { t: "error", message: "Falha ao remover os registros da sessão: " + String(error) }));
     return;
   }
@@ -10008,7 +10014,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
     // A member may only act on machines granted in their invite; the owner has all. Checked BEFORE
     // routing and for both local + remote, so the default (unselected → LOCAL_ID) case is covered too.
     if (msg.t === "outbox_send") { acceptOutboxMessage(ws, msg); return; }
-    if (RUNNER_OPS.has(msg.t) && !trustedWakeMsg && !canUseRunner(ws, activeRunner(ws))) { send(ws, { t: "error", message: "sem acesso a esta máquina" }); return; }
+    if (RUNNER_OPS.has(msg.t) && !trustedWakeMsg && !canUseRunner(ws, targetRunner(ws, msg))) { send(ws, { t: "error", message: "sem acesso a esta máquina" }); return; }
     // Local-only ops (execute/read the Hub's OWN store) → require access to the LOCAL machine. Active-
     // machine ops (queue/cancel/summarize) → require access to the selected runner. Owner passes both.
     if (LOCAL_OPS.has(msg.t) && !canUseRunner(ws, LOCAL_ID)) { send(ws, { t: "error", message: "sem acesso a esta máquina" }); return; }
@@ -10379,7 +10385,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       // `readfile` também aceita `runnerId` (F3): a aba do editor relê da máquina de onde o arquivo veio.
       const explicitListRunner = (msg.t === "listdir" || msg.t === "readfile") && typeof msg.runnerId === "string" ? msg.runnerId : null;
       if (explicitListRunner && !canUseRunner(ws, explicitListRunner)) { send(ws, { t: "error", message: "sem acesso a esta máquina" }); return; }
-      const ar = explicitListRunner || activeRunner(ws);
+      const ar = explicitListRunner || targetRunner(ws, msg);
       if (ar !== LOCAL_ID && (msg.t === "list" || msg.t === "open" || msg.t === "send" || msg.t === "new" || msg.t === "listdir" || msg.t === "configure" || msg.t === "readfile" || msg.t === "readdiff" || msg.t === "delete" || msg.t === "dropLast" || msg.t === "archive" || msg.t === "getWorktreePreview" || msg.t === "validate_model")) {
         const targeted = Array.isArray(msg.sessionIds) ? msg.sessionIds.filter((id: unknown): id is string => typeof id === "string") : (typeof msg.sessionId === "string" ? [msg.sessionId] : []);
         if (targeted.some((sid: string) => isInternalExecutionSession(ar, sid))) { send(ws, { t: "error", message: "sessão interna só pode ser acessada pelo painel Trabalhos" }); return; }
@@ -10512,7 +10518,7 @@ wss.on("connection", (ws: WebSocket, req: any) => {
       }
       const okCount = deletedIds.length;
       auth.audit("delete", { userId: principalOf(ws)?.userId, deviceId: principalOf(ws)?.deviceId, runnerId: LOCAL_ID, detail: `${okCount}/${ids.length} conversa(s)` });
-      send(ws, { t: "deleted", sessionId: msg.sessionId, ids: deletedIds, ok: okCount === ids.length, okCount });
+      send(ws, { t: "deleted", runnerId: LOCAL_ID, sessionId: msg.sessionId, ids: deletedIds, ok: okCount === ids.length, okCount });
       pushSessions();
       return;
     }

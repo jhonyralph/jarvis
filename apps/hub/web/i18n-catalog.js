@@ -3160,6 +3160,7 @@ window.JARVIS_I18N_CATALOG = {"- {0} trecho(s) com cara de segredo trocados por 
 "não foi possível abrir terminal na máquina":["could not open a terminal on the machine","no fue posible abrir una terminal en la máquina"],
 "não foi possível aplicar a memória na máquina":["could not apply the memory on the machine","no fue posible aplicar la memoria en la máquina"],
 "Não foi possível aplicar o controle.":["Could not apply the control.","No fue posible aplicar el control."],
+"Não foi possível arquivar ou desarquivar a conversa.":["Could not archive or unarchive the conversation.","No fue posible archivar o desarchivar la conversación."],
 "Não foi possível atualizar o trabalho.":["Could not update the job.","No fue posible actualizar el trabajo."],
 "Não foi possível carregar":["Could not load","No fue posible cargar"],
 "não foi possível carregar os eventos anteriores":["could not load earlier events","no fue posible cargar los eventos anteriores"],
