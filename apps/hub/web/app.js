@@ -27,7 +27,7 @@
       'filePanel','fileName','fileMeta','fileBody','fileStat','fileView','fileFmt','fileHtml','fileZoom','fileCopy','fileFull','fileClose','fileGitBar','fileGit','fileGitCompare','fileGitCommit','fileGitRun','fileGitHistory','annoSend','annoCount','annoBar','annoSelLbl','annoAdd','annoCancelSel','fileResize','fileResizeV','fileLayoutSw','fileTabs','tabChatBtn','tabFileBtn','nativeChip',
       'designBtn','designPanel','designUrl','designDetect','designOpen','designGrab','designClose','designHost','designCompose','designSel','designCount','designClear','designSelList','designNote','designCoverage','designSend','designCancel','designStatus',
       'imgModal','imgModalPic','imgClose','fileModal','fileModalName','fileModalBody','fileModalClose',
-      'dlg','dlgTitle','dlgInput','dlgOk','dlgCancel','sessionInfo','siAvatar','siTitle','siSub','siRows','siCopy','siClose','menuBtn','side','sideClose','backdrop','status','optsBtn','recOptsBtn','recOptsLabel','recProjBtn','recProjLabel','sideNavTabs','sideTabHistory','sideTabCommands','sideHistoryPane','sideCommandsPane'].reduce((o,k)=>(o[k]=$(k),o),{});
+      'dlg','dlgTitle','dlgInput','dlgOk','dlgCancel','sessionInfo','siAvatar','siTitle','siSub','siRows','siCopy','siClose','menuBtn','side','sideClose','backdrop','status','optsBtn','recOptsBtn','recOptsLabel','recProjBox','recProjBtn','recProjLabel','recProjQ','sideNavTabs','sideTabHistory','sideTabCommands','sideHistoryPane','sideCommandsPane'].reduce((o,k)=>(o[k]=$(k),o),{});
     E.mobileWakeStatus=$('mobileWakeStatus'); E.mobileWakeGrant=$('mobileWakeGrant'); E.mobileWakeDiagnostics=$('mobileWakeDiagnostics'); E.mobileWakeClearDiagnostics=$('mobileWakeClearDiagnostics'); E.mobileWakeHint=$('mobileWakeHint'); E.pcWakeRow=$('pcWakeRow');
     E.termMachines=$('termMachines');
     E.setWakeMode=$('setWakeMode'); E.setWakePhrase=$('setWakePhrase'); E.wakeCustomPhraseRow=$('wakeCustomPhraseRow');
@@ -2856,10 +2856,15 @@
     if(!REC_STATUS.includes(recPrefs.status))recPrefs.status='active';
     function saveRecPrefs(){ try{ localStorage.setItem('jarvis_recents_prefs',JSON.stringify(recPrefs)); }catch(e){} }
     // Filtro de projetos: guarda os OCULTOS, não os visíveis — projeto novo aparece sozinho, nunca nasce
-    // escondido. A identidade é a do cabeçalho "Projeto" (nome da pasta): vale em todas as máquinas e em
-    // qualquer agrupamento.
+    // escondido. A identidade é máquina + nome da pasta (o nome do cabeçalho "Projeto") e vale em qualquer
+    // agrupamento. Registro só com o nome (v0.71.0) continua valendo para todas as máquinas.
     const recHidden=new Set(Array.isArray(recPrefs.hiddenProjects)?recPrefs.hiddenProjects.filter(k=>typeof k==='string'):[]);
     function saveRecHidden(){ recPrefs.hiddenProjects=[...recHidden]; saveRecPrefs(); }
+    function recProjKey(s){ return (s.runnerId||selectedRunner())+'/'+projectLabelOf(s.cwd); }
+    function recProjOff(p,hidden){ return hidden.has(p.key)||hidden.has(p.label); }
+    // Volta a mostrar um projeto. Se quem o escondia era o registro antigo, ele segue oculto nas outras máquinas.
+    function recProjShow(p){ const old=recHidden.delete(p.label); if(old) recProjects(sessions,'all').forEach(o=>{ if(o.label===p.label) recHidden.add(o.key); });
+      return recHidden.delete(p.key)||old; }
     let recFilteredTotal=0; // total após filtro de status (paginação "Mostrar mais" usa isto, não sessions.length)
     // Grupos recolhidos (clicar no nome do grupo alterna). Persistido por (modo de agrupamento + chave).
     let recCollapsed=new Set((()=>{try{return JSON.parse(localStorage.getItem('jarvis_recents_collapsed')||'[]');}catch(e){return[];}})());
@@ -2876,10 +2881,13 @@
     function recGroupKey(s,groupBy,now){ if(groupBy==='machine')return 'm:'+(s.machine||s.runnerId||'local'); if(groupBy==='agent')return 'a:'+(s.agent||'—'); if(groupBy==='date')return 'd:'+dateBucketOf(s.updatedAt||0,now); if(groupBy==='none')return ''; return 'p:'+projectLabelOf(s.cwd); }
     function recGroupLabel(s,groupBy,now){ if(groupBy==='machine')return s.machine||'Local'; if(groupBy==='agent')return s.agent||'—'; if(groupBy==='date')return dateBucketOf(s.updatedAt||0,now); if(groupBy==='none')return ''; return projectLabelOf(s.cwd); }
     function recStatusMatch(s,status){ return status==='all'?true : status==='archived'?!!s.archived : !s.archived; }
-    // Projetos que o filtro de status atual mostraria, em ordem alfabética (a linha não muda de lugar ao marcar).
+    // Projetos (um por máquina) que o filtro de status atual mostraria, em ordem alfabética: a linha não muda de
+    // lugar ao marcar.
     function recProjects(list,status){ const by=new Map();
-      for(const s of list||[]){ if(!recStatusMatch(s,status)) continue; const label=projectLabelOf(s.cwd); const p=by.get(label); if(p) p.count++; else by.set(label,{label,cwd:s.cwd||'',count:1}); }
-      return [...by.values()].sort((a,b)=>a.label.localeCompare(b.label,undefined,{sensitivity:'base'})); }
+      for(const s of list||[]){ if(!recStatusMatch(s,status)) continue; const key=recProjKey(s), p=by.get(key);
+        if(p) p.count++; else by.set(key,{key,label:projectLabelOf(s.cwd),machine:s.machine||machineLabel(s.runnerId||selectedRunner()),cwd:s.cwd||'',count:1}); }
+      const cmp=(a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'});
+      return [...by.values()].sort((a,b)=>cmp(a.label,b.label)||cmp(a.machine,b.machine)); }
     // PURA e testável: aplica filtros (status e projetos ocultos) → ordenação → recorte (limit) → agrupamento,
     // preservando a ordem ordenada dentro de cada grupo e a ordem de aparição entre grupos.
     function organizeSessions(list,opts){ opts=opts||{}; const groupBy=REC_GROUPS.includes(opts.groupBy)?opts.groupBy:'project', sortBy=REC_SORTS.includes(opts.sortBy)?opts.sortBy:'recency', status=REC_STATUS.includes(opts.status)?opts.status:'active'; const now=opts.now||Date.now();
@@ -2888,7 +2896,7 @@
       // mantém o teto global antigo (`limit`) com o "Mostrar mais" único no rodapé da lista.
       const perGroup=grouped?(opts.perGroupLimit==null?REC_GROUP_PAGE:opts.perGroupLimit):Infinity;
       const globalLimit=grouped?Infinity:(opts.limit==null?Infinity:opts.limit);
-      const hidden=opts.hidden||new Set(), filtered=(list||[]).filter(s=> recStatusMatch(s,status) && !hidden.has(projectLabelOf(s.cwd)) );
+      const hidden=opts.hidden||new Set(), filtered=(list||[]).filter(s=> recStatusMatch(s,status) && !(hidden.size&&recProjOff({key:recProjKey(s),label:projectLabelOf(s.cwd)},hidden)) );
       const rank={recency:(a,b)=>(b.updatedAt||0)-(a.updatedAt||0), alpha:(a,b)=>String(a.title||'').localeCompare(String(b.title||''),undefined,{sensitivity:'base'}), cost:(a,b)=>(b.cost||0)-(a.cost||0)||(b.updatedAt||0)-(a.updatedAt||0)}[sortBy];
       const sorted=rank?filtered.slice().sort(rank):filtered.slice();
       const visible=sorted.slice(0,globalLimit); const groups=[]; const idx=new Map();
@@ -2968,9 +2976,10 @@
       const org=organizeSessions(sessions,{groupBy:recPrefs.groupBy,sortBy:recPrefs.sortBy,status:recPrefs.status,limit:shown,perGroupLimit:REC_GROUP_PAGE,expanded:recGroupExpanded,hidden:recHidden});
       recFilteredTotal=org.total;
       // Filtro ligado fica à vista no botão ("9/12"): conversa oculta não pode parecer conversa perdida.
-      const projs=recProjects(sessions,recPrefs.status), projsOff=projs.filter(x=>recHidden.has(x.label)).length;
-      if(E.recProjBtn){ E.recProjBtn.classList.toggle('on',projsOff>0); E.recProjLabel.textContent=projsOff?(projs.length-projsOff)+'/'+projs.length:''; }
-      if(!org.shownCount){ const empty=document.createElement('div'); empty.className='mut'; empty.style.cssText='padding:14px 8px;font-size:12.5px'; empty.textContent=projsOff?'Todos os projetos estão ocultos. Escolha no botão 🔎 quais mostrar.':recPrefs.status==='archived'?'Nenhuma conversa arquivada.':'Nenhuma conversa.'; E.recents.appendChild(empty); }
+      const projs=recProjects(sessions,recPrefs.status), projsOff=projs.filter(x=>recProjOff(x,recHidden)).length;
+      if(E.recProjBox){ E.recProjBox.classList.toggle('on',projsOff>0); E.recProjLabel.textContent=projsOff?(projs.length-projsOff)+'/'+projs.length:''; }
+      if(recProjPop) recProjPop.refresh(projs);
+      if(!org.shownCount){ const empty=document.createElement('div'); empty.className='mut'; empty.style.cssText='padding:14px 8px;font-size:12.5px'; empty.textContent=projsOff?'Todos os projetos estão ocultos. Escolha no campo 🔎 quais mostrar.':recPrefs.status==='archived'?'Nenhuma conversa arquivada.':'Nenhuma conversa.'; E.recents.appendChild(empty); }
       org.groups.forEach(g=>{ if(org.groupBy!=='none'){ E.recents.appendChild(renderGroupHeader(g,org.groupBy)); if(recCollapsed.has(groupCollapseKey(org.groupBy,g.key))) return; }
         g.sessions.forEach(s=>E.recents.appendChild(renderRecentRow(s)));
         if(org.groupBy!=='none' && g.total>REC_GROUP_PAGE) E.recents.appendChild(renderGroupMore(g,org.groupBy)); });
@@ -2990,35 +2999,48 @@
       seg('Ordenar por',REC_SORTS,recSortLabels,recPrefs.sortBy,v=>recPrefs.sortBy=v);
       seg('Mostrar',REC_STATUS,recStatusLabels,recPrefs.status,v=>recPrefs.status=v); }
     if(E.recOptsBtn) E.recOptsBtn.onclick=()=>togglePop(E.recOptsBtn,buildRecOptsPop);
-    // Filtro de projetos: busca + marcar quais aparecem. Marcar só atualiza a linha (não refaz a lista), para
-    // o foco do teclado e a rolagem ficarem onde estavam.
+    // Filtro de projetos: o campo 🔎 fica sempre na barra; focar, clicar ou digitar abre a janela para marcar
+    // quais aparecem. Marcar só atualiza a linha (não refaz a lista), para o foco do teclado e a rolagem ficarem
+    // onde estavam. `recProjPop` existe só com a janela aberta (closePop o descarta e limpa o campo).
+    let recProjPop=null;
     function buildRecProjPop(p){ p.classList.add('proj-pop'); p.appendChild(ph('Projetos na lista'));
-      const q=document.createElement('input'); q.type='search'; q.className='projq'; q.placeholder='Buscar projeto…'; q.autocomplete='off'; q.spellcheck=false; q.setAttribute('aria-label','Buscar projeto'); p.appendChild(q);
+      const q=E.recProjQ, all=currentMachine==='all', keysOf=(l)=>l.map(x=>x.key).join('\n');
       const acts=document.createElement('div'); acts.className='optseg'; const showB=document.createElement('button'), hideB=document.createElement('button'); showB.type=hideB.type='button'; acts.appendChild(showB); acts.appendChild(hideB); p.appendChild(acts);
       const list=document.createElement('div'); list.className='projlist'; p.appendChild(list);
-      let rows=[];
-      const sync=()=>{ const searching=!!q.value.trim();
-        rows.forEach(r=>{ const on=!recHidden.has(r.label); r.box.checked=on; r.row.classList.toggle('off',!on); });
+      let rows=[], drawn='';
+      const sync=()=>{ const searching=!!q.value.trim(), scope=searching?rows.map(r=>r.x):recProjects(sessions,'all');
+        rows.forEach(r=>{ const on=!recProjOff(r.x,recHidden); r.box.checked=on; r.row.classList.toggle('off',!on); });
         showB.textContent=searching?'Mostrar encontrados':'Mostrar todos'; hideB.textContent=searching?'Ocultar encontrados':'Ocultar todos';
-        showB.disabled=searching?!rows.some(r=>recHidden.has(r.label)):!recHidden.size; hideB.disabled=!rows.some(r=>!recHidden.has(r.label)); };
-      const apply=(change)=>{ change(); saveRecHidden(); renderRecents(); sync(); };
-      const draw=()=>{ const needle=workSearchNorm(q.value).trim(); list.innerHTML=''; list.scrollTop=0;
-        rows=recProjects(sessions,recPrefs.status).filter(x=>!needle||workSearchNorm(x.label).includes(needle)).map(x=>{
+        showB.disabled=!scope.some(x=>recProjOff(x,recHidden)); hideB.disabled=!rows.some(r=>!recProjOff(r.x,recHidden)); };
+      const apply=(change)=>{ change(); saveRecHidden(); renderRecents(); }; // renderRecents chama refresh → sync
+      const draw=(projs)=>{ const terms=workSearchNorm(q.value).split(/\s+/).filter(Boolean); drawn=keysOf(projs); list.innerHTML='';
+        rows=projs.filter(x=>{ const hay=workSearchNorm(x.label+(all?' '+x.machine:'')); return terms.every(term=>hay.includes(term)); }).map(x=>{
           const row=document.createElement('label'); row.className='projrow'; row.title=x.cwd;
-          const box=document.createElement('input'); box.type='checkbox'; box.onchange=()=>apply(()=>{ if(box.checked) recHidden.delete(x.label); else recHidden.add(x.label); });
+          const box=document.createElement('input'); box.type='checkbox'; box.onchange=()=>apply(()=>{ if(box.checked) recProjShow(x); else recHidden.add(x.key); });
           const name=document.createElement('span'); name.className='projname'; name.textContent=x.label;
+          const mach=document.createElement('span'); mach.className='rmachine'; mach.textContent=x.machine; mach.title=x.machine; mach.style.cssText='--mh:'+machineHue(x.machine);
           const count=document.createElement('span'); count.className='projcnt'; count.textContent=String(x.count);
           const only=document.createElement('button'); only.type='button'; only.className='projonly'; only.textContent='só este'; only.title='Mostrar só este projeto';
-          only.onclick=(e)=>{ e.preventDefault(); e.stopPropagation(); apply(()=>{ recProjects(sessions,'all').forEach(o=>recHidden.add(o.label)); recHidden.delete(x.label); }); };
-          [box,name,count,only].forEach(el=>row.appendChild(el)); list.appendChild(row); return {label:x.label,box,row}; });
-        if(!rows.length){ const none=document.createElement('div'); none.className='mut projnone'; none.textContent=needle?'Nenhum projeto encontrado.':'Nenhum projeto nesta lista.'; list.appendChild(none); }
+          only.onclick=(e)=>{ e.preventDefault(); e.stopPropagation(); apply(()=>{ recProjects(sessions,'all').forEach(o=>recHidden.add(o.key)); recProjShow(x); }); };
+          [box,name].concat(all?[mach]:[],[count,only]).forEach(el=>row.appendChild(el)); list.appendChild(row); return {x,box,row}; });
+        if(!rows.length){ const none=document.createElement('div'); none.className='mut projnone'; none.textContent=terms.length?'Nenhum projeto encontrado.':'Nenhum projeto nesta lista.'; list.appendChild(none); }
         sync(); };
-      showB.onclick=()=>apply(()=>{ if(q.value.trim()) rows.forEach(r=>recHidden.delete(r.label)); else recHidden.clear(); });
-      hideB.onclick=()=>apply(()=>rows.forEach(r=>recHidden.add(r.label)));
-      q.oninput=draw; draw();
-      // No toque não foca sozinho: o teclado cobriria a lista que a pessoa abriu para ver.
-      if(window.matchMedia&&window.matchMedia('(hover:hover) and (pointer:fine)').matches) requestAnimationFrame(()=>{ if(q.isConnected) q.focus(); }); }
-    if(E.recProjBtn) E.recProjBtn.onclick=()=>togglePop(E.recProjBtn,buildRecProjPop);
+      showB.onclick=()=>apply(()=>{ if(q.value.trim()) rows.forEach(r=>recProjShow(r.x)); else if(all) recHidden.clear(); else recProjects(sessions,'all').forEach(recProjShow); });
+      hideB.onclick=()=>apply(()=>rows.forEach(r=>recHidden.add(r.x.key)));
+      // ↓/↑ andam pelas linhas; ↑ na primeira volta ao campo (a janela não é vizinha dele na ordem do Tab).
+      list.onkeydown=(e)=>{ if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return; const i=rows.findIndex(r=>r.row.contains(e.target)); if(i<0)return; e.preventDefault();
+        const next=rows[i+(e.key==='ArrowDown'?1:-1)]; if(next) next.box.focus(); else if(e.key==='ArrowUp') q.focus(); };
+      draw(recProjects(sessions,recPrefs.status));
+      recProjPop={ search:()=>{ draw(recProjects(sessions,recPrefs.status)); list.scrollTop=0; placePop(); },
+        // A lista de conversas mudou: só refaz as linhas se os projetos forem outros.
+        refresh:(projs)=>{ if(keysOf(projs)===drawn){ sync(); return; } const top=list.scrollTop; draw(projs); list.scrollTop=top; placePop(); },
+        enter:()=>{ if(rows[0]) rows[0].box.focus(); } }; }
+    function openRecProjPop(){ if(recProjPop) return; aiReturnAfterClose=false; openPop(E.recProjBox,buildRecProjPop); }
+    if(E.recProjQ){ E.recProjQ.onfocus=E.recProjQ.onclick=openRecProjPop;
+      E.recProjQ.oninput=()=>{ if(recProjPop) recProjPop.search(); else openRecProjPop(); };
+      E.recProjQ.onkeydown=(e)=>{ if(e.key==='Escape'){ e.preventDefault(); E.recProjQ.blur(); } else if(e.key==='Tab') closePop(); else if(e.key==='ArrowDown'){ e.preventDefault(); openRecProjPop(); recProjPop.enter(); } };
+      // O ícone abre e fecha sem focar o campo no toque: dá para marcar projetos sem o teclado cobrir a lista.
+      E.recProjBtn.onclick=()=>{ if(recProjPop){ closePop(); return; } openRecProjPop(); if(window.matchMedia&&window.matchMedia('(hover:hover) and (pointer:fine)').matches) E.recProjQ.focus(); }; }
 
     // ---------- seletor de máquina (runners) ----------
     function renderMachines(){
@@ -4056,12 +4078,15 @@
       if(aiReturnAfterClose&&E.aiBtn&&!E.pop.classList.contains('hidden')){ reopenAiPopSoon(); return; }
       aiReturnAfterClose=false;
       E.pop.classList.add('hidden'); E.pop.classList.remove('usage-pop','ai-pop','proj-pop'); E.pop.innerHTML=''; E.pop._anchor=null; E.pop.style.left=''; E.pop.style.top=''; E.pop.style.maxHeight=''; popMode=null;
+      if(recProjPop){ recProjPop=null; E.recProjQ.value=''; } // texto parado no campo pareceria um filtro ligado
     }
     function cssPx(name){ const v=parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)); return Number.isFinite(v)?v:0; }
     function placePop(){
       if(E.pop.classList.contains('hidden')||!E.pop._anchor)return;
       const r=E.pop._anchor.getBoundingClientRect(), margin=8, safeTop=cssPx('--safe-top'), safeBottom=cssPx('--safe-bottom');
-      const minY=safeTop+margin, maxY=innerHeight-safeBottom-margin;
+      // Com o teclado do celular aberto, a área livre é a do visualViewport (com zoom de pinça ela não vale).
+      const vv=window.visualViewport, viewH=vv&&Math.abs(vv.scale-1)<.01?Math.min(innerHeight,vv.offsetTop+vv.height):innerHeight;
+      const minY=safeTop+margin, maxY=viewH-safeBottom-margin;
       const above=Math.max(140,Math.floor(r.top-minY-margin)), below=Math.max(140,Math.floor(maxY-r.bottom-margin));
       const useAbove=above>=below, maxH=useAbove?above:below;
       E.pop.style.maxHeight=maxH+'px';
@@ -4079,6 +4104,7 @@
     document.addEventListener('click',(e)=>{ if(E.pop.classList.contains('hidden'))return; if(E.pop.contains(e.target)||(E.pop._anchor&&E.pop._anchor.contains(e.target)))return; aiReturnAfterClose=false; closePop(); });
     document.addEventListener('keydown',(e)=>{ if(e.key==='Escape'){ aiReturnAfterClose=false; closePop(); } });
     window.addEventListener('resize',placePop);
+    if(window.visualViewport) window.visualViewport.addEventListener('resize',placePop);
     const ph=(t)=>{ const d=document.createElement('div'); d.className='ph'; d.textContent=t; return d; };
 
     function machineAgents(){ const id=currentMachine==='all'?routedMachine:currentMachine, m=machines.find(x=>x.id===id); return m&&Array.isArray(m.agents)?m.agents:caps.map(c=>c.name); }
@@ -6891,7 +6917,7 @@
           if(openingSession&&historyKey!==openingSession)return;
           if(currentSession && (m.sessionId!==currentSession||historyRunner!==currentSessionRunner)) return;
           // Conversa que o usuário acabou de criar num projeto oculto: o projeto volta, senão ela nasceria sumida.
-          if(creatingSession&&recHidden.delete(projectLabelOf((m.session&&m.session.cwd)||(pendingNewSession&&pendingNewSession.cwd)||''))) saveRecHidden();
+          if(creatingSession){ const made={runnerId:historyRunner,cwd:(m.session&&m.session.cwd)||(pendingNewSession&&pendingNewSession.cwd)||''}; if(recProjShow({key:recProjKey(made),label:projectLabelOf(made.cwd)})) saveRecHidden(); }
           if(creatingSession&&currentMachine==='all'){
             const s=m.session||{}, opt={id:m.sessionId,runnerId:historyRunner,machine:machineLabel(historyRunner),title:s.title||'Nova sessão',agent:s.agent||(pendingNewSession&&pendingNewSession.agent)||currentAgent,cwd:s.cwd||(pendingNewSession&&pendingNewSession.cwd)||'',updatedAt:Date.now(),started:(m.messages||[]).length>0,source:s.native?'native':'managed',writable:s.writable!==false};
             upsertOptimisticSession(opt); scheduleAllRefresh();

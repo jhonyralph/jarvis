@@ -610,22 +610,28 @@ test("organizeSessions: hidden projects leave the list in every grouping", async
     const org = client.organizeSessions(ORG, { groupBy, status: "all", hidden: new Set(["api"]) });
     assert.deepEqual(org.groups.flatMap((g: any) => g.sessions.map((s: any) => s.id)), ["c"], groupBy);
     assert.equal(org.total, 1, "o total (paginação) conta só o que aparece");
+    assert.equal(client.organizeSessions(ORG, { groupBy, status: "all", hidden: new Set(["outra/api"]) }).total, 3, "oculto em outra máquina não some daqui");
   }
 });
 
-/** O popover do filtro de projetos, lido e acionado como o usuário faz. */
+/** O filtro de projetos, lido e acionado como o usuário faz: campo na barra + janela com os projetos. */
 function projectFilter(client: ClientHandle) {
-  client.el("recProjBtn").onclick();
-  const [, query, actions, list] = client.el("pop").children;
-  const rows = () => list.children.filter((c: any) => c.className.startsWith("projrow"));
-  const row = (label: string) => { const r = rows().find((x: any) => x.children[1].textContent === label); assert.ok(r, `projeto "${label}" no filtro`); return r; };
+  const query = client.el("recProjQ");
+  query.onfocus();
+  const part = (r: any, cls: string) => r.children.find((c: any) => c.className === cls);
+  const list = () => client.el("pop").children.find((c: any) => c.className === "projlist");
+  const actions = () => client.el("pop").children.find((c: any) => c.className === "optseg").children;
+  const rows = () => list().children.filter((c: any) => c.className.startsWith("projrow"));
+  // "projeto @máquina" quando a linha traz o selo da máquina.
+  const name = (r: any) => part(r, "projname").textContent + (part(r, "rmachine") ? " @" + part(r, "rmachine").textContent : "");
+  const row = (label: string) => { const r = rows().find((x: any) => name(x) === label); assert.ok(r, `projeto "${label}" no filtro`); return r; };
   return {
-    labels: () => rows().map((r: any) => r.children[1].textContent),
-    checked: () => rows().filter((r: any) => r.children[0].checked).map((r: any) => r.children[1].textContent),
+    labels: () => rows().map(name),
+    checked: () => rows().filter((r: any) => r.children[0].checked).map(name),
     search: (text: string) => { query.value = text; query.oninput(); },
     toggle: (label: string) => { const box = row(label).children[0]; box.checked = !box.checked; box.onchange(); },
-    only: (label: string) => row(label).children[3].onclick({ preventDefault() {}, stopPropagation() {} }),
-    showAll: actions.children[0], hideAll: actions.children[1],
+    only: (label: string) => part(row(label), "projonly").onclick({ preventDefault() {}, stopPropagation() {} }),
+    showAll: () => actions()[0].onclick(), hideAll: () => actions()[1].onclick(),
   };
 }
 const PROJECTS = { t: "sessions", runnerId: "local", recentDirs: [], sessions: [
@@ -650,14 +656,14 @@ test("project filter: search, toggle and 'only this' drive what the list shows",
   filter.toggle("web");
   assert.deepEqual(shownTitles(client), ["Conversa api", "Conversa Órion"]);
   assert.equal(client.el("recProjLabel").textContent, "2/3", "o botão denuncia que há projeto oculto");
-  assert.deepEqual(savedHidden(client), ["web"]);
+  assert.deepEqual(savedHidden(client), ["local/web"]);
   filter.toggle("web");
   assert.equal(client.el("recProjLabel").textContent, "");
 
   // Busca sem acento; a ação em massa vale só para o que foi encontrado.
   filter.search("ORI");
   assert.deepEqual(filter.labels(), ["Órion"]);
-  filter.hideAll.onclick();
+  filter.hideAll();
   assert.deepEqual(shownTitles(client), ["Conversa api", "Conversa web", "Conversa web 2"]);
   filter.search("nada disso");
   assert.deepEqual(filter.labels(), []);
@@ -670,10 +676,10 @@ test("project filter: search, toggle and 'only this' drive what the list shows",
   filter.toggle("api");
   assert.deepEqual(shownTitles(client), ["Conversa api", "Conversa Órion"], "dá para somar projetos depois do 'só este'");
 
-  filter.hideAll.onclick();
+  filter.hideAll();
   assert.deepEqual(shownTitles(client), []);
   assert.ok(client.recentsRows.some((r) => r.includes("projetos estão ocultos")), "lista vazia explica o motivo");
-  filter.showAll.onclick();
+  filter.showAll();
   assert.deepEqual(savedHidden(client), []);
   assert.equal(shownTitles(client).length, 4);
 });
@@ -686,6 +692,77 @@ test("project filter survives a reload and never hides a project it does not kno
   assert.equal(client.el("recProjLabel").textContent, "2/3", "projeto que não existe mais não entra na conta");
   sock.deliver({ ...PROJECTS, sessions: [...PROJECTS.sessions, { id: "6", title: "Conversa nova", cwd: "/work/novo", updatedAt: 900 }] });
   assert.ok(shownTitles(client).includes("Conversa nova"), "projeto novo aparece sozinho");
+});
+
+test("project search field: focusing or typing opens the list, closing clears the text", async () => {
+  const client = loadClient();
+  const sock = await authenticate(client, MACHINES);
+  sock.deliver(PROJECTS);
+  const query = client.el("recProjQ"), pop = client.el("pop");
+  assert.equal(pop.children.length, 0, "a janela só abre quando o campo é usado");
+  query.value = "ori"; query.oninput();
+  const names = () => pop.children.find((c: any) => c.className === "projlist").children.filter((c: any) => c.className.startsWith("projrow")).map((r: any) => r.children[1].textContent);
+  assert.deepEqual(names(), ["Órion"], "digitar com a janela fechada já abre filtrando");
+  const first = pop.children[0]; query.onclick();
+  assert.equal(pop.children[0], first, "clicar de novo no campo não fecha nem remonta a janela");
+  client.el("recProjBtn").onclick();
+  assert.equal(pop.children.length, 0, "o ícone fecha a janela aberta");
+  assert.equal(query.value, "", "texto parado no campo pareceria um filtro ligado");
+  client.el("recProjBtn").onclick();
+  assert.deepEqual(names(), ["api", "Órion", "web"]);
+  // A lista chega (ou muda) com a janela aberta: ela acompanha.
+  sock.deliver({ ...PROJECTS, sessions: [...PROJECTS.sessions, { id: "6", title: "Conversa nova", cwd: "/work/novo", updatedAt: 900 }] });
+  assert.deepEqual(names(), ["api", "novo", "Órion", "web"]);
+});
+
+const ALL_PROJECTS = { t: "sessions", runnerId: "all", recentDirs: [], machines: [], sessions: [
+  { id: "1", title: "api no Desktop", cwd: "C:\\work\\api", updatedAt: 500, runnerId: "local", machine: "Desktop" },
+  { id: "2", title: "api no Notebook", cwd: "/home/eu/api", updatedAt: 400, runnerId: "notebook-1", machine: "Notebook" },
+  { id: "3", title: "web no Notebook", cwd: "/home/eu/web", updatedAt: 300, runnerId: "notebook-1", machine: "Notebook" },
+] };
+
+test("project filter shows the machine and treats the same folder on two machines as two choices", async () => {
+  const client = loadClient({ machine: "all" });
+  const sock = await authenticate(client, MACHINES);
+  sock.deliver(ALL_PROJECTS);
+  const filter = projectFilter(client);
+  assert.deepEqual(filter.labels(), ["api @Desktop", "api @Notebook", "web @Notebook"]);
+  filter.toggle("api @Notebook");
+  assert.deepEqual(shownTitles(client), ["api no Desktop", "web no Notebook"]);
+  assert.equal(client.el("recProjLabel").textContent, "2/3");
+  filter.showAll();
+
+  // Buscar pela máquina e ocultar o que achou não pode levar junto o mesmo projeto de outra máquina.
+  filter.search("notebook");
+  assert.deepEqual(filter.labels(), ["api @Notebook", "web @Notebook"]);
+  filter.hideAll();
+  assert.deepEqual(shownTitles(client), ["api no Desktop"]);
+  filter.search("note api");
+  assert.deepEqual(filter.labels(), ["api @Notebook"], "projeto e máquina podem ser buscados juntos");
+  filter.search("");
+  filter.only("web @Notebook");
+  assert.deepEqual(shownTitles(client), ["web no Notebook"]);
+
+  // Vendo só o Notebook vale a mesma escolha; o selo some porque a máquina é uma só.
+  const one = loadClient({ machine: "notebook-1", recentsPrefs: { hiddenProjects: savedHidden(client) } });
+  const oneSock = await authenticate(one, MACHINES);
+  oneSock.deliver({ ...ALL_PROJECTS, runnerId: "notebook-1", sessions: ALL_PROJECTS.sessions.slice(1).map(({ runnerId, machine, ...rest }) => rest) });
+  assert.deepEqual(shownTitles(one), ["web no Notebook"]);
+  const oneFilter = projectFilter(one);
+  assert.deepEqual(oneFilter.labels(), ["api", "web"]);
+  oneFilter.showAll();
+  assert.deepEqual(savedHidden(one), ["local/api"], "mostrar todos aqui não mexe na escolha de outra máquina");
+});
+
+test("project filter saved by v0.71.0 (folder name only) keeps hiding it on every machine", async () => {
+  const client = loadClient({ machine: "all", recentsPrefs: { hiddenProjects: ["api"] } });
+  const sock = await authenticate(client, MACHINES);
+  sock.deliver(ALL_PROJECTS);
+  assert.deepEqual(shownTitles(client), ["web no Notebook"]);
+  const filter = projectFilter(client);
+  filter.toggle("api @Desktop");
+  assert.deepEqual(shownTitles(client), ["api no Desktop", "web no Notebook"], "mostrar numa máquina não reabre na outra");
+  assert.deepEqual(savedHidden(client), ["notebook-1/api"]);
 });
 
 test("creating a conversation in a hidden project brings that project back", async () => {
