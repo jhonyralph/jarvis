@@ -1,3 +1,11 @@
+# [0.72.0](https://github.com/jhonyralph/jarvis/compare/v0.71.0...v0.72.0) (2026-12-23)
+
+
+### Features
+
+* **hub:** campo de busca de projetos sempre visível e máquina em cada linha ([d3033da](https://github.com/jhonyralph/jarvis/commit/d3033dad41eda2985e4bd757a436929c8c3885e0))
+* **live:** GPT-Live conversa com o Jarvis por ferramentas do Hub ([dd1fc1e](https://github.com/jhonyralph/jarvis/commit/dd1fc1ee48baef0a512b7c4ea6640cc60c6cace6))
+
 # [0.71.0](https://github.com/jhonyralph/jarvis/compare/v0.70.1...v0.71.0) (2026-12-23)
 
 
