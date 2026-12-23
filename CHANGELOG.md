@@ -1,3 +1,10 @@
+## [0.72.1](https://github.com/jhonyralph/jarvis/compare/v0.72.0...v0.72.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **live:** ferramentas só em app que sabe respondê-las e leitura que sobrevive à reconexão ([ff6e834](https://github.com/jhonyralph/jarvis/commit/ff6e8347c89fbb956960bf17a36a67b31a7750db))
+
 # [0.72.0](https://github.com/jhonyralph/jarvis/compare/v0.71.0...v0.72.0) (2026-12-23)
 
 
