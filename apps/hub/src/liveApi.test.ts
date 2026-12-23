@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGPTLiveCall } from "./liveApi.js";
+import { createGPTLiveCall, nativeLiveSupportsToolCalls } from "./liveApi.js";
 
 test("createGPTLiveCall sends the WebRTC offer and client delegation through the Hub", async () => {
   const previousKey = process.env.OPENAI_API_KEY;
@@ -177,3 +177,8 @@ test("createGPTLiveCall: tipado sem modelo de backend abre no modo de texto (ant
     assert.match(answer.fallbackReason || "", /RESPONSES_MODEL/);
   },
 ));
+
+test("nativeLiveSupportsToolCalls: só apps a partir da 0.72.0; versão ausente ou estranha conta como app antigo", () => {
+  for (const version of ["0.72.0", "0.72.1", "0.100.0", "1.0.0", " 0.72.0 ", "0.72.0-sideload"]) assert.equal(nativeLiveSupportsToolCalls(version), true, version);
+  for (const version of ["0.71.0", "0.9.99", "0.71.999", "", "unknown", "0.72", "v0.72.0", undefined, null, 72, {}]) assert.equal(nativeLiveSupportsToolCalls(version), false, String(version));
+});

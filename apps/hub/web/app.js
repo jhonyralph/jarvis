@@ -3751,6 +3751,8 @@
       // ---- native GPT Live (Android foreground service / iOS background audio). The WebView
       // owns only the short-lived Hub ticket and lifecycle controls; microphone and WebRTC media
       // stay inside the native host so the conversation survives screen lock/backgrounding. ----
+      // Versão instalada do app: o Hub só liga as ferramentas do Live em quem sabe responder a elas.
+      N.appVersion=async function(){ try{ const info=P.App&&typeof P.App.getInfo==='function'?await P.App.getInfo():null; return String(info&&info.version||''); }catch(e){ return ''; } };
       var Live=P.JarvisLive;
       if(Live){
         N.live=Live;
@@ -4549,8 +4551,15 @@
     const personalText=(values)=>values[lang==='en'?1:lang==='es'?2:0];
     const personalReqId=()=>{ try{return crypto.randomUUID();}catch(e){return'p'+Date.now()+Math.random().toString(36).slice(2);} };
     function personalRequest(frame,timeoutMs=20000){ return new Promise((resolve,reject)=>{ const requestId=frame.requestId||personalReqId(); frame.requestId=requestId;
-      const timer=setTimeout(()=>{ personalPending.delete(requestId); reject(new Error(personalText(['Sem resposta do assistente.','No response from the assistant.','Sin respuesta del asistente.']))); },timeoutMs);
-      personalPending.set(requestId,{resolve,reject,timer}); tx(frame); }); }
+      const item={resolve,reject,timer:null,frame,timeoutMs}; personalPending.set(requestId,item); personalArmTimeout(requestId,item); if(!tx(frame))personalHoldReads(); }); }
+    function personalArmTimeout(requestId,item){ clearTimeout(item.timer); item.timer=setTimeout(()=>{ personalPending.delete(requestId); item.reject(new Error(personalText(['Contexto pessoal: o Hub não respondeu.','Personal context: the Hub did not respond.','Contexto personal: el Hub no respondió.']))); },item.timeoutMs); }
+    // A resposta de um pedido morre com o socket em que ele saiu. A leitura do estado não muda nada no
+    // Hub, então espera a reconexão e é repetida no socket novo; antes ela vencia 20 s depois e acusava
+    // falta de resposta com tudo funcionando (visto no celular, em cima de um GPT-Live recém-aberto).
+    // Os demais pedidos podem já ter sido aplicados: seguem com o prazo normal e nunca são repetidos.
+    function personalPendingReads(){ return [...personalPending].filter(([,item])=>item.frame.t==='personal_context_get'); }
+    function personalHoldReads(){ for(const [,item] of personalPendingReads()){ clearTimeout(item.timer); item.timer=null; } }
+    function personalResendReads(){ const reads=personalPendingReads(); for(const [requestId,item] of reads){ personalArmTimeout(requestId,item); tx(item.frame); } return reads.length>0; }
     async function personalContextQuery(query,{silent=false,timeoutMs=30000}={}){const requestId=personalReqId();if(silent)personalSilentSuggestionRequests.add(requestId);try{return await personalRequest({t:'personal_context_query',requestId,query},timeoutMs);}finally{personalSilentSuggestionRequests.delete(requestId);}}
     function personalSettle(m,error){ const pending=m&&personalPending.get(m.requestId); if(!pending)return; clearTimeout(pending.timer); personalPending.delete(m.requestId); (error?pending.reject:pending.resolve)(error||m); }
     function personalError(error){ const message=String((error&&error.message)||error||personalText(['Falha no assistente pessoal.','Personal assistant failed.','Falló el asistente personal.'])); toast('⚠ '+message); if(E.personalQueryStatus)E.personalQueryStatus.textContent=message; }
@@ -6661,7 +6670,7 @@
       if(!val){ gateError('Informe o código.'); return; } gateError(''); tx({ t: gateClaimed?'redeem':'claim', code:val, label }); }
     // NÃO manda mais {t:'wake'}: todo cliente dono impunha o próprio cfg.wake (default false) a cada
     // (re)conexão e desarmava o gatilho Jarvis do PC para todos. O estado vem do Hub (wake_state).
-    function postAuth(){ tx({t:'executions_list',scope:'all',limit:500}); requestPersonalState(); if(authUser&&authUser.role==='owner')tx({t:'adaptive_approvals'});
+    function postAuth(){ tx({t:'executions_list',scope:'all',limit:500}); if(!personalResendReads())requestPersonalState(); if(authUser&&authUser.role==='owner')tx({t:'adaptive_approvals'});
       // Socket NOVO: o Hub roteia toda conexão recém-autenticada para LOCAL (clientRunner é por socket).
       // routedMachine é o espelho desse estado no cliente; se ele não voltar pra 'local' aqui, o
       // openSession() acha que já está roteado pra máquina certa, NÃO reenvia {t:'runner'}, e todo
@@ -6682,7 +6691,7 @@
     function connect(){ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
       ws.binaryType='arraybuffer'; // frames do browser remoto (BRW-IDE-00) chegam binários
       ws.onopen=()=>{ E.dot.classList.add('on'); workConnected=true; renderWorkConnection(); enteredConn=false; if(authToken) tx({t:'auth',token:authToken}); else tx({t:'authinfo'}); }; // autentica antes de tudo
-       ws.onclose=()=>{ E.dot.classList.remove('on'); workConnected=false; renderWorkConnection(); for(const requestId of [...nativeLiveOpenWaiters.keys()])rejectNativeLiveOpenWaiter(requestId,new Error('Hub desconectado.')); for(const [requestId,item] of realtimeOpenWaiters){ realtimeOpenWaiters.delete(requestId); clearTimeout(item.timer); item.reject(new Error('Hub desconectado.')); } if(realtimeClient&&realtimeClient.handleHubDisconnect)realtimeClient.handleHubDisconnect(); scheduleReconnect(); };
+       ws.onclose=()=>{ E.dot.classList.remove('on'); workConnected=false; renderWorkConnection(); personalHoldReads(); for(const requestId of [...nativeLiveOpenWaiters.keys()])rejectNativeLiveOpenWaiter(requestId,new Error('Hub desconectado.')); for(const [requestId,item] of realtimeOpenWaiters){ realtimeOpenWaiters.delete(requestId); clearTimeout(item.timer); item.reject(new Error('Hub desconectado.')); } if(realtimeClient&&realtimeClient.handleHubDisconnect)realtimeClient.handleHubDisconnect(); scheduleReconnect(); };
       ws.onmessage=(e)=>{
         if(typeof e.data!=='string'){ brwOnBinary(e.data); return; }
         const m=JSON.parse(e.data); voiceDiagnostics?.handle(m);
@@ -7402,10 +7411,11 @@
         const requestId='live_open_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
         const sessionId=currentSession, runnerId=sessionRunner(), deviceId=nativeVoiceStableId();
         nativeLiveState='starting'; handleNativeLiveState({state:'starting',sessionId,runnerId});
+        const appVersion=N.appVersion?await N.appVersion():'';
         const opened=await new Promise((resolve,reject)=>{
           const timer=setTimeout(()=>{ nativeLiveOpenWaiters.delete(requestId); reject(new Error('Tempo esgotado ao abrir o GPT Live no Hub.')); },15000);
           nativeLiveOpenWaiters.set(requestId,{resolve,reject,timer});
-          if(!tx({t:'live_open',requestId,deviceId,platform:nativeLivePlatform(),sessionId,runnerId})){
+          if(!tx({t:'live_open',requestId,deviceId,platform:nativeLivePlatform(),sessionId,runnerId,appVersion})){
             clearTimeout(timer); nativeLiveOpenWaiters.delete(requestId); reject(new Error('Hub desconectado.'));
           }
         });

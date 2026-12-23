@@ -42,6 +42,24 @@ export function buildJarvisLivePolicy(input: JarvisLivePolicyInput = {}): Jarvis
   };
 }
 
+/** Primeira versão do app Android/iOS que devolve `live_tool_call` ao Hub. */
+const NATIVE_TOOL_CALLS_SINCE = [0, 72, 0] as const;
+
+/**
+ * App anterior à 0.72.0 ignora a chamada de ferramenta que chega pelo canal de dados: a OpenAI fica
+ * esperando o resultado e o Live emudece. Versão ausente ou ilegível conta como app antigo, porque o
+ * modo de texto funciona em todas as versões.
+ */
+export function nativeLiveSupportsToolCalls(appVersion: unknown): boolean {
+  const match = /^(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?!\d)/.exec(typeof appVersion === "string" ? appVersion.trim() : "");
+  if (!match) return false;
+  for (const [index, minimum] of NATIVE_TOOL_CALLS_SINCE.entries()) {
+    const part = Number(match[index + 1]);
+    if (part !== minimum) return part > minimum;
+  }
+  return true;
+}
+
 export function jarvisLiveInstructions(policy = buildJarvisLivePolicy()): string {
   const tools = policy.allowedToolIds.join(", ");
   const context = [

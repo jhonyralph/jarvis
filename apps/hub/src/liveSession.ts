@@ -30,6 +30,8 @@ export interface LiveOpenInput {
   runnerId: string;
   /** Browser Live is already bound to the authenticated Hub socket. Native Live binds later with its ticket. */
   connectionId?: string;
+  /** O app nativo sabe devolver chamadas de ferramenta ao Hub (ver nativeLiveSupportsToolCalls). */
+  toolCalls?: boolean;
 }
 
 export interface LiveSessionRecord {
@@ -48,6 +50,7 @@ export interface LiveSessionRecord {
   resumeToken: string;
   audioFocus: boolean;
   connectionId?: string;
+  toolCalls?: boolean;
   lastActivityAt: number;
 }
 
@@ -192,6 +195,7 @@ export class LiveSessionController {
       resumeToken,
       audioFocus: true,
       connectionId: input.connectionId,
+      ...(input.toolCalls ? { toolCalls: true } : {}),
       lastActivityAt: now,
     };
     if (input.connectionId) record.ticketUsed = true;

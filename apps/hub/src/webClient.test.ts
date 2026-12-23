@@ -94,6 +94,7 @@ interface ClientHandle {
   nativeWakeAction(liveState: string, isNative: boolean): string;
   wakeListenerState(listener: any, enabled: boolean | null): { kind: string; online: number; active: number; mic: string };
   nativeLiveHubUrl(): string;
+  personalRequest(frame: any, timeoutMs?: number): Promise<any>;
   wakeConfiguration(): { mode: string; model: string; phrase: string };
   settingsVisible(name: string, context: any): boolean;
   settingsControlVisible(name: string, context: any): boolean;
@@ -259,6 +260,7 @@ function loadClient(opts: { machine?: string; recentsPrefs?: any; origin?: strin
   nativeWakeAction: (liveState,isNative)=>nativeWakeAction(liveState,isNative),
   wakeListenerState: (listener,enabled)=>wakeListenerState(listener,enabled),
   nativeLiveHubUrl: ()=>nativeLiveHubUrl(),
+  personalRequest: (frame,timeoutMs)=>personalRequest(frame,timeoutMs),
   wakeConfiguration: ()=>({mode:cfg.wakeMode,model:cfg.wakeModel,phrase:cfg.wakePhrase}),
   settingsVisible: (name,context)=>isSettingsSectionVisible(settingsSectionMeta[name],context),
   settingsControlVisible: (name,context)=>settingsRuleVisible(settingsControlRules.find(rule=>rule.id===name),context),
@@ -2695,4 +2697,56 @@ test("escrever no composer com o cartão aberto conta como 'typed'", async () =>
   sock.deliver({ t: "ask", runnerId: "local", sessionId: "s-ask2", questions: ASK_QS });
   client.submitComposer("prefiro outra coisa");
   assert.deepEqual(askClears(sock).pop(), { t: "ask_clear", sessionId: "s-ask2", outcome: { kind: "typed" } });
+});
+
+// Regressão 2026-12-23 (celular): o app abriu, pediu o estado do contexto pessoal e o socket caiu 4 s
+// depois. A resposta morreu com o socket e, 20 s após o pedido, apareceu "Sem resposta do assistente"
+// em cima de um GPT-Live que acabara de abrir normalmente.
+/** Os temporizadores do cliente não seguram o processo; aqui o teste espera por eles de verdade. */
+async function settled<T>(promise: Promise<T>): Promise<T | "PENDENTE"> {
+  let timer: any;
+  const limit = new Promise<"PENDENTE">((r) => { timer = setTimeout(() => r("PENDENTE"), 3_000); });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+async function reconnect(client: ClientHandle, before: FakeSocket): Promise<FakeSocket> {
+  const until = Date.now() + 5_000;
+  while (client.socket() === before && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
+  assert.notEqual(client.socket(), before, "o cliente não reconectou");
+  return authenticate(client, MACHINES);
+}
+
+test("contexto pessoal: leitura pendente sobrevive à reconexão e é repetida no socket novo", async () => {
+  const client = loadClient();
+  const first = await authenticate(client, MACHINES);
+  const pending = client.personalRequest({ t: "personal_context_get", requestId: "leitura-1" }, 400).then((m: any) => m.t, (e: Error) => "ERRO " + e.message);
+  assert.equal(first.sent.filter((m) => m.requestId === "leitura-1").length, 1);
+  first.drop();
+  const second = await reconnect(client, first); // leva 1,2 s: bem mais que o prazo de 400 ms do pedido
+  const reads = second.sent.filter((m) => m.t === "personal_context_get");
+  assert.ok(reads.some((m) => m.requestId === "leitura-1"), "a leitura não foi repetida: " + JSON.stringify(reads));
+  assert.equal(new Set(reads.map((m) => m.requestId)).size, reads.length, "a mesma leitura saiu duas vezes");
+  second.deliver({ t: "personal_source_test_result", requestId: "leitura-1" }); // resposta que o cliente não desenha: o DOM do teste é falso
+  assert.equal(await settled(pending), "personal_source_test_result");
+});
+
+test("contexto pessoal: pedido feito com o socket caído espera a reconexão", async () => {
+  const client = loadClient();
+  const first = await authenticate(client, MACHINES);
+  first.drop();
+  const pending = client.personalRequest({ t: "personal_context_get", requestId: "leitura-2" }, 400).then((m: any) => m.t, (e: Error) => "ERRO " + e.message);
+  const second = await reconnect(client, first);
+  assert.ok(second.sent.some((m) => m.requestId === "leitura-2"), "o pedido não foi reenviado");
+  second.deliver({ t: "personal_source_test_result", requestId: "leitura-2" }); // resposta que o cliente não desenha: o DOM do teste é falso
+  assert.equal(await settled(pending), "personal_source_test_result");
+});
+
+test("contexto pessoal: pedido que altera dados nunca é repetido, e Hub mudo ainda acusa o prazo", async () => {
+  const client = loadClient();
+  const first = await authenticate(client, MACHINES);
+  const write = client.personalRequest({ t: "personal_preference_put", requestId: "escrita-1" }, 400).then(() => "ok", (e: Error) => e.message);
+  first.drop();
+  const second = await reconnect(client, first);
+  assert.equal(second.sent.filter((m) => m.requestId === "escrita-1").length, 0, "a escrita foi repetida");
+  assert.match(await settled(write), /o Hub não respondeu/);
+  assert.match(await settled(client.personalRequest({ t: "personal_context_get", requestId: "leitura-3" }, 50).then(() => "ok", (e: Error) => e.message)), /o Hub não respondeu/);
 });

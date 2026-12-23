@@ -4463,7 +4463,7 @@ window.JARVIS_I18N_CATALOG = {"- {0} trecho(s) com cara de segredo trocados por 
 "sem remote git (instale via git clone para auto-update)":["no git remote (install via git clone for auto-update)","sin remote git (instala vía git clone para auto-update)"],
 "sem resposta":["no response","sin respuesta"],
 "sem resposta (host inalcançável)":["no response (host unreachable)","sin respuesta (host inalcanzable)"],
-"Sem resposta do assistente.":["No response from the assistant.","Sin respuesta del asistente."],
+"Contexto pessoal: o Hub não respondeu.":["Personal context: the Hub did not respond.","Contexto personal: el Hub no respondió."],
 "Sem resposta do servidor — a conversa NÃO foi removida.":["No response from the server — the conversation was NOT deleted.","Sin respuesta del servidor — la conversación NO fue eliminada."],
 "sem resposta em {0} ms":["no response in {0} ms","sin respuesta en {0} ms"],
 "Sem resumo conferido — veja as fontes.":["No verified summary — see the sources.","Sin resumen verificado — mira las fuentes."],

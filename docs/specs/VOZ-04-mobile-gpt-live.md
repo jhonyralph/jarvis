@@ -233,6 +233,7 @@ interface LiveOpenFrame {
   platform: LivePlatform;
   sessionId: string;       // 1..200
   runnerId: string;        // 1..160
+  appVersion?: string;     // versão instalada; abaixo de 0.72.0 ou ausente → Live sem ferramentas tipadas
 }
 
 interface LiveOpenedFrame {

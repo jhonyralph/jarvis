@@ -90,7 +90,7 @@ import type { BrowserAgentActionInfo, BrowserAgentGrantInfo } from "@jarvis/prot
 import { BrowserProfilePages, BrowserRelay, browserAccess, browserToolsForTurn, parseBrowserClientMessage, runnerHasBrowser, runnerHasBrowserAgent, runnerHasBrowserGrab } from "./browserRelay.js";
 import { BackgroundJobStore, planJobContinuation, parseBackgroundRunDirectives, canContinueOriginSession, DEFAULT_MAX_AUTO_CONTINUE_DEPTH, isTerminalJobStatus, type BackgroundJob, jobPaths, spawnDetachedJob, readJobPid, readJobCompletion, readJobLogTail } from "@jarvis/core";
 import { createRealtimeCall, createRealtimeClientSecret, realtimeConfigured, REALTIME_INSTRUCTIONS, REALTIME_MODEL, REALTIME_VOICE } from "./realtime.js";
-import { createGPTLiveCall, gptLiveConfigured, GPT_LIVE_MODEL, GPT_LIVE_VOICE } from "./liveApi.js";
+import { createGPTLiveCall, gptLiveConfigured, GPT_LIVE_MODEL, GPT_LIVE_VOICE, nativeLiveSupportsToolCalls } from "./liveApi.js";
 import { gptLiveLedgerUsage, gptLiveUsageSnapshot, type GPTLiveUsageSnapshot } from "./liveUsage.js";
 import { PersonalAssistantService } from "./personalAssistant.js";
 import { createBuiltInPersonalSources, createPersonalSourceFactory } from "./personalSources.js";
@@ -9645,7 +9645,7 @@ async function handleLiveMsg(ws: WebSocket, msg: any): Promise<boolean> {
     if (!liveRunnerOnline(runnerId)) { liveError(ws, "live_runner_unavailable", "o Runner selecionado está offline", requestId); return true; }
     if (!liveSessionKnown(runnerId, sessionId) || !canAccessSession(ws, runnerId, sessionId)) { liveError(ws, "live_session_forbidden", "a sessão selecionada não está disponível para este proprietário", requestId); return true; }
     const ownerId = socketPrincipalId(ws);
-    const opened = liveSessions.open({ requestId, ownerId, deviceId, platform, sessionId, runnerId });
+    const opened = liveSessions.open({ requestId, ownerId, deviceId, platform, sessionId, runnerId, toolCalls: nativeLiveSupportsToolCalls(msg.appVersion) });
     if (!opened.ok) { liveError(ws, opened.errorCode, opened.message, requestId); return true; }
     await suppressWakeForLive();
     log.info("live_open_requested", { liveSessionId: opened.value.liveSessionId, ownerId, deviceId, platform, sessionId, runnerId, retry: !opened.changed });
@@ -9717,7 +9717,10 @@ async function handleLiveMsg(ws: WebSocket, msg: any): Promise<boolean> {
         model: GPT_LIVE_MODEL,
         voice: GPT_LIVE_VOICE,
         instructions: undefined,
-        policy: { sessionId: record.sessionId, allowedToolIds: jarvisControlTools.listLiveTools().map((tool) => tool.id) },
+        policy: {
+          sessionId: record.sessionId, allowedToolIds: jarvisControlTools.listLiveTools().map((tool) => tool.id),
+          ...(record.toolCalls ? {} : { mode: "textual_fallback" as const }),
+        },
         toolDescriptors: jarvisControlTools.listLiveTools(),
       });
       // The SDP request can outlive the native socket. Do not let a late answer from the old
@@ -9729,7 +9732,7 @@ async function handleLiveMsg(ws: WebSocket, msg: any): Promise<boolean> {
       send(ws, { t: "live_answer", liveSessionId: record.liveSessionId, sdp: answer.sdp, voice: answer.voice, ...(answer.sessionId ? { providerSessionId: answer.sessionId } : {}) });
       broadcastLive(active.value, liveStateFrame(active.value));
       log.info("live_active", { liveSessionId: record.liveSessionId, ownerId: record.ownerId, mode: answer.mode, fallbackReason: answer.fallbackReason });
-      console.log(`[live] sessão nativa aberta no modo ${answer.mode || "?"}${answer.fallbackReason ? ` (caiu para texto: ${answer.fallbackReason})` : ""}`);
+      console.log(`[live] sessão nativa aberta no modo ${answer.mode || "?"}${answer.fallbackReason ? ` (caiu para texto: ${answer.fallbackReason})` : record.toolCalls ? "" : " (app anterior à 0.72.0 ou de versão desconhecida: sem ferramentas)"}`);
     } catch (error) {
       if (liveConnections.get(ws) !== connection) return true;
       const failed = liveSessions.markError(record.liveSessionId, connection.connectionId);
