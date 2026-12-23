@@ -1,3 +1,10 @@
+## [0.70.1](https://github.com/jhonyralph/jarvis/compare/v0.70.0...v0.70.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **hub:** arquivar e remover conversa funcionam na visão "todas as máquinas" ([afc38e2](https://github.com/jhonyralph/jarvis/commit/afc38e265b9981cb1f095d159b0a796cfa99e8d6))
+
 # [0.70.0](https://github.com/jhonyralph/jarvis/compare/v0.69.5...v0.70.0) (2026-12-22)
 
 
