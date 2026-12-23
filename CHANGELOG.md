@@ -1,3 +1,10 @@
+# [0.71.0](https://github.com/jhonyralph/jarvis/compare/v0.70.1...v0.71.0) (2026-12-23)
+
+
+### Features
+
+* **hub:** filtro de projetos com busca na lista de conversas ([f9ff6b6](https://github.com/jhonyralph/jarvis/commit/f9ff6b60cfea03a3641358dbdd2503bcd1fca383))
+
 ## [0.70.1](https://github.com/jhonyralph/jarvis/compare/v0.70.0...v0.70.1) (2026-12-22)
 
 
