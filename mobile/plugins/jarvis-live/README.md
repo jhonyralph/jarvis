@@ -9,7 +9,17 @@ ticket curto de uso único e um `resumeToken` efêmero. O aparelho abre um socke
 sinalização, estado e delegações; o Hub negocia `POST /v1/live/sessions` e devolve o SDP, enquanto a
 mídia de voz usa WebRTC direto com o GPT-Live. Nenhuma chave da OpenAI e nenhum PCM passam pelo Hub.
 Quando o GPT-Live cria uma delegação `client`, o aparelho envia a transcrição ao Hub e devolve o
-resultado verificado por `session.commentary.append` usando o mesmo `delegation_id`.
+resultado verificado por `session.commentary.append` usando o mesmo `delegation_id`. O Hub traduz
+pedidos reconhecidos para o registry tipado de capacidades Jarvis; o aparelho nunca executa uma
+tool nem recebe a chave OpenAI. Nova demanda e mensagem para sessão existente sempre retornam um
+preview e esperam confirmação do usuário.
+
+Quando o Hub é configurado com `JARVIS_LIVE_TYPED_TOOLS=1` e
+`JARVIS_LIVE_RESPONSES_MODEL`, o mesmo catálogo é publicado como tools tipadas da
+delegação Responses. Android, iOS e o WebView encaminham `function_call` ao Hub e
+devolvem o `function_call_output` somente depois do resultado validado. Um preview
+retorna um `planId`; a próxima fala de confirmação é enviada novamente ao Hub e
+fica vinculada a esse plano. O modelo nunca autoriza sozinho uma operação de escrita.
 
 O Live deve ser iniciado com o aplicativo visível. Depois de ativo, Android usa foreground service de
 microfone com notificação e iOS usa `AVAudioSession`/áudio de fundo. O botão, a notificação Android e
@@ -26,6 +36,18 @@ ou use o botão de Live.
 
 ## Build e validação
 
+No Android, callbacks de WebRTC e OkHttp são encaminhados à fila principal do serviço antes de
+alterar o estado ou liberar recursos. A conexão e os recursos de áudio são liberados antes do
+`live_close_ack` e do estado terminal, que permitem devolver o microfone ao wake. Callbacks de uma
+conexão anterior são descartados. Isso respeita a restrição do
+[`PeerConnection.dispose()` no WebRTC m150](https://github.com/webrtc-sdk/webrtc/blob/m150_release/sdk/android/api/org/webrtc/PeerConnection.java)
+de não executar a liberação dentro de um observer; a faixa remota pertence ao receiver/stream.
+
+Os testes JVM de regressão usam recursos nativos simulados e uma fila controlada para verificar
+parada, timeout, erro, reconexão e callbacks atrasados. Depois do sync, execute em `mobile/android`:
+`./gradlew :jarvis-live:testDebugUnitTest :jarvis-live:lintDebug` (Windows: `gradlew.bat`).
+Eles não substituem a validação física do áudio/JNI no aparelho.
+
 ```sh
 cd mobile
 npm install
@@ -41,3 +63,7 @@ e controles da tela bloqueada.
 
 Para rollback imediato no Hub, defina `JARVIS_MOBILE_LIVE=0`; novas aberturas são rejeitadas e o
 caminho de ditado/wake continua separado.
+
+O estado final de parada é confirmado pelo Hub (`live_stop_confirmed` no nativo e
+`gpt_live_stop_confirmed` no WebView). Um `stop` solicitado sem essa confirmação não deve ser
+apresentado como uma sessão encerrada.

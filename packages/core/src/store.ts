@@ -7,7 +7,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "nod
 import { readFile as readFileAsync, stat as statAsync } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { ContextManifest, PermissionMode } from "@jarvis/protocol";
+import { normalizeProjectPath, type ContextManifest, type PermissionMode } from "@jarvis/protocol";
 import { writeJsonAtomic, writeTextAtomic, readJson } from "./persist.js";
 
 export interface StoredMessage {
@@ -501,6 +501,16 @@ export class Store {
         lastUser: this.statsOf(s).lastUser.slice(0, cap),
         lastAssistant: this.statsOf(s).lastAssistant.slice(0, cap),
       }));
+  }
+
+  /** Same bounded digest, restricted to one project binding. It never reads full histories. */
+  digestByCwd(cwd: string, n = 3, cap = 220): Array<{ id: string; agent: string; cwd: string; title: string; updatedAt: number; lastUser: string; lastAssistant: string }> {
+    const key = normalizeProjectPath(cwd);
+    if (!key) return [];
+    return Object.values(this.data).filter((s) => !s.hidden && normalizeProjectPath(s.cwd) === key)
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, Math.max(0, n))
+      .map((s) => ({ id: s.id, agent: s.agent, cwd: s.cwd, title: s.title, updatedAt: s.updatedAt, lastUser: this.statsOf(s).lastUser.slice(0, cap), lastAssistant: this.statsOf(s).lastAssistant.slice(0, cap) }));
   }
 
   list(): SessionMeta[] {

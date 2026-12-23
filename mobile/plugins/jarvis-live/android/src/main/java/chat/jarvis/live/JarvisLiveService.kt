@@ -21,6 +21,7 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONObject
+import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
 import org.webrtc.DataChannel
 import org.webrtc.audio.JavaAudioDeviceModule
@@ -182,8 +183,9 @@ class JarvisLiveService : Service() {
     private fun ensureChannel() = refreshChannel(this, createIfMissing = true)
 }
 
-private class LiveRuntime(
+internal class LiveRuntime(
     private val context: Context,
+    private val reconnectHandler: Handler = Handler(Looper.getMainLooper()),
     private val onState: (state: String, errorCode: String?, reason: String?) -> Unit,
 ) {
     private var socket: WebSocket? = null
@@ -193,7 +195,9 @@ private class LiveRuntime(
     private var peer: PeerConnection? = null
     private var dataChannel: DataChannel? = null
     private var microphone: AudioTrack? = null
+    private var audioSource: AudioSource? = null
     private var remoteAudio: AudioTrack? = null
+    private var peerGeneration = 0L
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var oldAudioMode = AudioManager.MODE_NORMAL
@@ -215,21 +219,25 @@ private class LiveRuntime(
     private var lastActivityAt = 0L
     private val pendingCalls = mutableMapOf<String, String>()
     private val pendingDelegations = mutableMapOf<String, String>()
+    private val typedConfirmationDelegations = mutableSetOf<String>()
     private val delegationJobs = mutableMapOf<String, Runnable>()
+    private var pendingPlanId: String? = null
+    private var confirmationRunnable: Runnable? = null
     private val inputTranscript = StringBuilder()
     private var pendingOfferSocket: WebSocket? = null
     private var pendingOfferSdp: String? = null
-    private val reconnectHandler = Handler(Looper.getMainLooper())
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
-        if (closed) return@OnAudioFocusChangeListener
-        if (change == AudioManager.AUDIOFOCUS_LOSS ||
-            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ||
-            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
-            paused = true
-            microphone?.setEnabled(false)
-            remoteAudio?.setEnabled(false)
-            socket?.send(JSONObject().put("t", "live_control").put("liveSessionId", liveSessionId).put("command", "pause").toString())
-            state("paused", reason = "audio_focus_lost")
+        reconnectHandler.post {
+            if (closed || closing) return@post
+            if (change == AudioManager.AUDIOFOCUS_LOSS ||
+                change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ||
+                change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+                paused = true
+                microphone?.setEnabled(false)
+                remoteAudio?.setEnabled(false)
+                socket?.send(JSONObject().put("t", "live_control").put("liveSessionId", liveSessionId).put("command", "pause").toString())
+                state("paused", reason = "audio_focus_lost")
+            }
         }
     }
 
@@ -251,6 +259,10 @@ private class LiveRuntime(
         closeTimeout = null
         lastActivityAt = 0L
         inputTranscript.clear()
+        typedConfirmationDelegations.clear()
+        pendingPlanId = null
+        confirmationRunnable?.let(reconnectHandler::removeCallbacks)
+        confirmationRunnable = null
         pendingOfferSocket = null
         pendingOfferSdp = null
         state("starting")
@@ -258,32 +270,47 @@ private class LiveRuntime(
     }
 
     private fun connect(ticket: String?) {
-        if (closed) return
+        if (closed || closing) return
         val request = Request.Builder().url(toWebSocketUrl(hubUrl)).build()
         client = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
         socket = client!!.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                if (closed || socket !== webSocket) return
-                val message = if (ticket != null) {
-                    JSONObject().put("t", "live_auth").put("ticket", ticket)
-                } else {
-                    JSONObject().put("t", "live_resume").put("liveSessionId", liveSessionId).put("resumeToken", resumeToken)
+                postSocketEvent(webSocket) {
+                    val message = if (ticket != null) {
+                        JSONObject().put("t", "live_auth").put("ticket", ticket)
+                    } else {
+                        JSONObject().put("t", "live_resume").put("liveSessionId", liveSessionId).put("resumeToken", resumeToken)
+                    }
+                    webSocket.send(message.toString())
                 }
-                webSocket.send(message.toString())
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                if (!closed && socket === webSocket) handleHubMessage(webSocket, text)
+                postSocketEvent(webSocket) { handleHubMessage(webSocket, text) }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                if (!closed && socket === webSocket) connectionLost(t.message ?: "socket do Hub falhou")
+                postSocketEvent(webSocket) { connectionLost(t.message ?: "socket do Hub falhou") }
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                if (!closed && socket === webSocket) connectionLost(reason.ifBlank { "socket do Hub fechado" })
+                postSocketEvent(webSocket) { connectionLost(reason.ifBlank { "socket do Hub fechado" }) }
             }
         })
+    }
+
+    // All runtime state and native resource ownership live on the service's main looper.
+    // Always enqueue callbacks: WebRTC teardown must not run on its signaling thread.
+    private fun postSocketEvent(webSocket: WebSocket, action: () -> Unit) {
+        reconnectHandler.post {
+            if (!closed && socket === webSocket) action()
+        }
+    }
+
+    private fun postPeerEvent(webSocket: WebSocket, generation: Long, action: () -> Unit) {
+        postSocketEvent(webSocket) {
+            if (peerGeneration == generation) action()
+        }
     }
 
     private fun connectionLost(reason: String) {
@@ -301,8 +328,12 @@ private class LiveRuntime(
         pendingOfferSdp = null
         pendingCalls.clear()
         pendingDelegations.clear()
+        typedConfirmationDelegations.clear()
+        pendingPlanId = null
+        confirmationRunnable?.let(reconnectHandler::removeCallbacks)
+        confirmationRunnable = null
         cancelDelegationJobs()
-        state("reconnecting", reason)
+        state("reconnecting", reason = reason)
         if (reconnectAttempts >= 5) {
             fail("live_network", JarvisLiveI18n.tr(context, "reconnect_failed"))
             return
@@ -324,7 +355,7 @@ private class LiveRuntime(
     }
 
     fun pause() {
-        if (closed) return
+        if (closed || closing) return
         socket?.send(JSONObject().put("t", "live_control").put("liveSessionId", liveSessionId).put("command", "pause").toString())
         paused = true
         microphone?.setEnabled(false)
@@ -333,7 +364,7 @@ private class LiveRuntime(
     }
 
     fun resume() {
-        if (closed) return
+        if (closed || closing) return
         socket?.send(JSONObject().put("t", "live_control").put("liveSessionId", liveSessionId).put("command", "resume").toString())
         paused = false
         microphone?.setEnabled(true)
@@ -342,52 +373,58 @@ private class LiveRuntime(
     }
 
     fun stop() {
-        if (closed) return
+        if (closed || closing) return
         socket?.send(JSONObject().put("t", "live_control").put("liveSessionId", liveSessionId).put("command", "stop").toString())
         requestGracefulClose("user")
     }
 
     private fun requestGracefulClose(reason: String) {
-        if (closed) return
-        if (!closing) {
-            closing = true
-            closeReason = reason
-            state("stopping", reason = reason)
-            sendData(JSONObject().put("type", "session.close").put("event_id", "jarvis_close_${UUID.randomUUID().toString().replace("-", "")}"))
-        }
+        if (closed || closing) return
+        closing = true
+        closeReason = reason
+        state("stopping", reason = reason)
+        sendData(JSONObject().put("type", "session.close").put("event_id", "jarvis_close_${UUID.randomUUID().toString().replace("-", "")}"))
         closeTimeout?.let(reconnectHandler::removeCallbacks)
         closeTimeout = Runnable { finishGracefulClose(closeReason, providerClosed) }.also { reconnectHandler.postDelayed(it, 8_000L) }
     }
 
     private fun finishGracefulClose(reason: String, providerWasClosed: Boolean) {
         if (closed) return
-        closeTimeout?.let(reconnectHandler::removeCallbacks)
-        closeTimeout = null
-        socket?.send(JSONObject().put("t", "live_close_ack").put("liveSessionId", liveSessionId).put("reason", reason).put("providerClosed", providerWasClosed).toString())
+        providerClosed = providerWasClosed
+        close(reason, notify = false, acknowledge = true)
         state("stopped", reason = reason)
-        close(reason, notify = false)
     }
 
-    fun close(reason: String, notify: Boolean = true) {
+    fun close(reason: String, notify: Boolean = true, acknowledge: Boolean = false) {
         if (closed) return
         closed = true
         closeTimeout?.let(reconnectHandler::removeCallbacks)
         closeTimeout = null
         reconnectRunnable?.let(reconnectHandler::removeCallbacks)
         reconnectRunnable = null
+        confirmationRunnable?.let(reconnectHandler::removeCallbacks)
+        confirmationRunnable = null
         pendingCalls.clear()
         pendingDelegations.clear()
+        typedConfirmationDelegations.clear()
+        pendingPlanId = null
         cancelDelegationJobs()
         inputTranscript.clear()
         pendingOfferSocket = null
         pendingOfferSdp = null
         disposePeer()
-        runCatching { audioModule?.release() }
         runCatching { factory?.dispose() }
+        runCatching { audioModule?.release() }
+        restoreAudio()
+        // The Hub/UI may immediately return the microphone to wake after this acknowledgement.
+        if (acknowledge && liveSessionId.isNotBlank()) {
+            socket?.send(JSONObject().put("t", "live_close_ack").put("liveSessionId", liveSessionId)
+                .put("reason", reason).put("providerClosed", providerClosed).toString())
+        }
         runCatching { socket?.close(1000, reason.take(120)) }
         runCatching { client?.dispatcher?.executorService?.shutdown() }
-        restoreAudio()
         socket = null
+        client = null
         audioModule = null
         factory = null
         closing = false
@@ -395,20 +432,30 @@ private class LiveRuntime(
     }
 
     private fun disposePeer() {
-        runCatching { dataChannel?.close() }
-        runCatching { peer?.close() }
-        runCatching { microphone?.dispose() }
-        runCatching { remoteAudio?.dispose() }
+        peerGeneration += 1
+        val oldChannel = dataChannel
+        val oldPeer = peer
+        val oldMicrophone = microphone
+        val oldSource = audioSource
         dataChannel = null
         peer = null
         microphone = null
+        audioSource = null
+        // The remote track belongs to WebRTC's receiver/stream, which disposes it with the peer.
         remoteAudio = null
+        runCatching { oldChannel?.unregisterObserver() }
+        runCatching { oldChannel?.close() }
+        runCatching { oldChannel?.dispose() }
+        runCatching { oldPeer?.dispose() }
+        runCatching { oldMicrophone?.dispose() }
+        runCatching { oldSource?.dispose() }
     }
 
     private fun handleHubMessage(webSocket: WebSocket, text: String) {
         val message = runCatching { JSONObject(text) }.getOrNull() ?: return
         when (message.optString("t")) {
             "live_auth_ok" -> {
+                if (closing) return
                 reconnectAttempts = 0
                 disposePeer()
                 reconnecting = false
@@ -424,6 +471,7 @@ private class LiveRuntime(
             }
             "live_state" -> {
                 val next = message.optString("state", "starting")
+                if (closing && next != "stopped" && next != "error" && next != "stopping") return
                 when (next) {
                     "paused" -> { paused = true; microphone?.setEnabled(false); remoteAudio?.setEnabled(false) }
                     "active" -> {
@@ -431,28 +479,50 @@ private class LiveRuntime(
                         remoteAudio?.setEnabled(!paused)
                     }
                     "stopping" -> requestGracefulClose(message.optString("reason", "hub_request"))
-                    "stopped", "error" -> close(message.optString("reason", next))
+                    "stopped", "error" -> {
+                        val reason = message.optString("reason", next)
+                        close(reason, notify = false)
+                        state(next, reason = reason)
+                    }
                 }
                 if (!closed) state(next, reason = message.optString("reason").takeIf { it.isNotBlank() })
             }
             "live_reply" -> {
                 val delegationId = message.optString("delegationId")
                 if (delegationId.isNotBlank()) {
+                    val typedConfirmation = typedConfirmationDelegations.remove(delegationId)
                     pendingDelegations.entries.removeIf { it.value == delegationId }
-                    sendData(JSONObject()
-                        .put("type", "session.commentary.append")
-                        .put("event_id", "jarvis_result_${UUID.randomUUID().toString().replace("-", "")}")
-                        .put("delegation_id", delegationId)
-                        .put("content", message.optString("text").take(1_800)))
+                    if (typedConfirmation) {
+                        pendingPlanId = null
+                        sendData(JSONObject()
+                            .put("type", "session.thinking.append")
+                            .put("event_id", "jarvis_confirm_result_${UUID.randomUUID().toString().replace("-", "")}")
+                            .put("delegation_id", JSONObject.NULL)
+                            .put("content", message.optString("text").take(1_800)))
+                    } else {
+                        sendData(JSONObject()
+                            .put("type", "session.commentary.append")
+                            .put("event_id", "jarvis_result_${UUID.randomUUID().toString().replace("-", "")}")
+                            .put("delegation_id", delegationId)
+                            .put("content", message.optString("text").take(1_800)))
+                    }
                     return
                 }
                 val requestId = message.optString("requestId")
                 val callId = pendingCalls.remove(requestId) ?: return
+                val status = message.optString("status", if (message.optBoolean("error", false)) "failed" else "completed")
+                message.optJSONObject("data")?.optString("planId")?.takeIf { it.isNotBlank() }?.let { planId ->
+                    if (status == "accepted") pendingPlanId = planId else pendingPlanId = null
+                }
                 val output = JSONObject()
                     .put("text", message.optString("text"))
                     .put("error", message.optBoolean("error", false))
+                    .put("status", message.optString("status", if (message.optBoolean("error", false)) "failed" else "completed"))
+                    .put("verified", message.optBoolean("verified", false))
+                    .put("toolId", message.optString("toolId"))
+                message.optJSONObject("data")?.let { output.put("data", it) }
                 if (callId.isNotBlank()) {
-                    sendData(JSONObject().put("type", "conversation.item.create").put("item", JSONObject()
+                    sendData(JSONObject().put("type", "response.item.create").put("item", JSONObject()
                         .put("type", "function_call_output").put("call_id", callId).put("output", output.toString())))
                     sendData(JSONObject().put("type", "response.create"))
                 }
@@ -470,7 +540,8 @@ private class LiveRuntime(
     }
 
     private fun createPeer(webSocket: WebSocket) {
-        if (closed) return
+        if (closed || closing) return
+        val generation = peerGeneration
         try {
             pendingOfferSocket = webSocket
             pendingOfferSdp = null
@@ -490,27 +561,31 @@ private class LiveRuntime(
             val configuration = PeerConnection.RTCConfiguration(
                 listOf(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()),
             )
-            peer = factory?.createPeerConnection(configuration, observer())
+            peer = factory?.createPeerConnection(configuration, observer(webSocket, generation))
                 ?: throw IllegalStateException(JarvisLiveI18n.tr(context, "peer_unavailable"))
+            audioSource = factory!!.createAudioSource(MediaConstraints())
             microphone = factory!!.createAudioTrack(
                 "jarvis-live-microphone",
-                factory!!.createAudioSource(MediaConstraints()),
+                audioSource,
             ) ?: throw IllegalStateException(JarvisLiveI18n.tr(context, "microphone_unavailable"))
             peer?.addTrack(microphone, listOf("jarvis-live-stream"))
             dataChannel = peer?.createDataChannel("oai-events", DataChannel.Init())
                 ?: throw IllegalStateException(JarvisLiveI18n.tr(context, "data_channel_unavailable"))
-            dataChannel?.registerObserver(dataObserver(webSocket))
+            dataChannel?.registerObserver(dataObserver(webSocket, generation))
             peer?.createOffer(object : SdpObserver {
                 override fun onCreateSuccess(description: SessionDescription?) {
-                    if (description == null) { fail("live_invalid_offer", JarvisLiveI18n.tr(context, "sdp_offer_empty")); return }
-                    if (closed || socket !== webSocket) return
-                    peer?.setLocalDescription(NoOpSdpObserver(), description)
-                    pendingOfferSocket = webSocket
-                    pendingOfferSdp = description.description
-                    sendPendingOfferIfReady()
+                    postPeerEvent(webSocket, generation) {
+                        if (description == null) { fail("live_invalid_offer", JarvisLiveI18n.tr(context, "sdp_offer_empty")); return@postPeerEvent }
+                        peer?.setLocalDescription(NoOpSdpObserver(), description)
+                        pendingOfferSocket = webSocket
+                        pendingOfferSdp = description.description
+                        sendPendingOfferIfReady()
+                    }
                 }
                 override fun onSetSuccess() = Unit
-                override fun onCreateFailure(error: String?) { fail("live_invalid_offer", error ?: JarvisLiveI18n.tr(context, "sdp_offer_failed")) }
+                override fun onCreateFailure(error: String?) {
+                    postPeerEvent(webSocket, generation) { fail("live_invalid_offer", error ?: JarvisLiveI18n.tr(context, "sdp_offer_failed")) }
+                }
                 override fun onSetFailure(error: String?) = Unit
             }, MediaConstraints())
         } catch (error: Exception) {
@@ -528,18 +603,23 @@ private class LiveRuntime(
         webSocket.send(JSONObject().put("t", "live_offer").put("liveSessionId", liveSessionId).put("sdp", completeSdp).toString())
     }
 
-    private fun dataObserver(webSocket: WebSocket) = object : DataChannel.Observer {
+    private fun dataObserver(webSocket: WebSocket, generation: Long) = object : DataChannel.Observer {
         override fun onBufferedAmountChange(previousAmount: Long) = Unit
         override fun onStateChange() = Unit
         override fun onMessage(buffer: DataChannel.Buffer) {
+            if (buffer.binary) return
+            // WebRTC owns the buffer only for the duration of this callback; copy before posting.
             val bytes = ByteArray(buffer.data.remaining())
             buffer.data.get(bytes)
-            handleLiveEvent(webSocket, runCatching { JSONObject(String(bytes, StandardCharsets.UTF_8)) }.getOrNull())
+            postPeerEvent(webSocket, generation) {
+                handleLiveEvent(webSocket, runCatching { JSONObject(String(bytes, StandardCharsets.UTF_8)) }.getOrNull())
+            }
         }
     }
 
     private fun handleLiveEvent(webSocket: WebSocket, event: JSONObject?) {
         if (event == null) return
+        if (handleResponsesToolCall(webSocket, event)) return
         if (event.optString("type") == "error") {
             fail("live_provider_unavailable", event.optJSONObject("error")?.optString("message") ?: JarvisLiveI18n.tr(context, "provider_error"))
             return
@@ -554,6 +634,7 @@ private class LiveRuntime(
             "session.input_transcript.delta" -> {
                 inputTranscript.append(event.optString("delta"))
                 if (inputTranscript.length > 12_000) inputTranscript.delete(0, inputTranscript.length - 12_000)
+                scheduleTypedConfirmation()
                 notifyActivity()
             }
             "session.output_transcript.delta", "response.output_audio_transcript.delta", "response.audio_transcript.delta", "response.done" -> notifyActivity()
@@ -564,6 +645,74 @@ private class LiveRuntime(
                 if (delegation.optString("target", "client") == "client" && delegationId.isNotBlank()) scheduleDelegation(webSocket, delegationId)
             }
         }
+    }
+
+    /** Bridges a Responses-delegation function call back through the Hub-owned executor. */
+    private fun handleResponsesToolCall(webSocket: WebSocket, event: JSONObject): Boolean {
+        val envelope = if (event.optString("type") == "response.event") event.optJSONObject("event") ?: return false else event
+        if (envelope.optString("type") != "response.output_item.done") return false
+        val item = envelope.optJSONObject("item") ?: return false
+        if (item.optString("type") != "function_call") return false
+        val callId = item.optString("call_id")
+        val toolId = item.optString("name")
+        if (callId.isBlank() || toolId.isBlank()) return false
+        val arguments = runCatching { JSONObject(item.optString("arguments", "{}")) }.getOrElse { JSONObject() }
+        val requestId = "live_${UUID.randomUUID().toString().replace("-", "")}".take(64)
+        val utterance = inputTranscript.toString().trim().take(20_000)
+        pendingCalls[requestId] = callId
+        val sent = webSocket.send(JSONObject()
+            .put("t", "live_tool_call")
+            .put("liveSessionId", liveSessionId)
+            .put("requestId", requestId)
+            .put("callId", callId)
+            .put("toolId", toolId)
+            .put("arguments", arguments)
+            .put("utterance", utterance)
+            .toString())
+        if (!sent) {
+            pendingCalls.remove(requestId)
+            sendData(JSONObject().put("type", "response.item.create").put("item", JSONObject()
+                .put("type", "function_call_output").put("call_id", callId).put("output", JSONObject()
+                    .put("text", "O Hub está desconectado. Tente novamente em instantes.")
+                    .put("status", "failed").put("error", true).toString())))
+            sendData(JSONObject().put("type", "response.create"))
+        }
+        notifyActivity()
+        return true
+    }
+
+    private fun scheduleTypedConfirmation() {
+        if (pendingPlanId == null) return
+        confirmationRunnable?.let(reconnectHandler::removeCallbacks)
+        val job = Runnable {
+            confirmationRunnable = null
+            if (closed || socket == null) return@Runnable
+            val text = inputTranscript.toString().trim()
+            inputTranscript.clear()
+            if (text.isBlank()) return@Runnable
+            val requestId = "live_${UUID.randomUUID().toString().replace("-", "")}".take(64)
+            val delegationId = "jarvis_confirm_${UUID.randomUUID().toString().replace("-", "")}".take(180)
+            typedConfirmationDelegations += delegationId
+            pendingDelegations[requestId] = delegationId
+            val sent = socket?.send(JSONObject()
+                .put("t", "live_delegation")
+                .put("liveSessionId", liveSessionId)
+                .put("requestId", requestId)
+                .put("delegationId", delegationId)
+                .put("text", text.take(20_000))
+                .toString()) == true
+            if (!sent) {
+                pendingDelegations.remove(requestId)
+                typedConfirmationDelegations.remove(delegationId)
+                sendData(JSONObject()
+                    .put("type", "session.thinking.append")
+                    .put("event_id", "jarvis_confirm_error_${UUID.randomUUID().toString().replace("-", "")}")
+                    .put("delegation_id", JSONObject.NULL)
+                    .put("content", "O Hub está desconectado; não confirmei nenhuma ação."))
+            }
+        }
+        confirmationRunnable = job
+        reconnectHandler.postDelayed(job, 700)
     }
 
     private fun scheduleDelegation(webSocket: WebSocket, delegationId: String) {
@@ -618,32 +767,42 @@ private class LiveRuntime(
         socket?.send(JSONObject().put("t", "live_activity").put("liveSessionId", liveSessionId).toString())
     }
 
-    private fun observer() = object : PeerConnection.Observer {
+    private fun observer(webSocket: WebSocket, generation: Long) = object : PeerConnection.Observer {
         override fun onSignalingChange(newState: PeerConnection.SignalingState?) = Unit
         override fun onIceConnectionChange(newState: PeerConnection.IceConnectionState?) {
             if (newState == PeerConnection.IceConnectionState.FAILED || newState == PeerConnection.IceConnectionState.DISCONNECTED) {
-                if (!closed) connectionLost("ice_${newState?.name?.lowercase() ?: "unknown"}")
+                postPeerEvent(webSocket, generation) { connectionLost("ice_${newState.name.lowercase()}") }
             }
         }
         override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
         override fun onIceGatheringChange(newState: PeerConnection.IceGatheringState?) {
-            if (newState == PeerConnection.IceGatheringState.COMPLETE) sendPendingOfferIfReady()
+            if (newState == PeerConnection.IceGatheringState.COMPLETE) {
+                postPeerEvent(webSocket, generation) { sendPendingOfferIfReady() }
+            }
         }
         override fun onIceCandidate(candidate: org.webrtc.IceCandidate?) = Unit
         override fun onIceCandidatesRemoved(candidates: Array<out org.webrtc.IceCandidate>?) = Unit
         override fun onAddStream(stream: MediaStream?) {
-            remoteAudio = stream?.audioTracks?.firstOrNull()
-            remoteAudio?.setEnabled(!paused)
+            val track = stream?.audioTracks?.firstOrNull()
+            postPeerEvent(webSocket, generation) {
+                remoteAudio = track
+                remoteAudio?.setEnabled(!paused)
+            }
         }
         override fun onRemoveStream(stream: MediaStream?) {
-            val current = remoteAudio
-            if (current != null && stream?.audioTracks?.contains(current) == true) remoteAudio = null
+            val tracks = stream?.audioTracks?.toList().orEmpty()
+            postPeerEvent(webSocket, generation) {
+                if (remoteAudio in tracks) remoteAudio = null
+            }
         }
         override fun onDataChannel(dataChannel: DataChannel?) = Unit
         override fun onRenegotiationNeeded() = Unit
         override fun onAddTrack(receiver: RtpReceiver?, mediaStreams: Array<out MediaStream>?) {
-            remoteAudio = receiver?.track() as? AudioTrack
-            remoteAudio?.setEnabled(!paused)
+            val track = receiver?.track() as? AudioTrack
+            postPeerEvent(webSocket, generation) {
+                remoteAudio = track
+                remoteAudio?.setEnabled(!paused)
+            }
         }
     }
 
@@ -676,16 +835,8 @@ private class LiveRuntime(
 
     private fun fail(code: String, reason: String) {
         if (closed) return
-        if (liveSessionId.isNotBlank()) {
-            socket?.send(JSONObject()
-                .put("t", "live_close_ack")
-                .put("liveSessionId", liveSessionId)
-                .put("reason", "error")
-                .put("providerClosed", providerClosed)
-                .toString())
-        }
+        close("error", notify = false, acknowledge = true)
         state("error", code, reason.take(240))
-        close("error")
     }
 
     private fun state(value: String, errorCode: String? = null, reason: String? = null) {

@@ -41,6 +41,9 @@ final class JarvisLiveRuntime: NSObject {
     private var reconnectWorkItem: DispatchWorkItem?
     private var pendingCalls: [String: String] = [:]
     private var pendingDelegations: [String: String] = [:]
+    private var typedConfirmationDelegations: Set<String> = []
+    private var pendingPlanId: String?
+    private var confirmationWorkItem: DispatchWorkItem?
     private var delegationWorkItems: [String: DispatchWorkItem] = [:]
     private var inputTranscript = ""
     private var pendingOfferSocket: URLSessionWebSocketTask?
@@ -69,7 +72,12 @@ final class JarvisLiveRuntime: NSObject {
         inputTranscript = ""
         pendingOfferSocket = nil
         pendingOfferSdp = nil
+        pendingCalls.removeAll()
         pendingDelegations.removeAll()
+        typedConfirmationDelegations.removeAll()
+        pendingPlanId = nil
+        confirmationWorkItem?.cancel()
+        confirmationWorkItem = nil
         delegationWorkItems.values.forEach { $0.cancel() }
         delegationWorkItems.removeAll()
         emit(JarvisLiveStatus(state: "starting", liveSessionId: options.liveSessionId, sessionId: options.sessionId, runnerId: options.runnerId))
@@ -251,23 +259,43 @@ final class JarvisLiveRuntime: NSObject {
             }
         case "live_reply":
             if let delegationId = message["delegationId"] as? String, !delegationId.isEmpty {
+                let typedConfirmation = typedConfirmationDelegations.remove(delegationId) != nil
                 pendingDelegations = pendingDelegations.filter { $0.value != delegationId }
-                sendData([
-                    "type": "session.commentary.append",
-                    "event_id": "jarvis_result_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))",
-                    "delegation_id": delegationId,
-                    "content": String((message["text"] as? String ?? "").prefix(1_800)),
-                ])
+                if typedConfirmation {
+                    pendingPlanId = nil
+                    sendData([
+                        "type": "session.thinking.append",
+                        "event_id": "jarvis_confirm_result_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))",
+                        "delegation_id": NSNull(),
+                        "content": String((message["text"] as? String ?? "").prefix(1_800)),
+                    ])
+                } else {
+                    sendData([
+                        "type": "session.commentary.append",
+                        "event_id": "jarvis_result_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))",
+                        "delegation_id": delegationId,
+                        "content": String((message["text"] as? String ?? "").prefix(1_800)),
+                    ])
+                }
                 return
             }
             guard let requestId = message["requestId"] as? String else { return }
             guard let callId = pendingCalls.removeValue(forKey: requestId), !callId.isEmpty else { return }
-            let output: [String: Any] = [
+            var output: [String: Any] = [
                 "text": message["text"] as? String ?? "",
                 "error": message["error"] as? Bool ?? false,
+                "status": message["status"] as? String ?? ((message["error"] as? Bool ?? false) ? "failed" : "completed"),
+                "verified": message["verified"] as? Bool ?? false,
+                "toolId": message["toolId"] as? String ?? "",
             ]
+            if let data = message["data"] as? [String: Any] {
+                output["data"] = data
+                if let planId = data["planId"] as? String, !planId.isEmpty {
+                    pendingPlanId = output["status"] as? String == "accepted" ? planId : nil
+                }
+            }
             sendData([
-                "type": "conversation.item.create",
+                "type": "response.item.create",
                 "item": [
                     "type": "function_call_output",
                     "call_id": callId,
@@ -346,6 +374,7 @@ final class JarvisLiveRuntime: NSObject {
 
     private func handleLiveEvent(_ data: Data) {
         guard let event = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        if handleResponsesToolCall(event) { return }
         if event["type"] as? String == "error" {
             let error = event["error"] as? [String: Any]
             fail(code: "live_provider_unavailable", reason: error?["message"] as? String ?? JarvisLiveI18n.tr("provider_error"))
@@ -363,6 +392,7 @@ final class JarvisLiveRuntime: NSObject {
         case "session.input_transcript.delta":
             inputTranscript += event["delta"] as? String ?? ""
             if inputTranscript.count > 12_000 { inputTranscript = String(inputTranscript.suffix(12_000)) }
+            scheduleTypedConfirmation()
             notifyActivity()
         case "session.output_transcript.delta", "response.output_audio_transcript.delta", "response.audio_transcript.delta", "response.done":
             notifyActivity()
@@ -375,6 +405,62 @@ final class JarvisLiveRuntime: NSObject {
         default:
             break
         }
+    }
+
+    /** Bridges a Responses-delegation function call back through the Hub-owned executor. */
+    private func handleResponsesToolCall(_ event: [String: Any]) -> Bool {
+        let envelope: [String: Any]
+        if event["type"] as? String == "response.event" {
+            guard let nested = event["event"] as? [String: Any] else { return false }
+            envelope = nested
+        } else {
+            envelope = event
+        }
+        guard envelope["type"] as? String == "response.output_item.done",
+              let item = envelope["item"] as? [String: Any],
+              item["type"] as? String == "function_call",
+              let callId = item["call_id"] as? String, !callId.isEmpty,
+              let toolId = item["name"] as? String, !toolId.isEmpty else { return false }
+
+        var arguments: [String: Any] = [:]
+        if let raw = item["arguments"] as? String,
+           let data = raw.data(using: .utf8),
+           let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            arguments = parsed
+        } else if let parsed = item["arguments"] as? [String: Any] {
+            arguments = parsed
+        }
+        let requestId = "live_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"
+        let utterance = String(inputTranscript.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20_000))
+        pendingCalls[requestId] = callId
+        send([
+            "t": "live_tool_call", "liveSessionId": options.liveSessionId,
+            "requestId": requestId, "callId": callId, "toolId": toolId, "arguments": arguments,
+            "utterance": utterance,
+        ])
+        notifyActivity()
+        return true
+    }
+
+    private func scheduleTypedConfirmation() {
+        guard pendingPlanId != nil else { return }
+        confirmationWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, !self.closed, self.webSocket != nil else { return }
+            let text = self.inputTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+            self.inputTranscript = ""
+            guard !text.isEmpty else { return }
+            let requestId = "live_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"
+            let delegationId = "jarvis_confirm_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"
+            self.typedConfirmationDelegations.insert(delegationId)
+            self.pendingDelegations[requestId] = delegationId
+            self.send([
+                "t": "live_delegation", "liveSessionId": self.options.liveSessionId,
+                "requestId": requestId, "delegationId": delegationId, "text": String(text.prefix(20_000)),
+            ])
+        }
+        confirmationWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: work)
     }
 
     private func scheduleDelegation(_ delegationId: String) {
@@ -538,8 +624,12 @@ final class JarvisLiveRuntime: NSObject {
         closeWorkItem = nil
         reconnectWorkItem?.cancel()
         reconnectWorkItem = nil
+        confirmationWorkItem?.cancel()
+        confirmationWorkItem = nil
         pendingCalls.removeAll()
         pendingDelegations.removeAll()
+        typedConfirmationDelegations.removeAll()
+        pendingPlanId = nil
         delegationWorkItems.values.forEach { $0.cancel() }
         delegationWorkItems.removeAll()
         inputTranscript = ""

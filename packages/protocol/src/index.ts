@@ -8,3 +8,4 @@ export * from "./context.js";
 export * from "./orchestrator.js";
 export * from "./personal-context.js";
 export * from "./voice.js";
+export * from "./project.js";

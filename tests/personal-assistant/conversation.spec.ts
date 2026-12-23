@@ -17,7 +17,7 @@ async function openVoiceSettings(page: import("@playwright/test").Page) {
 }
 
 test("conversation restores history, selects a task and separates stop/cancel/end", async ({ page }, testInfo) => {
-  await page.getByRole("button", { name: "Conversa e resultados", exact: true }).click();
+  await page.getByRole("button", { name: "Conversa com a IA", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Conversar com Jarvis e acompanhar tarefas" });
   await expect(panel.getByText("Jarvis: Conversa anterior recuperada.")).toBeVisible();
   await expect(panel.getByText("Pedido antes da queda", { exact: true })).toBeVisible();
@@ -68,7 +68,7 @@ test("summary stays in the conversation flow instead of becoming a long overlay"
 });
 
 test("decision has an explicit source and diagnostics exposes devices ahead of advanced settings", async ({ page }) => {
-  await page.getByRole("button", { name: "Conversa e resultados", exact: true }).click();
+  await page.getByRole("button", { name: "Conversa com a IA", exact: true }).click();
   await page.getByRole("button", { name: "Guardar decisão / responsabilidade", exact: true }).first().click();
   const memory=page.getByRole('dialog',{name:'Guardar informação com origem'});
   await memory.getByLabel('Tipo de informação').selectOption('responsibility');
@@ -292,14 +292,15 @@ test("Android wake settings request native permission and report the Android lis
 });
 
 test("invalid playback reports error, never successful completion", async ({ page }) => {
-  await expect(page.getByRole('button',{name:'Conversa e resultados',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Conversa com a IA',exact:true})).toBeVisible();
   await page.evaluate(()=>(window as any).__jarvisTest.emit({t:'tts',qid:'invalid-audio',audio:'%%%invalid',sessionId:'session-live',runnerId:'local'}));
   await expect.poll(async()=>page.evaluate(()=>(window as any).__jarvisTest.sent.find((f:any)=>f.t==='tts_played'&&f.qid==='invalid-audio')?.status)).toBe('error');
   expect(await page.evaluate(()=>(window as any).__jarvisTest.sent.some((f:any)=>f.t==='tts_started'&&f.qid==='invalid-audio'))).toBe(false);
 });
 
-test("main chat microphone requests Realtime in the default session mode", async ({ page }) => {
+test("main chat microphone requests GPT Live in the default conversation mode", async ({ page }) => {
   await expect(page.locator('#mic')).toHaveAttribute('aria-label','Falar agora');
+  await expect(page.getByLabel('Uso do microfone')).toHaveValue('conversation');
   await page.evaluate(() => {
     class FixturePeerConnection {
       ontrack: ((event: unknown) => void) | null = null;
@@ -315,15 +316,15 @@ test("main chat microphone requests Realtime in the default session mode", async
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: async () => ({ getTracks: () => [] }) });
   });
   await page.locator('#mic').click();
-  await expect.poll(async()=>page.evaluate(()=>(window as any).__jarvisTest.sent.some((f:any)=>f.t==='realtime_offer'))).toBe(true);
+  await expect.poll(async()=>page.evaluate(()=>(window as any).__jarvisTest.sent.some((f:any)=>f.t==='gpt_live_open'))).toBe(true);
   expect(await page.evaluate(()=>(window as any).__jarvisTest.sent.some((f:any)=>f.t==='voice'))).toBe(false);
   await expect(page.locator('#mic')).toHaveAttribute('aria-label','Falar agora');
 });
 
 test("lost audio ACK retries the same captured request and stops after durable acknowledgement", async ({ page }) => {
-  await expect(page.getByRole('button',{name:'Conversa e resultados',exact:true})).toBeVisible();
-  // Ditado explícito continua usando o gravador local para preencher o rascunho;
-  // conversa e gatilho Jarvis usam o Realtime por padrão.
+  await expect(page.getByRole('button',{name:'Conversa com a IA',exact:true})).toBeVisible();
+  // Ditado explícito continua usando o gravador local para transcrever no rascunho;
+  // conversa e gatilho Jarvis usam o GPT Live por padrão.
   await page.getByLabel('Uso do microfone').selectOption('dictation');
   await expect(page.locator('#mic')).toHaveAttribute('aria-label','Falar agora');
   await page.locator('#mic').click();
@@ -365,7 +366,7 @@ test("5000 tasks and a 22-million-character legacy summary keep polling, DOM and
   await page.locator('#input').fill('Meu rascunho continua aqui');
   await page.clock.runFor(10010);
   await expect(page.locator('#input')).toHaveValue('Meu rascunho continua aqui');
-  await page.getByRole('button',{name:'Conversa e resultados',exact:true}).click();
+  await page.getByRole('button',{name:'Conversa com a IA',exact:true}).click();
   const panel=page.getByRole('dialog',{name:'Conversar com Jarvis e acompanhar tarefas'});
   await expect(panel.locator('.conversation-task')).toHaveCount(50);
   await expect(panel.getByText('1–50 de 5000 tarefas',{exact:true})).toBeVisible();
@@ -408,7 +409,7 @@ test("5000 tasks and a 22-million-character legacy summary keep polling, DOM and
   await page.clock.runFor(10010);
   await expect.poll(()=>lastRequest.summaryOnly).toBe(true);
   await expect(page.locator('#input')).toHaveValue('Meu rascunho continua aqui');
-  await page.getByRole('button',{name:'Conversa e resultados',exact:true}).click();
+  await page.getByRole('button',{name:'Conversa com a IA',exact:true}).click();
   await expect(panel.locator('.conversation-task')).toHaveCount(50);
   await expect(panel.getByLabel('Mensagem para o Jarvis')).toHaveValue('Texto sendo digitado');
   await expect(panel.getByText(/Tarefa em foco: Escala 50/)).toBeVisible();
@@ -427,7 +428,7 @@ test("legacy inboxes cannot build thousands of hidden cards or unbounded summary
   await expect(page.locator('.conversation-task')).toHaveCount(0);
   // Hold the network response to inspect the legacy snapshot already in memory.
   await page.evaluate(()=>{(window as any).__jarvisTest.conversationResponder=()=>new Promise(()=>{});});
-  await page.getByRole('button',{name:'Conversa e resultados',exact:true}).click();
+  await page.getByRole('button',{name:'Conversa com a IA',exact:true}).click();
   await expect(page.locator('.conversation-task')).toHaveCount(50);
   await expect(page.getByText('1–50 de 5000 tarefas',{exact:true})).toBeVisible();
   expect(await page.locator('.conversation-task p').first().textContent()).toHaveLength(1200);
@@ -435,12 +436,16 @@ test("legacy inboxes cannot build thousands of hidden cards or unbounded summary
   await expect(page.getByText('51–100 de 5000 tarefas',{exact:true})).toBeVisible();
 });
 
-test("voice status row keeps task and diagnostics actions compact", async ({ page }) => {
+test("conversation utility row keeps listener status and AI action compact", async ({ page }) => {
   const bar = page.locator(".conversation-bar");
   await expect(bar).toBeVisible();
-  await expect(page.getByRole("button", { name: "Conversa e resultados", exact: true })).toHaveText("Tarefas");
-  await expect(page.getByRole("button", { name: "Iniciar conversa em tempo real", exact: true })).toHaveText("");
-  await expect(page.getByRole("button", { name: "Iniciar conversa em tempo real", exact: true })).toHaveClass(/conversation-voice-button/);
+  await expect(page.getByRole("button", { name: "Conversa com a IA", exact: true })).toHaveText("");
+  await expect(page.getByRole("button", { name: "Iniciar conversa em tempo real", exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Uso do microfone").locator("option[value=session]")).toHaveCount(0);
+  await expect(page.locator(".conversation-listener-status")).toHaveAttribute("title", /Status pendente|Listener|Hub/);
+  await page.evaluate(() => (window as any).__jarvisTest.emit({ t: "wake_state", enabled: true, listener: { online: 1, active: 0, mic: "ok" } }));
+  await expect(page.locator(".conversation-listener-status")).toHaveAttribute("data-state", "waiting");
+  await expect(page.locator(".conversation-listener-status")).toHaveAttribute("title", /Listener conectado.*aguardando captura.*mic ok/);
   const metrics = await bar.evaluate((element) => {
     const buttons = [...element.querySelectorAll("button")].map((button) => button.getBoundingClientRect().width);
     const rect = element.getBoundingClientRect();

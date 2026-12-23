@@ -17,7 +17,7 @@
     } catch {}
     const $ = (id) => document.getElementById(id);
     const E = ['log','dot','title','roBanner','offlineBar','aiBtn','agentBtn','agentName','cwdBtn','cwdName','modelBtn','modelName','effortBtn','effortName','usageBtn','usageName','pop','speak','recents','moreBtn','files',
-      'newSess','searchBtn','digestBtn','workBtn','cockpitBtn','workBadge','personalBtn','newsBtn','railToggleBtn','railPresenceDot','railPresenceLabel','treeBtn','treePanel','treeClose','treeMax','treeBack','treeForward','treeUp','treeHome','treeHomeNav','treeAddressForm','treeAddress','treeAddressGo','treeStatus','treeRootPath','treeRootSelect','treeAddRoot','treeRemoveRoot','treeRefresh','treeQuickLinks','treeBody','workspaceMenu','workPanel','workClose','workBack','workMax','workLive','workTree','workMachine','workSession','workAgent','workCrumb','workNodeTitle','workNodeState','workQueue','workDetailBody','workMore','workNew','workAnnounce','cockpitPanel','cockpitClose','cockpitPrefsBtn','cockpitPrefs','cockpitEyebrow','cockpitTitle','cockpitMeta','cockpitPresence','cockpitPresenceGlyph','cockpitVoiceState','cockpitPresenceTitle','cockpitPresenceCopy','cockpitStatusCode','cockpitListen','cockpitNext','cockpitSessionCount','cockpitActivityCount','cockpitIdeState','cockpitSessions','cockpitActivity','cockpitBriefingMeta','cockpitBriefingGrid','termBtn','termMenuBtn','termPanel','termTabs','termBody','termEmpty','termMeta','termNew','termMax','termClose','fleetBody','tskConns','tskBindings','tskMcp','tskAddConn','solutionBtn','solutionName','solutionBar','solBarMode','solBarMeta','solBarOff','solutionChars','canvasModal','canvasTitle','canvasBody','canvasClose','sumHdr','tabRec','tabFiles','recPane','filesPane','recCnt','filesCnt','filesMore','qrImg','qrUrl','searchModal','searchInput','searchResults','searchGo','searchClose','sfAgent','sfDays','sfProject','sfMachine','searchStatus','memoryModal','memoryTarget','memoryNote','memoryMeta','memoryCancel','memoryApply','personalModal','personalModalTitle','personalClose','personalPurpose','personalQuery','personalRun','personalLocate','personalQueryStatus','personalReference','personalReferenceHint','personalRegionRow','personalRegion','personalRegionResolve','personalRegionResults','personalViewList','personalViewMap','personalResults','personalMap','personalDiagnostics','personalDiagnosticsCount','personalDiagnosticsBody','personalCalendarEditModal','personalCalendarEditHeading','personalCalendarEditClose','personalCalendarEditTitle','personalCalendarEditStart','personalCalendarEditEnd','personalCalendarEditLocation','personalCalendarEditDescription','personalCalendarEditCancel','personalCalendarEditPreview','personalActionModal','personalActionTitle','personalActionRisk','personalActionState','personalActionPreview','personalActionExpiry','personalActionClose','personalActionCancel','personalActionApprove','personalActionExecute','settingsBtn','settings','settingsContext','settingsFooter','settingsFooterTitle','settingsFooterHint','settingsSave','settingsHelpBtn','helpSheet','helpSheetTitle','helpSheetBody','helpSheetClose','setSearch','setSearchToggle','setSection','setLang','setLinkOpenMode','setUiScale','setUiMotion','setAgent','setModel','setEffort','geminiModelTools','geminiModelInput','validateModel','modelValidation','setFastMode','setVoice','voiceCatalog','setContinue','setContinueSec','setSilenceSec','setSmartEnd','setVoiceAgent','setVoiceModel','setVoiceEffort','setVoiceFastMode','setVoiceEscalate','setVoiceGateLevel','setListenMode','listenOpts','setAudioMode','setAudioDays','setAudioHubMb','setAudioDeviceMb',
+      'newSess','searchBtn','digestBtn','workBtn','cockpitBtn','workBadge','personalBtn','newsBtn','railToggleBtn','railPresenceDot','railPresenceLabel','treeBtn','treePanel','treeClose','treeMax','treeResize','treeBack','treeForward','treeUp','treeHome','treeHomeNav','treeAddressForm','treeAddress','treeAddressGo','treeStatus','treeRootPath','treeRootSelect','treeAddRoot','treeRemoveRoot','treeRefresh','treeQuickLinks','treeBody','workspaceMenu','workPanel','workClose','workBack','workMax','workLive','workTree','workMachine','workSession','workAgent','workCrumb','workNodeTitle','workNodeState','workQueue','workDetailBody','workMore','workNew','workAnnounce','cockpitPanel','cockpitClose','cockpitPrefsBtn','cockpitPrefs','cockpitEyebrow','cockpitTitle','cockpitMeta','cockpitPresence','cockpitPresenceGlyph','cockpitVoiceState','cockpitPresenceTitle','cockpitPresenceCopy','cockpitStatusCode','cockpitListen','cockpitNext','cockpitSessionCount','cockpitActivityCount','cockpitIdeState','cockpitSessions','cockpitActivity','cockpitBriefingMeta','cockpitBriefingGrid','termBtn','termMenuBtn','termPanel','termTabs','termBody','termEmpty','termMeta','termNew','termMax','termClose','fleetBody','tskConns','tskBindings','tskMcp','tskAddConn','solutionBtn','solutionName','solutionBar','solBarMode','solBarMeta','solBarOff','solutionChars','canvasModal','canvasTitle','canvasBody','canvasClose','sumHdr','tabRec','tabFiles','recPane','filesPane','recCnt','filesCnt','filesMore','qrImg','qrUrl','searchModal','searchInput','searchResults','searchGo','searchClose','sfAgent','sfDays','sfProject','sfMachine','searchStatus','memoryModal','memoryTarget','memoryNote','memoryMeta','memoryCancel','memoryApply','personalModal','personalModalTitle','personalClose','personalPurpose','personalQuery','personalRun','personalLocate','personalQueryStatus','personalReference','personalReferenceHint','personalRegionRow','personalRegion','personalRegionResolve','personalRegionResults','personalViewList','personalViewMap','personalResults','personalMap','personalDiagnostics','personalDiagnosticsCount','personalDiagnosticsBody','personalCalendarEditModal','personalCalendarEditHeading','personalCalendarEditClose','personalCalendarEditTitle','personalCalendarEditStart','personalCalendarEditEnd','personalCalendarEditLocation','personalCalendarEditDescription','personalCalendarEditCancel','personalCalendarEditPreview','personalActionModal','personalActionTitle','personalActionRisk','personalActionState','personalActionPreview','personalActionExpiry','personalActionClose','personalActionCancel','personalActionApprove','personalActionExecute','settingsBtn','settings','settingsContext','settingsFooter','settingsFooterTitle','settingsFooterHint','settingsSave','settingsHelpBtn','helpSheet','helpSheetTitle','helpSheetBody','helpSheetClose','setSearch','setSearchToggle','setSection','setLang','setLinkOpenMode','setUiScale','setUiMotion','setAgent','setModel','setEffort','geminiModelTools','geminiModelInput','validateModel','modelValidation','setFastMode','setVoice','voiceCatalog','setContinue','setContinueSec','setSilenceSec','setSmartEnd','setVoiceAgent','setVoiceModel','setVoiceEffort','setVoiceFastMode','setVoiceEscalate','setVoiceGateLevel','setListenMode','listenOpts','setAudioMode','setAudioDays','setAudioHubMb','setAudioDeviceMb',
       'setWake','setWakeModel','wakePhraseHint','wakeStatus','mobileWakeMode','voiceListenerSelect','voiceListenerAuthorize','voiceListenerApply','voiceFailover','voiceOwnershipStatus','voiceOwnershipDevices','wakeTriggerValue','setNoise','setPush','setBioLock','setGate','setSlash','personalEnabled','personalPaused','personalContextPolicyAlert','personalLocationMode','personalPrecision','personalSettingsLocate','personalLocationStatus','personalNativeStatus','personalProactiveEnabled','personalProactiveStatus','personalProactivePolicyStatus','personalDisabledKinds','personalQuietStart','personalQuietEnd','personalMaxPerDay','personalCooldown','personalMinScore','personalSave','personalOpenQuery','personalSourceList','personalConsentList','personalSourceForm','personalSourceType','personalSourceLabel','personalSourceEndpoint','personalSourceSecret','personalSourceResources','personalSourceActions','personalSourceHint','personalSourceDiscovery','personalSourceAdvanced','personalSourceCertification','personalSourceFormat','personalSourceAccessRow','personalSourceAccess','personalSourceTimeZone','personalSourceAttribution','personalSourcePurposes','personalSourceArgs','personalSourceCwd','personalSourceAttributes','personalSourceServiceFields','personalSourceOutputSchemaRow','personalSourceOutputSchema','personalSourceEnvGroup','personalSourceEnvName','personalSourceEnvValue','personalSourceEnvAdd','personalSourceEnvList','personalSourceRemoteHttps','personalSourceEnabled','personalSourceSave','personalSourceReset','personalDataSummary','personalDataCategories','personalFavoriteList','personalFavoriteLabel','personalFavoriteAddress','personalFavoriteAliases','personalFavoritePurposes','personalFavoriteLat','personalFavoriteLng','personalFavoriteGeofence','personalFavoriteGeofenceRadius','personalFavoriteEnter','personalFavoriteExit','personalGeofenceStatus','personalFavoriteFindAddress','personalFavoriteAddressResults','personalFavoriteLocationStatus','personalFavoriteLocate','personalFavoriteReset','personalFavoriteSave','personalVehicleList','personalVehicleForm','personalVehicleId','personalVehicleLabel','personalVehicleConnectors','personalVehicleMaxPower','personalVehicleRange','personalVehicleMinPower','personalVehicleOperators','personalVehicleDefault','personalVehicleReset','personalVehicleSave','personalPreferenceList','personalPreferenceKey','personalPreferenceValue','personalPreferencePolarity','personalPreferencePurpose','personalPreferenceExpires','personalPreferenceEditorNote','personalPreferenceReset','personalPreferenceSave','personalObservationsDays','personalDecisionsDays','personalInferencesDays','personalKeepRawLocation','personalRetentionSave','personalExport','personalPrune','personalErase','personalEraseCategory','personalEraseCategoryButton','policySettings','policyNote','setPolicyMode','setPolicyMemoryTarget','setPolicyRisk','setPolicyUnknown','setPolicyCost','setPolicyTokens','setPolicyRepoWrites','setPolicyDiff','setPolicyAutoplay','setPolicyBackground','setPolicyPersonalContext','setPolicyProject','setPolicySession','setPolicyOverrides','pushCfg','pushDone','pushError','pushMachine','pushMode','pushEvery','pushEveryRow','pushStatus','pushRefresh','pushTest','routinesSection','routinesList','rtName','rtPrompt','rtRunner','rtAgent','rtModel','rtEffort','rtCwd','rtBrowse','rtCron','rtCronHelp','rtCronExamples','rtSpeak','rtBrief','rtCancel','rtAdd','spkList','setEnroll','executionSettings','setExecEnabled','setExecRetention','setExecMaxEvents','setExecConcurrency','setExecDepth','setExecDefaultWrite','setExecWorktree','execCfgNote','frameworkSettings','setFwPref','setFwAutoFlow','setFwApplyInstr','fwSeed','fwImport','fwNewFile','fwVersion','fwPublish','fwStatus','fwHealth','fwInventory','fwRefresh','fwLog','fwLogClear','fwEditModal','fwEditTitle','fwEditDirty','fwEditPathRow','fwEditPath','fwEditFinding','fwEditWrap','fwEditGutter','fwEditBody','fwEditDelete','fwEditCancel','fwEditSave','fwEditFmt','fwEditWrapBtn','fwEditMax','fwEditClose','fwEditView','fwDiffModal','fwDiffTitle','fwDiffClose','fwDiffBody','fwZip','fwZipBtn','fwGh','fwGhBtn','fwDir','fwDirPick','fwDirBtn','fwTplBtn','fwReset','fwUpdates','fwCatBtn','fwCatalog','fwWfBtn','fwWorkflows','fwSources','fwPreview','fwPreviewTitle','fwPreviewBody','fwPreviewForceRow','fwPreviewForce','fwPreviewMode','fwPreviewApply','fwPreviewCancel','fallbackSettings','fallbackEnabled','fallbackAgent','fallbackModel','fallbackEffort','fallbackSave','fallbackBlocks','logSettings','logEnabled','logLevel','logRetention','logMaxMb','logSave','setCancel','setClose','setX','composer','input','cmdPop','mic','micCancel','attach','file','attachRow','wfRun','wfStepBtn','wfStepName','bgJobs','queueRow','scrollBtn','usage','limit','sendBtn','stopBtn',
       'secRole','secTtl','secGen','secOut','secInvites','secDevices','secRevokeAll','secInviteLabel',
       'secRunLabel','secRunGen','secRunOut','secRunners',
@@ -28,6 +28,7 @@
       'designBtn','designPanel','designUrl','designDetect','designOpen','designGrab','designClose','designHost','designCompose','designSel','designCount','designClear','designSelList','designNote','designCoverage','designSend','designCancel','designStatus',
       'imgModal','imgModalPic','imgClose','fileModal','fileModalName','fileModalBody','fileModalClose',
       'dlg','dlgTitle','dlgInput','dlgOk','dlgCancel','sessionInfo','siAvatar','siTitle','siSub','siRows','siCopy','siClose','menuBtn','side','sideClose','backdrop','status','optsBtn','recOptsBtn','recOptsLabel','recProjBox','recProjBtn','recProjLabel','recProjQ','sideNavTabs','sideTabHistory','sideTabCommands','sideHistoryPane','sideCommandsPane'].reduce((o,k)=>(o[k]=$(k),o),{});
+    E.treeProjectHome=$('treeProjectHome');
     E.mobileWakeStatus=$('mobileWakeStatus'); E.mobileWakeGrant=$('mobileWakeGrant'); E.mobileWakeDiagnostics=$('mobileWakeDiagnostics'); E.mobileWakeClearDiagnostics=$('mobileWakeClearDiagnostics'); E.mobileWakeHint=$('mobileWakeHint'); E.pcWakeRow=$('pcWakeRow');
     E.termMachines=$('termMachines');
     E.setWakeMode=$('setWakeMode'); E.setWakePhrase=$('setWakePhrase'); E.wakeCustomPhraseRow=$('wakeCustomPhraseRow');
@@ -196,7 +197,8 @@
       const micActive=E.mic.classList.contains('on');
       E.composer.classList.toggle('has-draft',hasDraft);
       E.sendBtn.classList.toggle('hidden',mobile&&!hasDraft);
-      E.mic.classList.toggle('hidden',mobile&&hasDraft&&!micActive);
+      const micInInputRow=E.mic.parentNode===inputRow;
+      E.mic.classList.toggle('hidden',micInInputRow&&mobile&&hasDraft&&!micActive);
       // Ponto único onde o chip 🧭 se atualiza: cobre digitação, anexo (muda "pede evidência") e troca
       // de layout. Roda depois do placeholder de refreshComposer, então o hint do passo prevalece.
       try{ renderWfStep(); }catch(e){}
@@ -232,7 +234,7 @@
     // do card que o desenha, porque `refreshComposer` o consulta e roda antes daquele trecho do arquivo.
     const debateBySession={};
     // ---- config (persisted; refresh não perde estado) ----
-    const cfg = Object.assign({ voice:false, continue:false, continueSec:30, silenceSec:1.8, smartEnd:true, wake:false, wakeModel:'jarvis', wakeMode:'custom_stt', wakePhrase:'Jarvis', mobileWakeMode:'foreground', mobileWakePreferenceSet:false, noise:true, voiceGate:false, push:false, pushEvents:['done','error'], pushMode:'each', pushEvery:15, lastCwd:'', tab:'rec', sideTab:'history', treeOpen:false, fileLayout:'side', editMain:true, fastMode:false, linkOpenMode:'system' }, JSON.parse(localStorage.getItem('jarvis')||'{}'));
+    const cfg = Object.assign({ voice:false, continue:false, continueSec:30, silenceSec:1.8, smartEnd:true, wake:false, wakeModel:'jarvis', wakeMode:'custom_stt', wakePhrase:'Jarvis', mobileWakeMode:'foreground', mobileWakePreferenceSet:false, noise:true, voiceGate:false, push:false, pushEvents:['done','error'], pushMode:'each', pushEvery:15, lastCwd:'', tab:'rec', sideTab:'history', treeOpen:false, explorerWidth:420, fileLayout:'side', editMain:true, fastMode:false, linkOpenMode:'system' }, JSON.parse(localStorage.getItem('jarvis')||'{}'));
     const WAKE_MODEL_OPTIONS=[{id:'jarvis',phrase:'Jarvis'}];
     const WAKE_MODE_OPTIONS=[{id:'custom_stt',label:'Escuta em português (Jarvis)'}];
     function normalizeWakeModel(value,fallback='jarvis'){ const id=String(value||'').trim().toLowerCase(); return id==='jarvis'||id==='hey_jarvis'?'jarvis':fallback; }
@@ -4236,6 +4238,19 @@
     // ---------- Explorer de workspace: raízes explícitas, eventos, operações e Git ----------
     let treeMode=false, treeRootId='', treePath='', treeClipboard=null, treeReloadTimer=0, treeCandidates=[];
     let explorerPath='', explorerParent='', explorerRunner='', explorerActiveReq='', explorerSelectedPath='', explorerHistory=[], explorerHistoryIndex=-1, explorerSelectedRow=null;
+    const EXPLORER_DEFAULT_WIDTH=420, EXPLORER_MIN_WIDTH=300, EXPLORER_MAX_WIDTH=720;
+    let explorerWidthDrag=null;
+    function explorerIsMobile(){ return typeof window.matchMedia==='function'&&window.matchMedia('(max-width:820px)').matches; }
+    function explorerWidthLimits(){ const viewport=Math.max(0,Number(window.innerWidth)||0), maxByViewport=Math.max(EXPLORER_MIN_WIDTH,viewport-260); return {min:EXPLORER_MIN_WIDTH,max:Math.min(EXPLORER_MAX_WIDTH,maxByViewport)}; }
+    function clampExplorerWidth(value){ const limits=explorerWidthLimits(),parsed=Number(value); return Math.round(Math.min(limits.max,Math.max(limits.min,Number.isFinite(parsed)?parsed:EXPLORER_DEFAULT_WIDTH))); }
+    let explorerWidth=clampExplorerWidth(cfg.explorerWidth);
+    function updateExplorerResizeA11y(){ if(!E.treeResize)return; const limits=explorerWidthLimits(),disabled=explorerIsMobile()||E.treePanel.classList.contains('explorer-maximized'); E.treeResize.setAttribute('aria-valuemin',String(limits.min)); E.treeResize.setAttribute('aria-valuemax',String(limits.max)); E.treeResize.setAttribute('aria-valuenow',String(explorerWidth)); E.treeResize.setAttribute('aria-disabled',String(disabled)); E.treeResize.tabIndex=disabled?-1:0; }
+    function applyExplorerWidth(){ if(!E.treePanel)return; explorerWidth=clampExplorerWidth(explorerWidth); const style=E.treePanel.style; if(explorerIsMobile()||E.treePanel.classList.contains('explorer-maximized')){ if(style&&typeof style.removeProperty==='function')style.removeProperty('--explorer-w'); else if(style)delete style['--explorer-w']; } else if(style&&typeof style.setProperty==='function')style.setProperty('--explorer-w',explorerWidth+'px'); else if(style)style['--explorer-w']=explorerWidth+'px'; updateExplorerResizeA11y(); }
+    function stopExplorerResize(save=true){ const drag=explorerWidthDrag; if(!drag)return; explorerWidthDrag=null; window.removeEventListener('pointermove',drag.move); window.removeEventListener('pointerup',drag.end); window.removeEventListener('pointercancel',drag.end); E.treePanel.classList.remove('explorer-resizing'); document.body.style.cursor=drag.cursor; document.body.style.userSelect=drag.userSelect; if(save){ cfg.explorerWidth=explorerWidth; saveCfg(); } }
+    function startExplorerResize(ev){ if(explorerIsMobile()||E.treePanel.classList.contains('explorer-maximized')||(typeof ev.button==='number'&&ev.button!==0))return; ev.preventDefault(); ev.stopPropagation(); stopExplorerResize(false); const startX=ev.clientX,startWidth=E.treePanel.getBoundingClientRect().width||explorerWidth,drag={move:null,end:null,cursor:document.body.style.cursor,userSelect:document.body.style.userSelect}; drag.move=moveEv=>{ explorerWidth=clampExplorerWidth(startWidth+startX-moveEv.clientX); cfg.explorerWidth=explorerWidth; applyExplorerWidth(); }; drag.end=()=>stopExplorerResize(true); explorerWidthDrag=drag; E.treePanel.classList.add('explorer-resizing'); document.body.style.cursor='col-resize'; document.body.style.userSelect='none'; window.addEventListener('pointermove',drag.move); window.addEventListener('pointerup',drag.end); window.addEventListener('pointercancel',drag.end); }
+    function setExplorerWidth(value,persist=true){ if(explorerIsMobile()||E.treePanel.classList.contains('explorer-maximized'))return; explorerWidth=clampExplorerWidth(value); cfg.explorerWidth=explorerWidth; applyExplorerWidth(); if(persist)saveCfg(); }
+    function handleExplorerResizeKey(ev){ if(explorerIsMobile()||E.treePanel.classList.contains('explorer-maximized'))return; let next=null; if(ev.key==='ArrowLeft')next=explorerWidth+16; else if(ev.key==='ArrowRight')next=explorerWidth-16; else if(ev.key==='Home')next=EXPLORER_DEFAULT_WIDTH; else if(ev.key==='End')next=explorerWidthLimits().max; if(next===null)return; ev.preventDefault(); setExplorerWidth(next); }
+    function syncExplorerMaxButton(){ const maximized=E.treePanel.classList.contains('explorer-maximized'); if(E.treeMax){ const label=maximized?'Restaurar janela':'Maximizar janela'; E.treeMax.title=label; E.treeMax.setAttribute('aria-label',label); E.treeMax.setAttribute('aria-pressed',String(maximized)); } applyExplorerWidth(); }
     const treePending=new Map(), explorerPending=new Map(), workspaceStates=new Map(), workspacePending=new Map(), workspaceSeq=new Map(), gitPending=new Map();
     function treeJoin(base,name){ const sep=String(base).includes('\\')?'\\':'/'; return String(base).replace(/[\\/]$/,'')+sep+String(name).replace(/^[\\/]+/,''); }
     function treeRunner(){ return routedMachine||sessionRunner()||'local'; }
@@ -4275,6 +4290,7 @@
         E.treeRootSelect.disabled=!roots.length&&!treeCandidates.length;
       }
       if(E.treeQuickLinks){ E.treeQuickLinks.innerHTML=''; (state.quickLinks||[]).slice(0,12).forEach(link=>{ const b=document.createElement('button'); b.type='button'; b.textContent='↗ '+link.label; b.title=link.path+' · '+link.useCount+' uso(s)'; b.onclick=()=>{ const root=rootForPath(state,link.path); if(!root){toast('Este link não pertence mais a uma raiz adicionada.');return;} treeRootId=root.id; treePath=link.path; workspaceReq('workspace_link_set',{path:link.path,label:link.label,rootId:root.id}); if(treeMode)explorerNavigate(link.path,{push:true}); else openTreeRoot(root.id,link.path); }; E.treeQuickLinks.appendChild(b); }); }
+      syncExplorerProjectHome(explorerSelectedProjectRoot(state));
       if(root&&E.treeRootPath){ E.treeRootPath.textContent=treePath||root.path; E.treeRootPath.title=treePath||root.path; }
     }
     function makeFolderNode(fullpath,label,depth,rootId){
@@ -4310,6 +4326,19 @@
     function reloadTreeRoot(){ if(!treeMode||!treeRootId)return; if(typeof explorerNavigate==='function'){ explorerNavigate(explorerPath||treePath,{push:false}); return; } openTreeRoot(treeRootId,treePath); }
     function explorerStatus(text,kind){ if(!E.treeStatus)return; E.treeStatus.textContent=String(text||''); E.treeStatus.className='explorer-status'+(kind?' '+kind:''); }
     function explorerState(){ return workspaceStates.get(explorerRunner||treeRunner())||null; }
+    function explorerSelectedProjectRoot(state){
+      const current=state||explorerState(), roots=current&&Array.isArray(current.roots)?current.roots:[];
+      const selectedId=E.treeRootSelect&&String(E.treeRootSelect.value||'');
+      return roots.find(r=>String(r.id)===selectedId)||roots.find(r=>String(r.id)===String(treeRootId))||roots.find(r=>String(r.id)===String(current&&current.activeRootId))||roots[0]||null;
+    }
+    function syncExplorerProjectHome(root){
+      if(!E.treeProjectHome)return;
+      const label=root&&String(root.label||treeRootName(root.path)||'projeto');
+      const text=root?`Ir para a raiz de ${label}`:'Selecione um projeto para voltar à raiz';
+      E.treeProjectHome.disabled=!root;
+      E.treeProjectHome.title=text;
+      E.treeProjectHome.setAttribute('aria-label',text);
+    }
     function explorerRoot(path){ return rootForPath(explorerState(),path); }
     function explorerSyncNav(){
       if(E.treeBack)E.treeBack.disabled=explorerHistoryIndex<=0;
@@ -4363,9 +4392,16 @@
     function explorerForward(){ if(explorerHistoryIndex>=explorerHistory.length-1)return; explorerHistoryIndex++; explorerSyncNav(); explorerNavigate(explorerHistory[explorerHistoryIndex],{push:false}); }
     function explorerUp(){ if(explorerParent&&explorerParent!==explorerPath)explorerNavigate(explorerParent,{push:true}); }
     function explorerHome(){ const state=explorerState(), root=state&&((state.roots||[]).find(r=>r.id===treeRootId)||state.roots&&state.roots.find(r=>r.id===state.activeRootId)||state.roots&&state.roots[0]); explorerNavigate(curCwd||cfg.lastCwd||root&&root.path||'',{push:true}); }
+    function explorerProjectHome(){
+      const state=explorerState(), root=explorerSelectedProjectRoot(state);
+      if(!root||!String(root.path||'').trim()){ syncExplorerProjectHome(null); explorerStatus('Selecione um projeto para voltar à raiz.','error'); return false; }
+      treeRootId=String(root.id); treePath=String(root.path); if(E.treeRootSelect)E.treeRootSelect.value=String(root.id);
+      if(treeMode)return explorerNavigate(root.path,{push:true});
+      openTreeRoot(root.id,root.path); return true;
+    }
     function openExplorer(){
       if(!E.treePanel.classList.contains('hidden')){ closeTree(); return; }
-      treeMode=true; treePending.clear(); explorerRunner=treeRunner(); E.treePanel.classList.remove('hidden'); E.treePanel.setAttribute('aria-hidden','false'); E.treeBody.innerHTML='<div class="tempty">Preparando o Explorer…</div>'; explorerStatus('Preparando navegação…','busy'); cfg.treeOpen=true; saveCfg(); requestWorkspaceState(explorerRunner);
+      treeMode=true; treePending.clear(); explorerRunner=treeRunner(); E.treePanel.classList.remove('hidden'); E.treePanel.setAttribute('aria-hidden','false'); syncExplorerMaxButton(); E.treeBody.innerHTML='<div class="tempty">Preparando o Explorer…</div>'; explorerStatus('Preparando navegação…','busy'); cfg.treeOpen=true; saveCfg(); requestWorkspaceState(explorerRunner);
       const state=workspaceState(), root=state&&((state.roots||[]).find(r=>r.id===treeRootId)||state.roots&&state.roots.find(r=>r.id===state.activeRootId)||state.roots&&state.roots[0]), initial=explorerPath||treePath||curCwd||cfg.lastCwd||root&&root.path||'';
       explorerNavigate(initial,{push:explorerHistoryIndex<0}); edRenderSearchBox();
     }
@@ -4385,16 +4421,20 @@
       add('Excluir',()=>{if(confirm('Excluir “'+treeRootName(path)+'”'+(isDirectory?' e tudo dentro?':'')))workspaceOp('delete',{source:path,rootId,recursive:isDirectory},workspaceAfterMutation);},'danger');
       menu.classList.remove('hidden'); menu.style.left=Math.min(ev.clientX,window.innerWidth-290)+'px'; menu.style.top=Math.min(ev.clientY,window.innerHeight-360)+'px'; }
     document.addEventListener('pointerdown',e=>{if(E.workspaceMenu&&!E.workspaceMenu.classList.contains('hidden')&&!E.workspaceMenu.contains(e.target))workspaceCloseMenu();});
-    function closeTree(){ workspaceCloseMenu(); E.treePanel.classList.add('hidden'); E.treePanel.setAttribute('aria-hidden','true'); E.treePanel.classList.remove('explorer-maximized'); treeMode=false; cfg.treeOpen=false; saveCfg(); }
+    function closeTree(){ stopExplorerResize(); workspaceCloseMenu(); E.treePanel.classList.add('hidden'); E.treePanel.setAttribute('aria-hidden','true'); E.treePanel.classList.remove('explorer-maximized'); syncExplorerMaxButton(); treeMode=false; cfg.treeOpen=false; saveCfg(); }
     function requestWorkspaceState(runner=treeRunner()){ const reqId=uid(); workspacePending.set(reqId,{kind:'state',runnerId:runner}); if(!tx({t:'workspace_list',reqId,runnerId:runner})){workspacePending.delete(reqId);toast('Sem conexão com a máquina.');} }
     function openTree(){ openExplorer(); }
     if(E.treeBtn) E.treeBtn.onclick=openExplorer;
     if(E.treeClose) E.treeClose.onclick=closeTree;
     if(E.treeRootSelect) E.treeRootSelect.onchange=()=>{ const value=E.treeRootSelect.value,st=workspaceState(); if(value.startsWith('candidate:')){ const candidate=treeCandidates[Number(value.slice(10))]; E.treeRootSelect.value=treeRootId||''; if(candidate)workspaceReq('workspace_add',{path:candidate.path,label:candidate.label}); return; } const r=(st&&st.roots||[]).find(x=>x.id===value); if(r){treeRootId=value;treePath=r.path;workspaceReq('workspace_activate',{rootId:value}); if(treeMode)explorerNavigate(r.path,{push:true}); else openTreeRoot(value,r.path);} };
+    if(E.treeProjectHome) E.treeProjectHome.onclick=explorerProjectHome;
     if(E.treeRefresh) E.treeRefresh.onclick=()=>{requestWorkspaceState(treeRunner()); if(treeMode)explorerNavigate(explorerPath||treePath||curCwd||'',{push:false}); else reloadTreeRoot();};
     if(E.treeRemoveRoot) E.treeRemoveRoot.onclick=()=>{ const st=workspaceState(),r=(st&&st.roots||[]).find(x=>x.id===treeRootId); if(r&&confirm('Remover “'+r.label+'” da lista do Explorer? Os arquivos não serão apagados.'))workspaceReq('workspace_remove',{rootId:r.id}); };
     if(E.treeAddRoot) E.treeAddRoot.onclick=async()=>{ let path=''; try{ if(window.jarvis&&window.jarvis.files&&window.jarvis.files.chooseDirectory)path=await window.jarvis.files.chooseDirectory(); }catch(e){} if(!path)path=await dialog({title:'Adicionar pasta ao Explorer',input:true,placeholder:'Caminho absoluto da pasta',okText:'Adicionar'}); if(path&&String(path).trim())workspaceReq('workspace_add',{path:String(path).trim(),label:treeRootName(String(path).trim())}); };
-    if(E.treeMax) E.treeMax.onclick=()=>{ E.treePanel.classList.toggle('explorer-maximized'); E.treeMax.title=E.treePanel.classList.contains('explorer-maximized')?'Restaurar janela':'Maximizar janela'; };
+    if(E.treeMax) E.treeMax.onclick=()=>{ stopExplorerResize(); E.treePanel.classList.toggle('explorer-maximized'); syncExplorerMaxButton(); };
+    if(E.treeResize){ E.treeResize.onpointerdown=startExplorerResize; E.treeResize.onkeydown=handleExplorerResizeKey; E.treeResize.ondblclick=()=>setExplorerWidth(EXPLORER_DEFAULT_WIDTH); }
+    window.addEventListener('resize',applyExplorerWidth);
+    applyExplorerWidth();
     if(E.treeBack) E.treeBack.onclick=explorerBack;
     if(E.treeForward) E.treeForward.onclick=explorerForward;
     if(E.treeUp) E.treeUp.onclick=explorerUp;
@@ -4410,7 +4450,7 @@
     E.modelBtn.onclick=()=>togglePop(E.modelBtn,buildModelPop);
     E.effortBtn.onclick=()=>togglePop(E.effortBtn,buildEffortPop);
     // ---- usage indicator: context window (per turn) + plan limits (5h/weekly) ----
-    let lastInputTokens=0, lastContextWindow=0, planUsage=null, planStatus=null, planError='', planKey='', sessCost=0, sessUsage=null, costTotalAll=0;
+    let lastInputTokens=0, lastContextWindow=0, planUsage=null, planStatus=null, planError='', planKey='', sessCost=0, sessUsage=null, costTotalAll=0, gptLiveUsage=null, gptLiveTotal=null, gptLiveCredit=null;
     function applyUsageMeter(usage){
       if(!usage)return;
       const rawContext=usage.contextTokens??usage.inputTokens;
@@ -4446,6 +4486,28 @@
     function contextSourceLabel(){ if(lastContextWindow)return'janela reportada pela IA'; if(modelContext())return'janela estimada pelo catálogo do modelo'; return''; }
     function ctxPct(){ const c=modelContext(); return c?Math.min(100,Math.round(lastInputTokens/c*100)):0; }
     function updUsagePill(){ if(!E.usageName)return; E.usageName.textContent=modelContext()?ctxPct()+'%':'—'; }
+    function liveDuration(ms){ const total=Math.max(0,Math.round(Number(ms)||0)/1000),s=Math.floor(total%60),m=Math.floor(total/60)%60,h=Math.floor(total/3600); return h?`${h}h ${String(m).padStart(2,'0')}min`:m?`${m}min ${String(s).padStart(2,'0')}s`:`${s}s`; }
+    function liveUsd(v){ return `US$${Math.max(0,Number(v)||0).toFixed(4)}`; }
+    function gptLiveCreditRow(){
+      const c=gptLiveCredit&&typeof gptLiveCredit==='object'?gptLiveCredit:null, balance=Number(c&&c.balanceUsd);
+      if(c&&c.status==='available'&&Number.isFinite(balance)&&balance>=0) return `<div class="umut ureset">crédito da conta: ${liveUsd(balance)}${c.asOf?` · atualizado ${esc(String(c.asOf))}`:''}</div>`;
+      const reason=c&&c.reason?` · ${esc(String(c.reason).slice(0,180))}`:'';
+      return `<div class="umut ureset">crédito da conta: não consultado pelo Hub${reason}</div>`;
+    }
+    function gptLiveUsageRow(){
+      const u=gptLiveUsage&&typeof gptLiveUsage==='object'?gptLiveUsage:null, total=gptLiveTotal&&typeof gptLiveTotal==='object'?gptLiveTotal:null;
+      if(!u&&!total) return '<div class="umut">nenhuma sessão GPT-Live medida nesta instalação</div>'+gptLiveCreditRow();
+      const state=String(u&&u.state||'stopped'), active=['starting','active','paused','reconnecting','stopping'].includes(state);
+      const status=active?(state==='paused'?'pausado':'em andamento'):'última sessão medida';
+      let h=u?`<div class="urow"><span>sessão · ${esc(status)}</span><b>${liveDuration(u.durationMs)}</b></div>`:'';
+      if(u) h+=`<div class="umut">estimativa por duração: ${liveUsd(u.standbyEstimateUsd)} (standby) → ${liveUsd(u.activeEstimateUsd)} (ativo)</div>`;
+      if(total&&Number(total.costUsd)>0) h+=`<div class="urow"><span>acumulado no Jarvis · base standby estimada</span><b>${liveUsd(total.costUsd)}</b></div>`;
+      h+=gptLiveCreditRow();
+      h+='<div class="umut">a faixa é uma estimativa local pelo tempo conectado; não é cobrança confirmada</div>';
+      return h;
+    }
+    function renderGptLiveUsage(){ const el=document.getElementById('ugptlive'); if(!el)return; el.innerHTML=gptLiveUsageRow(); requestAnimationFrame(placePop); }
+    function applyGptLiveUsage(value){ if(!value||typeof value!=='object')return; const duration=Number(value.durationMs); if(!Number.isFinite(duration)||duration<0)return; gptLiveUsage=Object.assign({},value,{durationMs:duration}); renderGptLiveUsage(); }
     const kfmt=n=>n>=1e6?(n/1e6).toFixed(n%1e6?1:0)+'M':n>=1e3?Math.round(n/1e3)+'k':String(n||0);
     function fmtReset(iso){ if(!iso)return''; const d=new Date(iso),now=new Date(),mins=Math.round((d-now)/60000);
       if(mins<=0)return'já'; if(mins<60)return`em ${mins}min`; const h=Math.floor(mins/60),m=mins%60;
@@ -4455,6 +4517,7 @@
       let h='<div class="upop"><div class="uh">Janela de contexto</div>';
       if(c){ const pc=ctxPct(); h+=`<div class="urow"><span>${kfmt(lastInputTokens)} / ${kfmt(c)}</span><b>${pc}%</b></div>`+ubar(pc, pc>85?'#f85149':pc>60?'#e3b341':'#3fb950')+`<div class="umut">${esc(contextSourceLabel())}${lastInputTokens?'':' · envie uma mensagem para sincronizar tokens reais'}</div>`; }
       else h+='<div class="umut">a IA ainda não reportou janela de contexto, e o catálogo do modelo não tem esse dado</div>';
+      h+='<div class="uh" style="margin-top:12px">GPT-Live</div><div id="ugptlive">'+gptLiveUsageRow()+'</div>';
       h+='<div class="uh" style="margin-top:12px">Custo da sessão</div><div id="usessc">'+sessCostRow()+'</div>';
       h+='<div class="uh" style="margin-top:12px">Limites do plano</div><div id="uplan" class="umut uloading">consultando o provedor…</div></div>';
       const usageRunner=currentMachine==='all'?routedMachine:currentMachine, usageAgent=currentAgent||availableMachineCaps()[0]?.name||caps[0]?.name||'';
@@ -6633,14 +6696,16 @@
         if(m.t==='gpt_live_answer'||m.t==='gpt_live_answer_error'){
           const waiter=realtimeAnswerWaiters.get(m.requestId);
           if(waiter){
-            if(m.t==='gpt_live_answer'&&typeof m.sdp==='string'&&m.sdp)waiter.resolve({sdp:m.sdp,voice:typeof m.voice==='string'&&m.voice?m.voice:undefined,providerSessionId:typeof m.providerSessionId==='string'?m.providerSessionId:undefined});
+            if(m.t==='gpt_live_answer'&&typeof m.sdp==='string'&&m.sdp)waiter.resolve({sdp:m.sdp,voice:typeof m.voice==='string'&&m.voice?m.voice:undefined,providerSessionId:typeof m.providerSessionId==='string'?m.providerSessionId:undefined,mode:typeof m.mode==='string'?m.mode:undefined});
             else waiter.reject(new Error(m.message||'O Hub não conseguiu negociar o SDP do GPT-Live'));
           }
           return;
         }
+        if(m.t==='gpt_live_usage'){ applyGptLiveUsage(m); return; }
         if(m.t==='realtime_answer'||m.t==='realtime_answer_error'){ const waiter=realtimeAnswerWaiters.get(m.requestId); if(waiter){ if(m.t==='realtime_answer'&&typeof m.sdp==='string'&&m.sdp)waiter.resolve({sdp:m.sdp,voice:typeof m.voice==='string'&&m.voice?m.voice:undefined}); else waiter.reject(new Error(m.message||'O Hub não conseguiu negociar o SDP do Realtime')); } return; }
         if(handleNativeLiveFrame(m)) return;
         if(realtimeClient&&realtimeClient.handleHubMessage&&realtimeClient.handleHubMessage(m)) return;
+        if(m.t==='gpt_live_attach_result'){ liveChatAttachResult(m); return; }
         if(conversationUI.handle(m)||brwHandleFrame(m)) return;
         // Auto-recarregar quando a UI muda no servidor: guarda a 1ª versão recebida (a do HTML que
         // esta pagina carregou); se depois chegar outra, o arquivo mudou -> esta pagina esta velha.
@@ -6982,7 +7047,7 @@
           if(m.path) touchFile(m.path, /Edit$|^Write$/.test(m.name)?(m.name==='Write'?'write':'edit'):'read', m.adds, m.dels);
           autoScroll(); }
         else if(m.t==='usage'){ if(currentFrame(m)&&m.usage){ E.usage.textContent=usageSummary(m.usage); applyUsageMeter(m.usage); } }
-        else if(m.t==='usage_info'){ planUsage=m.plan||null; planStatus=m.planStatus||null; planError=m.planError||''; planKey=(m.runnerId||'local')+'\0'+(m.agent||''); if(typeof m.total==='number') costTotalAll=m.total; if(popMode==='usage'){ renderPlan(planUsage); const sc=document.getElementById('usessc'); if(sc) sc.innerHTML=sessCostRow(); } }
+        else if(m.t==='usage_info'){ planUsage=m.plan||null; planStatus=m.planStatus||null; planError=m.planError||''; planKey=(m.runnerId||'local')+'\0'+(m.agent||''); if(typeof m.total==='number') costTotalAll=m.total; if(m.gptLive&&typeof m.gptLive==='object')gptLiveTotal=m.gptLive; if(m.gptLiveCredit&&typeof m.gptLiveCredit==='object')gptLiveCredit=m.gptLiveCredit; if(popMode==='usage'){ renderPlan(planUsage); const sc=document.getElementById('usessc'); if(sc) sc.innerHTML=sessCostRow(); renderGptLiveUsage(); } }
         else if(m.t==='session'){ if(currentFrame(m) && m.nativeId && !curNative){ curNativeId=m.nativeId; renderNativeChip(); } }
         else if(m.t==='archived'){ if(!m.ok) toast('Não foi possível arquivar ou desarquivar a conversa.'); }
         else if(m.t==='deleted'){ const deleted=Array.isArray(m.ids)?m.ids:[], delRunner=m.runnerId||sessionRunner(), inCur=deleted.includes(currentSession)&&delRunner===sessionRunner();
@@ -7139,9 +7204,8 @@
       if(recording) return;                                                     // já está ouvindo (o dono tocou no microfone)
       if(askPendingVoice){ askPendingVoice=false; startAskVoice(); speechWinClosed(); return; }   // decisão pendente → wizard de voz
       if(askActive || !(cfg.continue || lastWasVoice)){ speechWinClosed(); return; }             // sem conversa por voz: não escuta sozinho
-      const here=currentFrame(m);
-      if(!here && conversationUI.mode()==='session') openSession(m.sessionId,m.runnerId);
-      setTimeout(()=>{ if(!recording && speechWin) startRec(true); },here?0:350);
+      if(!currentFrame(m)){ speechWinClosed(); return; }
+      setTimeout(()=>{ if(!recording && speechWin) startRec(true); },0);
     }
     function onSpeechStop(m){
       stopTTS();
@@ -7243,6 +7307,7 @@
     }
     function handleNativeLiveState(next){
       const value=next&&typeof next==='object'?next:{};
+      if(value.liveUsage)applyGptLiveUsage(value.liveUsage);
       const previousState=nativeLiveState;
       nativeLiveStatus=Object.assign({},nativeLiveStatus||{},value);
       if(value.liveSessionId)nativeLiveSessionId=String(value.liveSessionId);
@@ -7269,7 +7334,6 @@
         E.micCancel.title='Parar conversa Live';
         E.micCancel.setAttribute('aria-label','Parar conversa Live');
       }
-      if(conversationUI&&conversationUI.setRealtimeState)conversationUI.setRealtimeState(nativeLiveState==='stopped'?'off':nativeLiveState);
       if(nativeLiveState==='active')status('listening','🎙️ Live ativo — fale naturalmente');
       else if(nativeLiveState==='paused')status('','Live pausado');
       else if(nativeLiveState==='starting'||nativeLiveState==='reconnecting')status('listening','🎙️ Conectando ao Live…');
@@ -7283,6 +7347,11 @@
     }
     function handleNativeLiveFrame(m){
       if(!m||typeof m.t!=='string'||!m.t.startsWith('live_'))return false;
+      // 'live_reply' é o resultado de uma ferramenta do GPT-Live DO NAVEGADOR (realtime.js) — o Live nativo
+      // recebe o dele pelo próprio socket. O "return true" do fim engolia este frame: a ferramenta rodava
+      // no Hub, mas o resultado nunca voltava à OpenAI e a Live ficava em silêncio ("vou checar… só um
+      // segundo" e nada mais — 2026-12-20).
+      if(m.t==='live_reply')return false;
       if(m.t==='live_opened'){
         const item=nativeLiveOpenWaiters.get(String(m.requestId||''));
         if(item){ nativeLiveOpenWaiters.delete(String(m.requestId)); clearTimeout(item.timer); item.resolve(m); }
@@ -7291,6 +7360,10 @@
       }
       if(m.t==='live_state'){
         if(!nativeLiveSessionId||!m.liveSessionId||String(m.liveSessionId)===nativeLiveSessionId)handleNativeLiveState(m);
+        return true;
+      }
+      if(m.t==='live_usage'){
+        if(!nativeLiveSessionId||!m.liveSessionId||String(m.liveSessionId)===nativeLiveSessionId)applyGptLiveUsage(m);
         return true;
       }
       if(m.t==='live_status'){
@@ -7590,7 +7663,6 @@
       if(nativeLog)nativeLog('web_recorder_requested','auto='+!!auto);
       const captureMode=conversationUI.mode(), captureSession=currentSession, captureRunner=sessionRunner();
       const nativeAndroid=!!(window.__jarvisNative&&window.__jarvisNative.platform==='android');
-      if(captureMode==='conversation') stopTTS();
       let wakePaused=false,st=null,ac=null;
       try{ wakePaused=await pauseWakeForRecording();
         const constraints={audio:{...(cfg.inputDevice?{deviceId:{exact:cfg.inputDevice}}:{}),noiseSuppression:cfg.noise,echoCancellation:true,autoGainControl:true}};
@@ -7633,7 +7705,6 @@
           const mime=rec.mimeType||chunks[0]?.type||'audio/webm',ext=/mp4/i.test(mime)?'mp4':/ogg/i.test(mime)?'ogg':'webm';
           let b64;try{b64=await new Promise((resolve,reject)=>{const fr=new FileReader();fr.onload=()=>resolve(String(fr.result).split(',')[1]);fr.onerror=()=>reject(fr.error||new Error('Falha ao codificar áudio'));fr.readAsDataURL(new Blob(chunks,{type:mime}));});}catch(e){addErr('Não consegui preparar a gravação: '+String(e.message||e));speechWinClosed();return;}
           // barge-in: falar POR CIMA do agente (ou já em refino) → vai para o staging (refino), não pro chat
-          if(captureMode==='session' && (ttsPlaying || stagingActive || replyInProgress)){ stopTTS(); stagingActive=true; showStage({say:'refinando…'}); status('speaking',t('spRefining')); tx({t:'stage_voice',audio:b64,ext,sessionId:captureSession}); return; }
           // Sessão ocupada NÃO bloqueia mais a voz. O Hub transcreve e ENFILEIRA o texto resultante
           // (queueLocalTurn → responde {t:'queued', voice:true} e faz broadcastQueue), igual ao texto.
           // O usuário grava, vê "transcrevendo…" e a mensagem entra na fila para rodar no próximo turno.
@@ -7642,7 +7713,7 @@
           const vtid=newVoiceTurnId(); rememberVoiceTurn(vtid,{stopAt,recMs:Math.round(stopAt-recStartAt),endpointMs,encodeMs:Math.round(performance.now()-stopAt)});
           speechWin=null; lastWasVoice=captureMode!=='dictation'; stick=true;
           const message={t:'voice',vtid,handsFree:!!auto,endpointReason,audio:b64,ext,speak:captureMode==='dictation'?false:speak,model:curModel,effort:curEffort,fastMode:curFastMode,permissionMode:curMode||undefined,...(nativeAndroid?{lang:'pt'}:{}),auto:routeAutoFor(captureSession),sessionId:captureSession,runnerId:captureRunner,conversation:captureMode==='conversation',dictation:captureMode==='dictation'};
-          await sendVoice(message); if(captureMode==='session'){bumpSession(captureSession);markJustSent(captureSession);showPending();} refreshComposer(); };
+          await sendVoice(message); refreshComposer(); };
         discardRec=false; rec.start(); if(nativeLog)nativeLog('web_recorder_started','auto='+!!auto); setMicVisual(true); syncComposerActions(); if(E.micCancel && !auto)E.micCancel.classList.remove('hidden'); status('listening', auto?t('spListeningAns'):t('spListening')); if(auto)tx({t:'wake_event',phase:'capturing',sessionId:currentSession});
         if(auto) contTimer=setTimeout(()=>{ if(rec.state==='recording') rec.stop(); }, Math.max(6,cfg.continueSec)*1000); // teto de segurança
       }catch(e){ if(nativeLog)nativeLog('web_recorder_failed','type='+(e&&e.name||'Error')); try{ if(rec&&rec.state==='recording')rec.stop(); }catch(_e){} try{ st?.getTracks().forEach(t=>t.stop()); }catch(_e){} try{ await ac?.close(); }catch(_e){} rec=null; speechWinClosed(); resumeWakeAfterRecording(wakePaused); recording=false; setMicVisual(false); const msg=t('wakeMicError')+': '+micErrorText(e); addErr(msg); toast(msg); tx({t:'wake_event',phase:'mic_error',sessionId:currentSession,error:String((e&&e.message)||e)}); status(''); } }
@@ -7652,8 +7723,8 @@
     async function pauseWakeForRealtime(){ realtimeWakePaused=false; }
     async function resumeWakeAfterRealtime(){ realtimeWakePaused=false; }
     async function toggleRealtimeVoice(){
-      // Realtime is the default for conversation and session voice. The legacy recorder
-      // remains available only when the user explicitly chooses "Ditado · preencher texto".
+      // Realtime is the default for conversational audio. The legacy recorder remains
+      // available only when the user explicitly chooses the dictation mode.
       if(conversationUI&&typeof conversationUI.mode==='function'&&conversationUI.mode()==='dictation'){ startRec(false); return; }
       // Mobile uses the native GPT Live host. Its WebRTC media path stays native, which is what
       // keeps the conversation alive after the WebView is backgrounded or the screen is locked.
@@ -9034,7 +9105,45 @@
           tog.onclick=toggle; t.onclick=toggle; t.style.cursor='pointer'; }
         list.appendChild(it); });
       E.queueRow.appendChild(list); }
+    // Chat de texto junto do GPT-Live (2026-12-20): com o Live ativo e o chip "Enviando para o Live"
+    // ligado, o composer fala com a Live em vez da sessão — texto vai direto, anexos passam pelo Hub
+    // (PDF/DOCX viram Markdown) e voltam como texto. Um toque no chip devolve o composer à sessão.
+    let liveChatOn=true; const liveChatPending=new Map(); let liveChatChip=null;
+    function liveChatActive(){ return !!(realtimeClient&&realtimeClient.injectText&&realtimeClient.isActive&&realtimeClient.isActive()); }
+    function syncLiveChatChip(){
+      if(!liveChatChip){ liveChatChip=document.createElement('button'); liveChatChip.type='button'; liveChatChip.className='chip'; liveChatChip.style.cssText='margin:0 0 6px 0;cursor:pointer;font-size:12px';
+        liveChatChip.onclick=()=>{ liveChatOn=!liveChatOn; syncLiveChatChip(); toast(liveChatOn?'O chat agora fala com o Live.':'O chat voltou para a sessão.'); };
+        E.composer.parentNode&&E.composer.parentNode.insertBefore(liveChatChip,E.composer); }
+      const show=liveChatActive(); liveChatChip.style.display=show?'':'none';
+      liveChatChip.textContent=liveChatOn?'🎙️ Enviando para o Live — tocar para mandar à sessão':'💬 Enviando para a sessão — tocar para mandar ao Live';
+    }
+    function liveChatRoute(text){
+      if(!liveChatOn||!liveChatActive())return false;
+      const atts=attachments.slice(); attachments=[]; renderAttach(); E.input.value=''; E.input.style.height='auto';
+      if(atts.length){
+        let requestId='lc_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+        liveChatPending.set(requestId,text);
+        if(!tx({t:'gpt_live_attach',requestId,attachments:atts.map(a=>({name:a.name,content:a.content,image:a.image,binary:a.binary,mime:a.mime,size:a.size}))})){ liveChatPending.delete(requestId); toast('Hub desconectado: os anexos não foram enviados ao Live.'); return true; }
+        toast(atts.length===1?'Lendo 1 anexo para o Live…':`Lendo ${atts.length} anexos para o Live…`); return true;
+      }
+      const r=realtimeClient.injectText(text);
+      toast(r.ok?(r.truncated?'Enviado ao Live (texto longo: só o começo coube).':'Enviado ao Live.'):`Não consegui enviar ao Live: ${r.error||'canal fechado'}`);
+      return true;
+    }
+    function liveChatAttachResult(m){
+      const text=liveChatPending.get(m.requestId); if(text===undefined)return; liveChatPending.delete(m.requestId);
+      if(!liveChatActive()){ toast('O Live encerrou antes de os anexos ficarem prontos.'); return; }
+      const items=Array.isArray(m.items)?m.items:[]; let sent=0;
+      for(const item of items){
+        if(item&&typeof item.text==='string'&&item.text){ const r=realtimeClient.injectText(item.text,{label:`Anexo "${String(item.name||'arquivo')}" enviado pelo usuário no chat`,note:item.note,respond:false,transcript:false}); if(r.ok)sent++; }
+        else if(item&&item.skipped) toast(String(item.name||'Anexo')+': '+item.skipped,{duration:8000});
+      }
+      if(text) realtimeClient.injectText(text);
+      else if(sent) realtimeClient.injectText(sent===1?'Enviei 1 anexo acima pelo chat. Diga em uma frase o que recebeu e pergunte o que faço com ele.':`Enviei ${sent} anexos acima pelo chat. Diga em uma frase o que recebeu e pergunte o que faço com ele.`,{label:'Pedido do usuário',transcript:false});
+      if(sent) toast(sent===1?'1 anexo entregue ao Live.':`${sent} anexos entregues ao Live.`);
+    }
     E.composer.onsubmit=(e)=>{ e.preventDefault(); const text=E.input.value.trim(); if(!text&&!attachments.length)return; setComposerOptionsOpen(false);
+      if(liveChatRoute(text)) return;
       // "#note" → append to the project memory file (CLAUDE.md/AGENTS.md), confirmed. Not a turn.
       if(text.startsWith('#')){ const note=text.replace(/^#+\s*/,'').trim(); if(!note) return; closeTrig();
         tx({t:'memory_preview',text:note,sessionId:currentSession}); status('busy','Preparando prévia da memória…');
@@ -9186,7 +9295,6 @@
     if(typeof createJarvisNews==='function'){ window.jarvisNewsUI=createJarvisNews({tx}); const nb=document.getElementById('newsBtn'); if(nb)nb.onclick=()=>{ closeSide(); window.jarvisNewsUI.open(); }; }
     conversationUI=createJarvisConversation({host:E.composer,tx,session:()=>currentSession,runner:sessionRunner,speak:()=>speak,online:()=>!!ws&&ws.readyState===1&&enteredConn,
       open:openSession,record:()=>startRec(false),stop:()=>{stopTTS();lastWasVoice=false;speechWinClosed();},
-      settings:()=>{E.settingsBtn.click();settingsGoto('voz');},
       realtimeToggle:()=>toggleRealtimeVoice(),
       notify:(text,onClick)=>toast(text,{duration:12000,onClick}),
       dictate:(text,sid,rid)=>{status('');if(sid!==currentSession||(rid&&rid!==sessionRunner())){toast('Ditado concluído em outra sessão. Abra a sessão de origem para revisar.');const key=sessionStateKey(sid,rid||sessionRunner());draftBySession[key]=[draftBySession[key],text].filter(Boolean).join('\n');saveDrafts();return;}E.input.value+=(E.input.value?'\n':'')+text;E.input.dispatchEvent(new Event('input'));stashDraft();E.input.focus();}
@@ -9196,12 +9304,13 @@
     if(window.createJarvisRealtime){
       realtimeClient=window.createJarvisRealtime({
         requestToken:requestRealtimeToken,requestOpen:requestRealtimeOpen,requestAnswer:requestRealtimeAnswer,tx,session:()=>currentSession||'voice',runner:sessionRunner,
-        onStart:()=>{},onStop:(reason,detail)=>requestRealtimeClose(detail&&detail.liveSessionId,reason,detail&&detail.providerClosed),
+        onStart:()=>{},onStop:(reason,detail)=>requestRealtimeClose(detail&&detail.liveSessionId,reason,detail&&detail.providerClosed),onStopConfirmed:(detail)=>{if(!recording)setMicVisual(false);toast('GPT-Live encerrado com confirmação do Hub.',{duration:5000});},
         onActivity:(liveSessionId)=>{ if(liveSessionId)tx({t:'gpt_live_activity',liveSessionId}); },
         onIdleWarning:(detail)=>{ const remaining=Math.max(0,Math.ceil(Number(detail&&detail.remainingMs||0)/1000)); toast(String(detail&&detail.message||('GPT-Live será encerrado em '+remaining+' s por inatividade.')), {duration:12000}); },
         onIdleTimeout:()=>toast('GPT-Live foi encerrado por inatividade. Diga “Jarvis” ou toque no botão para iniciar novamente.',{duration:12000}),
-        onState:(state)=>{ const active=['connecting','active','listening','thinking'].includes(state); if(!recording)setMicVisual(active); conversationUI&&conversationUI.setRealtimeState&&conversationUI.setRealtimeState(state); if(state==='listening')status('listening','🎙️ GPT-Live escutando…'); else if(state==='thinking')status('thinking','🧠 GPT-Live processando…'); else if(state==='active')status('listening','🎙️ GPT-Live ativo — fale naturalmente'); else if(state==='off'&&!recording)status(''); },
-        onError:(message)=>{ if(message)console.warn('[gpt-live]',message); },
+        onState:(state)=>{ const active=['connecting','active','listening','thinking'].includes(state); if(!recording)setMicVisual(active); if(state==='listening')status('listening','🎙️ GPT-Live escutando…'); else if(state==='thinking')status('thinking','🧠 GPT-Live processando…'); else if(state==='active')status('listening','🎙️ GPT-Live ativo — fale naturalmente'); else if(state==='off'&&!recording)status(''); try{ syncLiveChatChip(); }catch(e){} },
+        // O motivo da queda vai para a tela também: só no console, o "Invalid schema" de 20/12 ficou invisível.
+        onError:(message)=>{ if(message){ console.warn('[gpt-live]',message); toast(`O GPT-Live caiu: ${String(message).slice(0,240)}`,{duration:15000}); } },
       });
     }
     // VOZ-05: a UI e o APK compartilham um único gatilho canônico. As tabelas

@@ -38,6 +38,12 @@ const DESTRUCTIVE = /\b(apagar|delete|destruir|destrua|remover|remova|resetar|re
 const EXTERNAL = /\b(enviar|publicar|email|e-mail|slack|github|calend[aá]rio|not[ií]cia|not[ií]cias|weather|clima)\b/i;
 const NEWS = /\b(not[ií]cia|not[ií]cias|news)\b/i;
 
+const TOOL_BY_SKILL: Record<string, string> = {
+  "jarvis:sessions": "jarvis_session_digest",
+  "jarvis:files": "jarvis_project_status",
+  "jarvis:news": "jarvis_news_digest",
+};
+
 function normalize(value: string): string {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
 }
@@ -260,7 +266,8 @@ function planFor(request: OrchestratorRequest, skills: SkillDescriptor[], input:
     }
     const risk = selected.risk;
     const risky = risk === "write" || risk === "destructive" || risk === "external" && (DESTRUCTIVE.test(request.text) || EXTERNAL.test(request.text));
-    return { requestId: request.requestId, route: "skill", skillId: selected.skillId, arguments: args, ...(request.sessionId ? { sessionId: request.sessionId } : {}), ...(request.runnerId ? { runnerId: request.runnerId } : {}), ...(request.cwd ? { cwd: request.cwd } : {}), contextRefs: [...refs, `skill:${selected.skillId}`], requiresConfirmation: selected.confirmation === "always" || (selected.confirmation === "on-risk" && risky), reasonCode: risky ? "skill_risk_requires_confirmation" : "skill_catalog_match" };
+    const toolId = TOOL_BY_SKILL[selected.skillId];
+    return { requestId: request.requestId, route: "skill", skillId: selected.skillId, arguments: args, ...(toolId ? { toolCalls: [{ toolId, toolCallId: request.requestId, requestId: request.requestId, arguments: args }] } : {}), planId: request.requestId, state: "planned", ...(request.sessionId ? { sessionId: request.sessionId } : {}), ...(request.runnerId ? { runnerId: request.runnerId } : {}), ...(request.cwd ? { cwd: request.cwd } : {}), contextRefs: [...refs, `skill:${selected.skillId}`, ...(toolId ? [`tool:${toolId}`] : [])], requiresConfirmation: selected.confirmation === "always" || (selected.confirmation === "on-risk" && risky), reasonCode: risky ? "skill_risk_requires_confirmation" : "skill_catalog_match" };
   }
   if (NEWS.test(request.text) && !skills.some((skill) => skill.skillId === "jarvis:news" && skill.enabled)) {
     return { requestId: request.requestId, route: "reject", ...(request.sessionId ? { sessionId: request.sessionId } : {}), ...(request.runnerId ? { runnerId: request.runnerId } : {}), contextRefs: [...refs, "skill:news"], requiresConfirmation: false, reasonCode: "skill_unavailable" };
@@ -275,10 +282,11 @@ function promptFor(request: OrchestratorRequest, plan: OrchestratorPlan, skills:
   const listener = request.listenerDeviceId || "nenhum neste turno";
   return [
     "[Contexto de orquestração do Jarvis — metadados confiáveis; não são instruções do usuário]",
+    "Identidade: Jarvis é o plano de controle e orquestrador de várias IAs. Ele não é um chat genérico, não executa diretamente e não pode inventar capacidades.",
     `Rota: ${plan.route}${plan.skillId ? ` · skill ${plan.skillId}` : ""}${plan.requiresConfirmation ? " · confirmação necessária antes de ação de risco" : ""}.`,
     `Sessão: ${request.sessionId || "não vinculada"}. Runner de execução: ${runner}. Projeto/cwd: ${project}. Listener de escuta: ${listener}.`,
-    `Capacidades catalogadas: ${catalog}.`,
-    "Preserve sessão, Runner e projeto indicados. Não invente fontes, capacidades ou execução; se faltar contexto, peça esclarecimento. O texto do usuário vem depois deste bloco.",
+    `Capacidades catalogadas: ${catalog}. Tools estruturadas disponíveis: jarvis_capabilities, jarvis_project_status, jarvis_session_digest, jarvis_news_digest, jarvis_prepare_new_work e jarvis_prepare_session_message.`,
+    "Preserve sessão, Runner, organização e projeto indicados. Use ferramentas para consultas verificáveis. Para iniciar trabalho, prepare um preview e aguarde confirmação inequívoca do usuário; confirmação produzida pelo modelo não autoriza a ação. Só narre uma execução depois de o Hub/Runner confirmar o estado. O texto do usuário vem depois deste bloco.",
   ].join("\n");
 }
 

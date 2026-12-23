@@ -54,6 +54,7 @@ Everything external enters through a swappable adapter (`AgentAdapter`,
 | | |
 |---|---|
 | **Talk to it** | Push-to-talk or wake word; replies spoken back with Piper local voices or optional OpenAI TTS voice profiles. Long replies are summarised aloud instead of read out in full. |
+| **Jarvis as orchestrator** | GPT-Live delegates project status, three-session digests and news to Hub-owned capabilities. Organizations, workspaces, repositories, Runner/path bindings and suggested aliases are persisted locally; new work always shows a preview and requires confirmation. The model never receives shell or arbitrary-file access. |
 | **Your real sessions** | Reads and continues native Claude Code and Codex sessions. Other adapters expose resume only when their CLI provides a verified session id. |
 | **Find sessions fast** | The Histórico sidebar groups conversations by **project** (folder), machine, agent, or date; sorts by recency, name, or **cost**; and each project/machine group has a **＋** to start a session already scoped there. **Archive** conversations to keep the list clean without deleting them (Active / Archived / All filter). Preferences are per-device. |
 | **Many machines** | Switch machines in the UI; each runs on its own hardware and agent login. |

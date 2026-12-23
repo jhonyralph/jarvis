@@ -456,8 +456,11 @@
     #filePanel.hidden, #treePanel.hidden { display:none; }
     /* Explorer: uma janela interna, navegável como o Explorer do Windows, sem depender de uma
        janela nativa que não existe quando o Hub está sendo usado no celular ou em outra máquina. */
-    #treePanel.explorer-window { position:fixed; inset:calc(var(--safe-top) + 18px) calc(var(--safe-right) + 18px) calc(var(--safe-bottom) + 18px) calc(var(--safe-left) + 18px); z-index:70; width:auto; flex:none; order:0; border:1px solid var(--line); border-radius:16px; overflow:hidden; box-shadow:0 24px 80px #000b; }
-    #treePanel.explorer-window.explorer-maximized { inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); border-radius:0; }
+    #treePanel.explorer-window { position:relative; top:auto; right:auto; bottom:auto; left:auto; z-index:auto; width:var(--explorer-w,clamp(320px,32vw,520px)); min-width:280px; max-width:calc(100vw - var(--safe-left) - var(--safe-right) - 24px); flex:0 0 var(--explorer-w,clamp(320px,32vw,520px)); order:0; border:0; border-left:1px solid var(--line); border-radius:0; overflow:hidden; box-shadow:-18px 0 46px #0005; }
+    #treePanel.explorer-window.explorer-maximized { position:fixed; top:var(--safe-top); right:var(--safe-right); bottom:var(--safe-bottom); left:var(--safe-left); z-index:70; width:auto; min-width:0; max-width:none; flex:none; border:1px solid var(--line); border-radius:0; box-shadow:-24px 0 64px #000b; }
+    #treePanel .explorer-resize { position:absolute; top:0; bottom:0; left:0; width:10px; z-index:8; cursor:col-resize; touch-action:none; }
+    #treePanel .explorer-resize:hover, #treePanel.explorer-resizing .explorer-resize { background:#2563eb55; }
+    #treePanel.explorer-maximized .explorer-resize { display:none; }
     #treePanel .explorer-head { flex:none; }
     #treePanel .explorer-head strong { flex:none; font-size:14px; white-space:nowrap; }
     #treePanel .explorer-head .fpname { margin-left:4px; }
@@ -504,7 +507,7 @@
     .workspace-menu button { display:block; width:100%; padding:8px 10px; border-radius:7px; background:transparent; color:var(--text); text-align:left; font-size:12px; font-weight:500; }
     .workspace-menu button:hover { background:#2563eb33; }
     .workspace-menu button.danger { color:#fecaca; }
-    @media (max-width:820px){ #treePanel { position:fixed; top:var(--safe-top); right:var(--safe-right); bottom:var(--safe-bottom); left:var(--safe-left); z-index:70; flex:none; border-left:0; border-radius:0; } #treePanel .explorer-sidebar { flex:0 0 138px; } #treePanel .explorer-row { grid-template-columns:28px minmax(0,1fr); } #treePanel .explorer-meta { display:none; } #treePanel .explorer-toolbar { flex-wrap:wrap; } #treePanel .explorer-address { order:2; flex-basis:100%; } }
+    @media (max-width:820px){ #treePanel.explorer-window { position:fixed; top:var(--safe-top); right:var(--safe-right); bottom:var(--safe-bottom); left:var(--safe-left); z-index:70; width:auto; min-width:0; max-width:none; flex:none; border-left:0; border-radius:0; box-shadow:none; } #treePanel .explorer-resize, #treePanel #treeMax { display:none; } #treePanel .explorer-sidebar { flex:0 0 138px; } #treePanel .explorer-row { grid-template-columns:28px minmax(0,1fr); } #treePanel .explorer-meta { display:none; } #treePanel .explorer-toolbar { flex-wrap:wrap; } #treePanel .explorer-address { order:2; flex-basis:100%; } }
     /* Design Mode (Electron only) — side panel hosting the preview <webview> + selection notes. */
     #designPanel { flex:0 0 var(--design-w,clamp(440px,48%,860px)); min-width:0; min-height:0; border-left:1px solid var(--line); background:var(--panel); display:flex; flex-direction:column; order:4; }
     #designPanel.hidden { display:none; }
@@ -668,7 +671,7 @@
        abaixo). Assim nenhuma resolução perde espaço com colunas espremidas. */
     @media (min-width:821px) and (max-width:1000px){
       #filePanel { position:fixed; top:var(--safe-top); right:var(--safe-right); bottom:var(--safe-bottom); width:min(88vw,600px); flex:none; z-index:48; box-shadow:-10px 0 28px #0008; }
-      #treePanel.explorer-window { inset:var(--safe-top) var(--safe-right) var(--safe-bottom) auto; width:min(78vw,340px); }
+      #treePanel.explorer-window { width:min(var(--explorer-w,420px),78vw); }
       #app.flay-stacked #cbody, #app.flay-tabs #cbody { flex-direction:row; }
       /* Modo abas mostrando o arquivo (o modo Editar entra nele sozinho): o arquivo É a área principal,
          então volta para o fluxo — como overlay fixo em top:0 ele cobria a barra 💬 Chat | 📄 Arquivo e
@@ -2258,13 +2261,12 @@
       #composer .controls #usageBtn,
       #composer .controls #stopBtn { flex:0 0 40px; width:40px; min-width:40px; min-height:40px; height:40px; padding:0; justify-content:center; }
 
-      /* A barra de voz informa o estado; navegação secundária cabe em dois comandos curtos.
-         O chat de tarefas continua disponível, mas não compete com o compositor como uma faixa
-         de ações primárias. */
-      .conversation-bar { display:grid!important; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto auto!important; gap:5px!important; align-items:center!important; padding:0!important; min-width:0; }
+      /* A faixa superior concentra o modo do microfone, o estado do listener, o chat e o
+         microfone manual na mesma linha. */
+      .conversation-bar { display:grid!important; grid-template-columns:minmax(0,1fr) 34px 34px 34px!important; gap:6px!important; align-items:center!important; padding:0!important; min-width:0; }
       .conversation-bar select { width:100%; min-width:0!important; min-height:34px; padding:5px 8px; font-size:11px; }
-      .conversation-bar small { min-width:0!important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10.5px; line-height:1.25; }
-      .conversation-bar button { min-width:0!important; min-height:34px; width:auto!important; padding:5px 7px; font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .conversation-bar button { min-width:34px; min-height:34px; width:34px!important; padding:0; font-size:10px; }
+      .conversation-bar .conversation-listener-status { width:34px; min-width:34px; height:34px; }
     }
 
     .msg.bot.summary-result { width:min(92%,760px); max-width:min(92%,760px); padding:13px 15px; border-color:#4d75a8; background:linear-gradient(145deg,#142943,#0f1d2c); }
@@ -2403,7 +2405,7 @@
 
       #composer .conversation-bar {
         display:grid!important;
-        grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto 40px!important;
+        grid-template-columns:minmax(0,1fr) 40px 40px 40px!important;
         gap:6px!important;
         align-items:center!important;
         min-width:0;
@@ -2412,12 +2414,11 @@
       }
       #composer .conversation-bar[hidden] { display:none!important; }
       #composer .conversation-bar select,
-      #composer .conversation-bar small,
-      #composer .conversation-bar button { min-width:0!important; }
+      #composer .conversation-bar button,
+      #composer .conversation-bar .conversation-listener-status { min-width:0!important; }
       #composer .conversation-bar select { width:100%; min-height:36px; padding:6px 8px; font-size:11px; }
-      #composer .conversation-bar small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10.5px; line-height:1.2; }
-      #composer .conversation-bar button { max-width:78px; min-height:36px; padding:6px 8px; font-size:10.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-      #composer .conversation-bar .conversation-voice-button { width:40px!important; min-width:40px!important; padding:0; }
+      #composer .conversation-bar button { width:40px!important; max-width:40px; min-width:40px!important; min-height:36px; padding:0; font-size:10.5px; }
+      #composer .conversation-bar .conversation-listener-status { width:40px!important; min-width:40px!important; height:36px; }
 
       #composer .inputrow { width:100%; min-width:0; gap:6px; }
       #composer .inputrow #input { min-width:0; width:auto; }
@@ -2633,7 +2634,7 @@
             <button type="button" id="wfStepBtn" class="pill hidden" title="Passo do fluxo que este envio ataca">🧭 <span class="cap" id="wfStepName">—</span></button>
             <button type="button" id="speak" class="ghost" title="Falar respostas (voz)">🔇</button>
           </div>
-          <button type="button" id="usageBtn" class="pill" title="Uso: contexto + limites do plano">◔ <span class="cap" id="usageName">—</span></button>
+          <button type="button" id="usageBtn" class="pill" title="Uso: contexto + GPT-Live + limites do plano">◔ <span class="cap" id="usageName">—</span></button>
           <button type="button" id="stopBtn" class="hidden danger" title="Parar o que está em andamento">⏹</button>
         </div>
         <span class="usage" id="usage"></span>
@@ -2734,6 +2735,7 @@
     </div><!-- /cbody -->
     </div><!-- /center -->
     <aside id="treePanel" class="hidden explorer-window" aria-label="Explorador de arquivos" aria-hidden="true">
+      <div id="treeResize" class="explorer-resize" role="separator" aria-orientation="vertical" aria-label="Redimensionar explorador" tabindex="0"></div>
       <div class="fphead explorer-head">
         <b title="Explorador de arquivos">🗂</b>
         <strong>Explorador de arquivos</strong>
@@ -2762,6 +2764,7 @@
         <section class="explorer-main" aria-label="Conteúdo da pasta">
           <div class="workspace-tools">
             <select id="treeRootSelect" aria-label="Projeto ativo"><option value="">Projetos</option></select>
+            <button id="treeProjectHome" class="ghost" type="button" title="Selecione um projeto para voltar à raiz" aria-label="Selecione um projeto para voltar à raiz" disabled>Raiz</button>
             <button id="treeAddRoot" class="ghost" type="button" title="Adicionar pasta raiz autorizada">＋</button>
             <button id="treeRemoveRoot" class="ghost" type="button" title="Remover projeto da lista">−</button>
           </div>

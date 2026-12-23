@@ -64,6 +64,24 @@ const send = (msg: unknown) => { if (ws && ws.readyState === WebSocket.OPEN) ws.
 // --- tools ------------------------------------------------------------------------------------
 const tools: McpTool[] = [
   {
+    name: "jarvis_capabilities",
+    description: "Consulta o catálogo real de capacidades do Jarvis no Hub. Não executa ações; ferramentas de escrita continuam sujeitas ao fluxo de preview e confirmação do Hub.",
+    inputSchema: { type: "object", properties: {} },
+    handler: async () => {
+      await ready;
+      const m = await request({ t: "jarvis_capabilities" }, "jarvis_capabilities");
+      const rows = (m.tools || []).map((tool: any) => ({
+        id: tool.id,
+        title: tool.title,
+        description: tool.description,
+        risk: tool.risk,
+        confirmation: tool.confirmation,
+        availability: tool.availability,
+      }));
+      return JSON.stringify({ source: m.source || "hub_registry", generatedAt: m.generatedAt, tools: rows });
+    },
+  },
+  {
     name: "jarvis_list_machines",
     description: "Lista as máquinas (runners) do Jarvis: online/offline, IA autenticada e versão.",
     inputSchema: { type: "object", properties: {} },

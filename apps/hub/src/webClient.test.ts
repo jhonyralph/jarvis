@@ -2593,6 +2593,40 @@ test("Explorer: projetos das sessões aparecem e entram só após escolha explí
   assert.equal(add.label, "jarvis");
 });
 
+test("Explorer: botão Raiz volta ao projeto selecionado mesmo após navegar fora dele", async () => {
+  const client = loadClient();
+  const sock = await authenticate(client, MACHINES);
+  client.el("treePanel").classList.contains = () => true;
+  client.el("treeBtn").onclick();
+  const request = sock.sent.find((frame) => frame.t === "workspace_list");
+  assert.ok(request);
+  sock.deliver({ t: "workspace_state", reqId: request.reqId, runnerId: "local", state: {
+    schemaVersion: 1,
+    activeRootId: "root-jarvis",
+    roots: [{ id: "root-jarvis", label: "jarvis", path: "/workspace/jarvis" }],
+    quickLinks: [],
+  } });
+  const rootRequest = sock.sent.filter((frame) => frame.t === "listdir").pop();
+  assert.equal(rootRequest.path, "/workspace/jarvis");
+  sock.deliver({ t: "dirs", reqId: rootRequest.reqId, runnerId: "local", path: "/workspace/jarvis", parent: "/workspace", entries: ["src"], files: [] });
+
+  // O fake DOM não implementa a seleção automática de <option>; o valor explícito representa
+  // exatamente o projeto que o usuário escolheu no seletor real.
+  client.el("treeRootSelect").value = "root-jarvis";
+  client.el("treeAddress").value = "/tmp";
+  client.el("treeAddressForm").onsubmit({ preventDefault() {} });
+  const outsideRequest = sock.sent.filter((frame) => frame.t === "listdir").pop();
+  assert.equal(outsideRequest.path, "/tmp");
+  sock.deliver({ t: "dirs", reqId: outsideRequest.reqId, runnerId: "local", path: "/tmp", parent: "/", entries: [], files: [] });
+
+  const projectHome = client.el("treeProjectHome");
+  assert.equal(projectHome.disabled, false, "a raiz selecionada permanece disponível fora dela");
+  projectHome.onclick();
+  const returnRequest = sock.sent.filter((frame) => frame.t === "listdir").pop();
+  assert.equal(returnRequest.path, "/workspace/jarvis");
+  assert.equal(returnRequest.explorer, true);
+});
+
 test("Explorer: navega por caminho absoluto, mantém histórico e abre arquivo fora do projeto em leitura", async () => {
   const client = loadClient();
   const sock = await authenticate(client, MACHINES);

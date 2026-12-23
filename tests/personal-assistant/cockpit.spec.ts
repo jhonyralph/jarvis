@@ -73,6 +73,55 @@ test("cockpit routes activity and IDE to their actual surfaces", async ({ page }
   await expect(page.locator("#workPanel")).toBeVisible();
 });
 
+test("desktop Explorer divides the screen with chat and has adjustable width", async ({ page }) => {
+  const viewport = page.viewportSize();
+  test.skip((viewport?.width ?? 0) < 821, "desktop-only Explorer dock regression");
+  if (!viewport) throw new Error("Viewport is required for the Explorer dock test");
+
+  await page.locator("#treeBtn").click();
+  const panel = page.locator("#treePanel");
+  await expect(panel).toBeVisible();
+
+  const initial = await panel.boundingBox();
+  if (!initial) throw new Error("Explorer panel did not have a bounding box");
+  expect(initial.x).toBeGreaterThan(0);
+  expect(initial.x + initial.width).toBeGreaterThan(viewport.width - 3);
+  expect(initial.width).toBeLessThan(viewport.width * 0.7);
+  const center = await page.locator("#center").boundingBox();
+  if (!center) throw new Error("Chat area did not have a bounding box");
+  expect(center.width).toBeGreaterThan(0);
+  expect(center.x + center.width).toBeLessThanOrEqual(initial.x + 1);
+
+  const resize = page.locator("#treeResize");
+  await expect(resize).toBeVisible();
+  const resizeBox = await resize.boundingBox();
+  if (!resizeBox) throw new Error("Explorer resize handle did not have a bounding box");
+  await page.mouse.move(resizeBox.x + resizeBox.width / 2, resizeBox.y + resizeBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(resizeBox.x - 120, resizeBox.y + resizeBox.height / 2, { steps: 5 });
+  await page.mouse.up();
+
+  await expect.poll(async () => (await panel.boundingBox())?.width ?? 0).toBeGreaterThan(initial.width + 80);
+  const resized = await panel.boundingBox();
+  if (!resized) throw new Error("Resized Explorer panel did not have a bounding box");
+  expect(resized.x + resized.width).toBeGreaterThan(viewport.width - 3);
+
+  await page.locator("#treeMax").click();
+  await expect(panel).toHaveClass(/explorer-maximized/);
+  await expect.poll(async () => (await panel.boundingBox())?.width ?? 0).toBeGreaterThan(viewport.width - 3);
+
+  await page.locator("#treeMax").click();
+  await expect(panel).not.toHaveClass(/explorer-maximized/);
+  await expect.poll(async () => (await panel.boundingBox())?.width ?? 0).toBeGreaterThan(resized.width - 3);
+  await expect.poll(async () => (await panel.boundingBox())?.width ?? 0).toBeLessThan(resized.width + 3);
+
+  await page.locator("#treeClose").click();
+  await page.locator("#treeBtn").click();
+  await expect(panel).toBeVisible();
+  await expect.poll(async () => (await panel.boundingBox())?.width ?? 0).toBeGreaterThan(resized.width - 3);
+  await page.locator("#treeClose").click();
+});
+
 test("terminal workspace uses the selected machine tab for a new terminal", async ({ page }) => {
   await page.waitForFunction(() => typeof (window as any).__jarvisTest?.emit === "function");
   await page.evaluate(() => {
@@ -121,6 +170,7 @@ test("mobile terminal action takes precedence over the folder explorer", async (
 
   await page.locator("#treeBtn").click();
   await expect(page.locator("#treePanel")).toBeVisible();
+  await expect(page.locator("#treeMax")).toBeHidden();
 
   // The Explorer is intentionally above the header on mobile, so exercise the
   // same button handler without depending on an impossible pointer path.

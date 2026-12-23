@@ -34,18 +34,21 @@ export function buildSearchPrompt(query: string, digest: ReturnType<Store["diges
 
 export interface SearchResult {
   answer: string;
-  matches: Array<{ id: string; why?: string; progress?: string; title?: string; agent?: string; cwd?: string }>;
+  matches: Array<{ id: string; why?: string; progress?: string; title?: string; agent?: string; cwd?: string; runnerId?: string }>;
   action: string | null;
 }
 
 export type DigestEntry = { id: string; agent: string; cwd: string; title: string; updatedAt: number; lastUser: string; lastAssistant: string; runnerId?: string };
 
-export async function runSessionSearch(opts: { query: string; store: Store; agents: AgentRegistry; model?: string; extra?: DigestEntry[]; includeSession?: (entry: DigestEntry) => boolean }): Promise<SearchResult> {
+export async function runSessionSearch(opts: { query: string; store: Store; agents: AgentRegistry; model?: string; extra?: DigestEntry[]; includeSession?: (entry: DigestEntry) => boolean; candidates?: DigestEntry[] }): Promise<SearchResult> {
   const N = Number(process.env.JARVIS_DIGEST_N) || 10;
   // combine Jarvis-managed sessions with native claude/codex ones (the bulk of the user's
   // history), newest first — otherwise the search only ever sees a handful of managed sessions.
   const include = opts.includeSession || (() => true);
-  const digest = [...opts.store.digest(Math.max(N, opts.store.list().length), 220).filter(include), ...(opts.extra || []).filter(include)]
+  // 2026-12-20: quando o Hub já achou candidatas pelo índice (assunto/projeto, todas as sessões e
+  // máquinas), o modelo raciocina sobre ELAS — antes via só as ~30 mais recentes, e das nativas só o título.
+  const candidates = (opts.candidates || []).filter(include);
+  const digest = candidates.length ? candidates.slice(0, 30) : [...opts.store.digest(Math.max(N, opts.store.list().length), 220).filter(include), ...(opts.extra || []).filter(include)]
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, N + 20);
   const agent = opts.agents.searchAgent();
@@ -64,8 +67,8 @@ export async function runSessionSearch(opts: { query: string; store: Store; agen
     matches = (parsed.matches || [])
       .filter((m: any) => m && ids.has(m.id))
       .map((m: any) => {
-        const s = digest.find((d) => d.id === m.id)!;
-        return { id: m.id, why: m.why, progress: m.progress, title: s.title, agent: s.agent, cwd: s.cwd };
+        const s = digest.find((d) => d.id === m.id)! as DigestEntry;
+        return { id: m.id, why: m.why, progress: m.progress, title: s.title, agent: s.agent, cwd: s.cwd, ...(s.runnerId ? { runnerId: s.runnerId } : {}) };
       });
     action = parsed.action ?? null;
   } catch {

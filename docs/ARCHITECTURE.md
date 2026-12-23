@@ -130,6 +130,53 @@ An optional **orchestrator** — a headless agent session that interprets voice
 intent ("open project X, run tests") and routes — is itself just a special
 `AgentAdapter`, and is **not** shown in the chat UI.
 
+## Jarvis control plane for GPT-Live
+
+GPT-Live is the spoken conversation layer; it is not the authority for projects,
+sessions, plugins, permissions or completion. The Hub owns that control plane in
+`apps/hub/src/jarvisControlTools.ts` and executes only descriptors registered by
+`packages/core/src/jarvis-tools.ts`.
+
+The project identity is persisted at `~/.jarvis/hub/projects.json` and follows:
+
+```text
+organization → workspace → project/repository → runner + cwd → sessions
+```
+
+Git remotes provide the canonical organization/repository identity without
+persisting credentials. A path is only a provisional binding. Suggested aliases
+are scoped to the organization and the Hub reports ambiguity instead of silently
+choosing between repositories with the same name.
+
+The built-in read capabilities are `jarvis_capabilities`,
+`jarvis_project_status`, `jarvis_session_digest` and `jarvis_news_digest`.
+Creating a new session or sending to an existing session produces a bounded
+preview and requires a confirmation correlated to the actor, conversation,
+request and plan. The handoff contains only the resolved project, task source,
+Runner/path and at most three recent session digests; it is context, never a new
+authorization.
+
+The Live transport supports two controlled modes. The compatibility mode uses
+client delegation: the Hub immediately translates recognized delegation requests
+into the typed registry/executor. The optional Responses mode publishes the same
+registry as typed function tools and sends every function call back to the Hub;
+the mobile/native and browser bridges return the verified result with the
+provider's function-call protocol. The textual route remains a bounded fallback,
+and both modes share the same executor, permissions and audit boundary. A
+`jarvis_prepare_*` result is a preview, not a dispatch. The model cannot authorize
+its own write by sending a `confirmed` field; after a preview, the next spoken
+confirmation is routed back through the Hub and bound to the pending `planId`.
+GPT-Live shutdown also has an explicit Hub confirmation event so the UI can
+distinguish a request to stop from a session actually finalized.
+
+External MCP functionality enters through `JarvisPluginMcpAdapter`; an announced
+MCP tool is invisible until an explicit grant, plugin capability and owner policy
+allow it. The stdio bridge's `jarvis_capabilities` query reads this same
+Hub-owned registry instead of maintaining a second descriptor list; its legacy
+machine/session tools remain an external MCP surface and are not published to
+GPT-Live. There is no generic shell, arbitrary file reader or direct agent
+executor exposed to GPT-Live.
+
 ## Audio delivery
 
 TTS is generated on the Hub and broadcast to clients subscribed to the target
