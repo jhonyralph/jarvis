@@ -1196,13 +1196,30 @@
     #recents .rgroup .rgnew:hover { color:#fff; border-color:#4f83ff88; background:#2563eb1f; }
     #recents .item.archived { opacity:.62; }
     /* barra de opções da lista (agrupar / ordenar / filtrar) */
-    #recToolbar { display:flex; justify-content:flex-end; padding:0 2px 4px; }
-    #recOptsBtn { background:none; border:1px solid var(--line); color:var(--mut); cursor:pointer; font-size:11.5px; border-radius:7px; padding:3px 8px; display:inline-flex; align-items:center; gap:5px; }
-    #recOptsBtn:hover { color:#fff; border-color:#4f83ff66; }
+    #recToolbar { display:flex; justify-content:flex-end; gap:6px; padding:0 2px 4px; }
+    #recOptsBtn, #recProjBtn { background:none; border:1px solid var(--line); color:var(--mut); cursor:pointer; font-size:11.5px; border-radius:7px; padding:3px 8px; display:inline-flex; align-items:center; gap:5px; }
+    #recOptsBtn:hover, #recProjBtn:hover { color:#fff; border-color:#4f83ff66; }
     #recOptsBtn #recOptsLabel { font-weight:600; }
     .pop .optseg { display:flex; gap:4px; padding:2px 2px 8px; flex-wrap:wrap; }
     .pop .optseg button { flex:1 1 auto; background:#ffffff0a; border:1px solid var(--line); color:var(--mut); cursor:pointer; font-size:12px; border-radius:7px; padding:5px 8px; white-space:nowrap; }
     .pop .optseg button.on { color:#fff; border-color:#4f83ff88; background:#2563eb26; }
+    .pop .optseg button:disabled { opacity:.4; cursor:default; }
+    /* filtro de projetos (🔎): busca + marcar quais aparecem na lista */
+    #recProjLabel { font-weight:600; font-variant-numeric:tabular-nums; } #recProjLabel:empty { display:none; }
+    .pop .projq { width:100%; box-sizing:border-box; margin:0 0 8px; padding:7px 9px; border:1px solid #ffffff2b; border-radius:8px; background:#0d1117; color:var(--text); font:inherit; font-size:13px; }
+    /* só a lista rola; busca e ações ficam sempre à vista, mesmo em janela baixa */
+    .pop.proj-pop:not(.hidden) { display:flex; flex-direction:column; overflow:hidden; scrollbar-gutter:auto; } .pop.proj-pop > * { flex:none; }
+    .pop.proj-pop > .projlist { flex:0 1 auto; min-height:0; max-height:340px; overflow:auto; overscroll-behavior:contain; }
+    .pop .projrow { display:flex; align-items:center; gap:8px; min-height:34px; padding:3px 6px; border-radius:8px; cursor:pointer; font-size:13px; }
+    .pop .projrow:hover, .pop .projrow:focus-within { background:#ffffff0d; }
+    .pop .projrow input { flex:none; width:16px; height:16px; margin:0; accent-color:var(--me); cursor:pointer; }
+    .pop .projrow .projname { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .pop .projrow.off .projname { color:var(--mut); }
+    .pop .projrow .projcnt { flex:none; color:var(--mut); font-size:11px; font-variant-numeric:tabular-nums; }
+    .pop .projrow .projonly { flex:none; background:none; border:1px solid var(--line); border-radius:6px; color:var(--mut); cursor:pointer; font-size:11px; padding:2px 7px; opacity:0; }
+    .pop .projrow:hover .projonly, .pop .projrow .projonly:focus-visible { opacity:1; } .pop .projrow .projonly:hover { color:#fff; border-color:#4f83ff88; }
+    .pop .projnone { padding:10px 6px; font-size:12.5px; }
+    @media (hover:none) { .pop .projrow { min-height:44px; } .pop .projrow .projonly { opacity:1; padding:6px 10px; } .pop .projq { font-size:16px; } }
     #side .rsec { display:flex; align-items:center; justify-content:space-between; }
     .busy { opacity:.55 !important; cursor:progress !important; pointer-events:none; }
     /* auth gate (device pairing) */
@@ -1826,7 +1843,7 @@
     .ltab-icon { font-size:13px; }
     .ltab-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     #recToolbar { padding:2px 2px 5px; }
-    #recOptsBtn { min-height:30px; border-color:#ffffff18; background:#ffffff05; }
+    #recOptsBtn, #recProjBtn { min-height:30px; border-color:#ffffff18; background:#ffffff05; }
     #settingsBtn { display:flex; align-items:center; justify-content:flex-start; gap:9px; min-height:42px; padding:9px 12px; border-color:#ffffff1a; background:#ffffff06; text-align:left; }
     #settingsBtn .rail-icon { width:22px; min-width:22px; display:grid; place-items:center; color:#9eb8d0; }
     #settingsBtn .rail-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -1945,7 +1962,8 @@
     .ltab { min-height:36px; border:1px solid transparent; border-radius:9px; background:transparent; color:#7f98ad; font-size:12px; }
     .ltab.active { border-color:#3971a7; background:#17304a; color:#f2fbff; box-shadow:0 4px 14px #0b294366; }
     #recToolbar { padding:2px 4px 5px; }
-    #recOptsBtn { border:1px solid #2a4458; border-radius:9px; background:#111f2d; color:#a8bfd1; padding:6px 9px; font-size:11px; }
+    #recOptsBtn, #recProjBtn { border:1px solid #2a4458; border-radius:9px; background:#111f2d; color:#a8bfd1; padding:6px 9px; font-size:11px; }
+    #recProjBtn.on { color:#fff; border-color:#4f83ff; background:#2563eb33; }
     #recents .item, #files .item { min-height:38px; padding:9px 11px; border:1px solid transparent; border-radius:10px; color:#a9bdcd; }
     #recents .item:hover, #files .item.readable:hover { border-color:#27455c; background:#122333; color:#eef8ff; }
     #recents .item.active { border-color:#3b72a4; background:#17314a; color:#f3fbff; box-shadow:inset 3px 0 0 var(--accent-2); }
@@ -2528,7 +2546,7 @@
           <button type="button" class="ltab" id="tabFiles"><span class="ltab-icon" aria-hidden="true">📄</span><span class="ltab-label">Arquivos</span><span class="tcnt" id="filesCnt"></span></button>
         </div>
         <div class="pane" id="recPane">
-          <div id="recToolbar"><button type="button" id="recOptsBtn" title="Agrupar, ordenar e filtrar as conversas">⚙ <span id="recOptsLabel">Projeto</span></button></div>
+          <div id="recToolbar"><button type="button" id="recProjBtn" title="Buscar projetos e escolher quais aparecem na lista" aria-label="Buscar projetos e escolher quais aparecem na lista">🔎<span id="recProjLabel"></span></button><button type="button" id="recOptsBtn" title="Agrupar, ordenar e filtrar as conversas">⚙ <span id="recOptsLabel">Projeto</span></button></div>
           <div id="recents"></div>
           <button id="moreBtn" class="ghost hidden" data-i18n="showMore">Mostrar mais</button>
         </div>

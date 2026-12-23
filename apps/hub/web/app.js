@@ -27,7 +27,7 @@
       'filePanel','fileName','fileMeta','fileBody','fileStat','fileView','fileFmt','fileHtml','fileZoom','fileCopy','fileFull','fileClose','fileGitBar','fileGit','fileGitCompare','fileGitCommit','fileGitRun','fileGitHistory','annoSend','annoCount','annoBar','annoSelLbl','annoAdd','annoCancelSel','fileResize','fileResizeV','fileLayoutSw','fileTabs','tabChatBtn','tabFileBtn','nativeChip',
       'designBtn','designPanel','designUrl','designDetect','designOpen','designGrab','designClose','designHost','designCompose','designSel','designCount','designClear','designSelList','designNote','designCoverage','designSend','designCancel','designStatus',
       'imgModal','imgModalPic','imgClose','fileModal','fileModalName','fileModalBody','fileModalClose',
-      'dlg','dlgTitle','dlgInput','dlgOk','dlgCancel','sessionInfo','siAvatar','siTitle','siSub','siRows','siCopy','siClose','menuBtn','side','sideClose','backdrop','status','optsBtn','recOptsBtn','recOptsLabel','sideNavTabs','sideTabHistory','sideTabCommands','sideHistoryPane','sideCommandsPane'].reduce((o,k)=>(o[k]=$(k),o),{});
+      'dlg','dlgTitle','dlgInput','dlgOk','dlgCancel','sessionInfo','siAvatar','siTitle','siSub','siRows','siCopy','siClose','menuBtn','side','sideClose','backdrop','status','optsBtn','recOptsBtn','recOptsLabel','recProjBtn','recProjLabel','sideNavTabs','sideTabHistory','sideTabCommands','sideHistoryPane','sideCommandsPane'].reduce((o,k)=>(o[k]=$(k),o),{});
     E.mobileWakeStatus=$('mobileWakeStatus'); E.mobileWakeGrant=$('mobileWakeGrant'); E.mobileWakeDiagnostics=$('mobileWakeDiagnostics'); E.mobileWakeClearDiagnostics=$('mobileWakeClearDiagnostics'); E.mobileWakeHint=$('mobileWakeHint'); E.pcWakeRow=$('pcWakeRow');
     E.termMachines=$('termMachines');
     E.setWakeMode=$('setWakeMode'); E.setWakePhrase=$('setWakePhrase'); E.wakeCustomPhraseRow=$('wakeCustomPhraseRow');
@@ -751,7 +751,7 @@
     // Tradução da aplicação inteira (i18n.js + i18n-catalog.js): o que não está na tabela I18N — texto
     // escrito direto no código e mensagens do Hub — é traduzido na hora em que aparece. O CONTEÚDO
     // (mensagens, texto das IAs, arquivos, terminal) fica de fora: segue o idioma da conversa.
-    const I18N_CONTENT='.msg.me,.strtext,.msg.bot>div:not([class]),.tdetail,.tdiff,.dline,.satitle,.askq,.askopt,.searchcard-title,.searchcard-body,.shit-title,.shit-snip,.summary-result-body,.errsummary,.errdetail,.conversation-log p,.conversation-task strong,.conversation-task p,#fileBody,#fileName,#xpandBody,#fileEditor,.cm-editor,#termBody,.xterm,.brwtab .tlbl,#brwDialog span.msg,#brwGrabList .sel,#brwGrabList .txt,.news-story,.news-sources,.mermaid,.katex,.mdview,.pageview', I18N_CONTENT_CHROME='.codeacts,.mdtable-actions';
+    const I18N_CONTENT='.projname,.msg.me,.strtext,.msg.bot>div:not([class]),.tdetail,.tdiff,.dline,.satitle,.askq,.askopt,.searchcard-title,.searchcard-body,.shit-title,.shit-snip,.summary-result-body,.errsummary,.errdetail,.conversation-log p,.conversation-task strong,.conversation-task p,#fileBody,#fileName,#xpandBody,#fileEditor,.cm-editor,#termBody,.xterm,.brwtab .tlbl,#brwDialog span.msg,#brwGrabList .sel,#brwGrabList .txt,.news-story,.news-sources,.mermaid,.katex,.mdview,.pageview', I18N_CONTENT_CHROME='.codeacts,.mdtable-actions';
     const uiLocale=()=>({pt:'pt-BR',en:'en-US',es:'es-ES'})[lang]||'pt-BR';
     document.documentElement.lang=uiLocale();
     try{ if(window.JarvisI18n&&window.JarvisI18n.dom) window.JarvisI18n.dom.start(window.JARVIS_I18N_CATALOG||{},{lang,exclude:I18N_CONTENT,include:I18N_CONTENT_CHROME}); }catch(e){ console.warn('[i18n]',e); }
@@ -2855,6 +2855,11 @@
     if(!REC_SORTS.includes(recPrefs.sortBy))recPrefs.sortBy='recency';
     if(!REC_STATUS.includes(recPrefs.status))recPrefs.status='active';
     function saveRecPrefs(){ try{ localStorage.setItem('jarvis_recents_prefs',JSON.stringify(recPrefs)); }catch(e){} }
+    // Filtro de projetos: guarda os OCULTOS, não os visíveis — projeto novo aparece sozinho, nunca nasce
+    // escondido. A identidade é a do cabeçalho "Projeto" (nome da pasta): vale em todas as máquinas e em
+    // qualquer agrupamento.
+    const recHidden=new Set(Array.isArray(recPrefs.hiddenProjects)?recPrefs.hiddenProjects.filter(k=>typeof k==='string'):[]);
+    function saveRecHidden(){ recPrefs.hiddenProjects=[...recHidden]; saveRecPrefs(); }
     let recFilteredTotal=0; // total após filtro de status (paginação "Mostrar mais" usa isto, não sessions.length)
     // Grupos recolhidos (clicar no nome do grupo alterna). Persistido por (modo de agrupamento + chave).
     let recCollapsed=new Set((()=>{try{return JSON.parse(localStorage.getItem('jarvis_recents_collapsed')||'[]');}catch(e){return[];}})());
@@ -2870,7 +2875,12 @@
     function dateBucketOf(ts,now){ if(!ts)return 'Sem data'; const day=86400000, a=new Date(now), b=new Date(ts); const midnight=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(); const diff=midnight(a)-midnight(b); if(diff<=0)return 'Hoje'; if(diff<=day)return 'Ontem'; if(diff<7*day)return 'Últimos 7 dias'; if(diff<30*day)return 'Últimos 30 dias'; return 'Mais antigas'; }
     function recGroupKey(s,groupBy,now){ if(groupBy==='machine')return 'm:'+(s.machine||s.runnerId||'local'); if(groupBy==='agent')return 'a:'+(s.agent||'—'); if(groupBy==='date')return 'd:'+dateBucketOf(s.updatedAt||0,now); if(groupBy==='none')return ''; return 'p:'+projectLabelOf(s.cwd); }
     function recGroupLabel(s,groupBy,now){ if(groupBy==='machine')return s.machine||'Local'; if(groupBy==='agent')return s.agent||'—'; if(groupBy==='date')return dateBucketOf(s.updatedAt||0,now); if(groupBy==='none')return ''; return projectLabelOf(s.cwd); }
-    // PURA e testável: aplica filtro de status → ordenação → recorte (limit) → agrupamento,
+    function recStatusMatch(s,status){ return status==='all'?true : status==='archived'?!!s.archived : !s.archived; }
+    // Projetos que o filtro de status atual mostraria, em ordem alfabética (a linha não muda de lugar ao marcar).
+    function recProjects(list,status){ const by=new Map();
+      for(const s of list||[]){ if(!recStatusMatch(s,status)) continue; const label=projectLabelOf(s.cwd); const p=by.get(label); if(p) p.count++; else by.set(label,{label,cwd:s.cwd||'',count:1}); }
+      return [...by.values()].sort((a,b)=>a.label.localeCompare(b.label,undefined,{sensitivity:'base'})); }
+    // PURA e testável: aplica filtros (status e projetos ocultos) → ordenação → recorte (limit) → agrupamento,
     // preservando a ordem ordenada dentro de cada grupo e a ordem de aparição entre grupos.
     function organizeSessions(list,opts){ opts=opts||{}; const groupBy=REC_GROUPS.includes(opts.groupBy)?opts.groupBy:'project', sortBy=REC_SORTS.includes(opts.sortBy)?opts.sortBy:'recency', status=REC_STATUS.includes(opts.status)?opts.status:'active'; const now=opts.now||Date.now();
       const grouped=groupBy!=='none', expanded=opts.expanded||new Set();
@@ -2878,7 +2888,7 @@
       // mantém o teto global antigo (`limit`) com o "Mostrar mais" único no rodapé da lista.
       const perGroup=grouped?(opts.perGroupLimit==null?REC_GROUP_PAGE:opts.perGroupLimit):Infinity;
       const globalLimit=grouped?Infinity:(opts.limit==null?Infinity:opts.limit);
-      const filtered=(list||[]).filter(s=> status==='all'?true : status==='archived'?!!s.archived : !s.archived );
+      const hidden=opts.hidden||new Set(), filtered=(list||[]).filter(s=> recStatusMatch(s,status) && !hidden.has(projectLabelOf(s.cwd)) );
       const rank={recency:(a,b)=>(b.updatedAt||0)-(a.updatedAt||0), alpha:(a,b)=>String(a.title||'').localeCompare(String(b.title||''),undefined,{sensitivity:'base'}), cost:(a,b)=>(b.cost||0)-(a.cost||0)||(b.updatedAt||0)-(a.updatedAt||0)}[sortBy];
       const sorted=rank?filtered.slice().sort(rank):filtered.slice();
       const visible=sorted.slice(0,globalLimit); const groups=[]; const idx=new Map();
@@ -2955,9 +2965,12 @@
           w.title='A lista abaixo não inclui as sessões dessas máquinas.'; E.recents.appendChild(w); } }
       secCounts();
       if(E.recOptsLabel) E.recOptsLabel.textContent=(recGroupLabels[recPrefs.groupBy]||'—')+(recPrefs.status!=='active'?(' · '+recStatusLabels[recPrefs.status]):'');
-      const org=organizeSessions(sessions,{groupBy:recPrefs.groupBy,sortBy:recPrefs.sortBy,status:recPrefs.status,limit:shown,perGroupLimit:REC_GROUP_PAGE,expanded:recGroupExpanded});
+      const org=organizeSessions(sessions,{groupBy:recPrefs.groupBy,sortBy:recPrefs.sortBy,status:recPrefs.status,limit:shown,perGroupLimit:REC_GROUP_PAGE,expanded:recGroupExpanded,hidden:recHidden});
       recFilteredTotal=org.total;
-      if(!org.shownCount){ const empty=document.createElement('div'); empty.className='mut'; empty.style.cssText='padding:14px 8px;font-size:12.5px'; empty.textContent=recPrefs.status==='archived'?'Nenhuma conversa arquivada.':'Nenhuma conversa.'; E.recents.appendChild(empty); }
+      // Filtro ligado fica à vista no botão ("9/12"): conversa oculta não pode parecer conversa perdida.
+      const projs=recProjects(sessions,recPrefs.status), projsOff=projs.filter(x=>recHidden.has(x.label)).length;
+      if(E.recProjBtn){ E.recProjBtn.classList.toggle('on',projsOff>0); E.recProjLabel.textContent=projsOff?(projs.length-projsOff)+'/'+projs.length:''; }
+      if(!org.shownCount){ const empty=document.createElement('div'); empty.className='mut'; empty.style.cssText='padding:14px 8px;font-size:12.5px'; empty.textContent=projsOff?'Todos os projetos estão ocultos. Escolha no botão 🔎 quais mostrar.':recPrefs.status==='archived'?'Nenhuma conversa arquivada.':'Nenhuma conversa.'; E.recents.appendChild(empty); }
       org.groups.forEach(g=>{ if(org.groupBy!=='none'){ E.recents.appendChild(renderGroupHeader(g,org.groupBy)); if(recCollapsed.has(groupCollapseKey(org.groupBy,g.key))) return; }
         g.sessions.forEach(s=>E.recents.appendChild(renderRecentRow(s)));
         if(org.groupBy!=='none' && g.total>REC_GROUP_PAGE) E.recents.appendChild(renderGroupMore(g,org.groupBy)); });
@@ -2977,6 +2990,35 @@
       seg('Ordenar por',REC_SORTS,recSortLabels,recPrefs.sortBy,v=>recPrefs.sortBy=v);
       seg('Mostrar',REC_STATUS,recStatusLabels,recPrefs.status,v=>recPrefs.status=v); }
     if(E.recOptsBtn) E.recOptsBtn.onclick=()=>togglePop(E.recOptsBtn,buildRecOptsPop);
+    // Filtro de projetos: busca + marcar quais aparecem. Marcar só atualiza a linha (não refaz a lista), para
+    // o foco do teclado e a rolagem ficarem onde estavam.
+    function buildRecProjPop(p){ p.classList.add('proj-pop'); p.appendChild(ph('Projetos na lista'));
+      const q=document.createElement('input'); q.type='search'; q.className='projq'; q.placeholder='Buscar projeto…'; q.autocomplete='off'; q.spellcheck=false; q.setAttribute('aria-label','Buscar projeto'); p.appendChild(q);
+      const acts=document.createElement('div'); acts.className='optseg'; const showB=document.createElement('button'), hideB=document.createElement('button'); showB.type=hideB.type='button'; acts.appendChild(showB); acts.appendChild(hideB); p.appendChild(acts);
+      const list=document.createElement('div'); list.className='projlist'; p.appendChild(list);
+      let rows=[];
+      const sync=()=>{ const searching=!!q.value.trim();
+        rows.forEach(r=>{ const on=!recHidden.has(r.label); r.box.checked=on; r.row.classList.toggle('off',!on); });
+        showB.textContent=searching?'Mostrar encontrados':'Mostrar todos'; hideB.textContent=searching?'Ocultar encontrados':'Ocultar todos';
+        showB.disabled=searching?!rows.some(r=>recHidden.has(r.label)):!recHidden.size; hideB.disabled=!rows.some(r=>!recHidden.has(r.label)); };
+      const apply=(change)=>{ change(); saveRecHidden(); renderRecents(); sync(); };
+      const draw=()=>{ const needle=workSearchNorm(q.value).trim(); list.innerHTML=''; list.scrollTop=0;
+        rows=recProjects(sessions,recPrefs.status).filter(x=>!needle||workSearchNorm(x.label).includes(needle)).map(x=>{
+          const row=document.createElement('label'); row.className='projrow'; row.title=x.cwd;
+          const box=document.createElement('input'); box.type='checkbox'; box.onchange=()=>apply(()=>{ if(box.checked) recHidden.delete(x.label); else recHidden.add(x.label); });
+          const name=document.createElement('span'); name.className='projname'; name.textContent=x.label;
+          const count=document.createElement('span'); count.className='projcnt'; count.textContent=String(x.count);
+          const only=document.createElement('button'); only.type='button'; only.className='projonly'; only.textContent='só este'; only.title='Mostrar só este projeto';
+          only.onclick=(e)=>{ e.preventDefault(); e.stopPropagation(); apply(()=>{ recProjects(sessions,'all').forEach(o=>recHidden.add(o.label)); recHidden.delete(x.label); }); };
+          [box,name,count,only].forEach(el=>row.appendChild(el)); list.appendChild(row); return {label:x.label,box,row}; });
+        if(!rows.length){ const none=document.createElement('div'); none.className='mut projnone'; none.textContent=needle?'Nenhum projeto encontrado.':'Nenhum projeto nesta lista.'; list.appendChild(none); }
+        sync(); };
+      showB.onclick=()=>apply(()=>{ if(q.value.trim()) rows.forEach(r=>recHidden.delete(r.label)); else recHidden.clear(); });
+      hideB.onclick=()=>apply(()=>rows.forEach(r=>recHidden.add(r.label)));
+      q.oninput=draw; draw();
+      // No toque não foca sozinho: o teclado cobriria a lista que a pessoa abriu para ver.
+      if(window.matchMedia&&window.matchMedia('(hover:hover) and (pointer:fine)').matches) requestAnimationFrame(()=>{ if(q.isConnected) q.focus(); }); }
+    if(E.recProjBtn) E.recProjBtn.onclick=()=>togglePop(E.recProjBtn,buildRecProjPop);
 
     // ---------- seletor de máquina (runners) ----------
     function renderMachines(){
@@ -4005,7 +4047,7 @@
       aiReturnAfterClose=false;
       clearTimeout(aiReopenTimer);
       E.pop.classList.add('hidden');
-      E.pop.classList.remove('usage-pop','ai-pop');
+      E.pop.classList.remove('usage-pop','ai-pop','proj-pop');
       E.pop.innerHTML='';
       E.pop._anchor=null;
       aiReopenTimer=setTimeout(()=>{ if(!E.aiBtn)return; buildAiPop(E.pop); E.pop.classList.remove('hidden'); E.pop._anchor=E.aiBtn; E.pop.scrollTop=0; placePop(); requestAnimationFrame(placePop); },0);
@@ -4013,7 +4055,7 @@
     function closePop(){
       if(aiReturnAfterClose&&E.aiBtn&&!E.pop.classList.contains('hidden')){ reopenAiPopSoon(); return; }
       aiReturnAfterClose=false;
-      E.pop.classList.add('hidden'); E.pop.classList.remove('usage-pop','ai-pop'); E.pop.innerHTML=''; E.pop._anchor=null; E.pop.style.left=''; E.pop.style.top=''; E.pop.style.maxHeight=''; popMode=null;
+      E.pop.classList.add('hidden'); E.pop.classList.remove('usage-pop','ai-pop','proj-pop'); E.pop.innerHTML=''; E.pop._anchor=null; E.pop.style.left=''; E.pop.style.top=''; E.pop.style.maxHeight=''; popMode=null;
     }
     function cssPx(name){ const v=parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)); return Number.isFinite(v)?v:0; }
     function placePop(){
@@ -4032,7 +4074,7 @@
     }
     function openPop(anchor,build){ closePop(); build(E.pop); E.pop.classList.toggle('pop-in-modal',!!(anchor&&anchor.closest&&anchor.closest('.modal'))); E.pop.classList.remove('hidden'); E.pop._anchor=anchor; E.pop.scrollTop=0; placePop(); requestAnimationFrame(placePop); }
     function togglePop(anchor,build){ if(!E.pop.classList.contains('hidden') && E.pop._anchor===anchor) closePop(); else openPop(anchor,build); }
-    function replaceOpenPop(anchor,build){ E.pop.classList.remove('usage-pop','ai-pop'); E.pop.innerHTML=''; build(E.pop); E.pop._anchor=anchor; E.pop.scrollTop=0; placePop(); requestAnimationFrame(placePop); }
+    function replaceOpenPop(anchor,build){ E.pop.classList.remove('usage-pop','ai-pop','proj-pop'); E.pop.innerHTML=''; build(E.pop); E.pop._anchor=anchor; E.pop.scrollTop=0; placePop(); requestAnimationFrame(placePop); }
     E.pop.addEventListener('click',e=>e.stopPropagation());
     document.addEventListener('click',(e)=>{ if(E.pop.classList.contains('hidden'))return; if(E.pop.contains(e.target)||(E.pop._anchor&&E.pop._anchor.contains(e.target)))return; aiReturnAfterClose=false; closePop(); });
     document.addEventListener('keydown',(e)=>{ if(e.key==='Escape'){ aiReturnAfterClose=false; closePop(); } });
@@ -6848,6 +6890,8 @@
           if(historyRunner!==selectedRunner()&&historyKey!==openingSession)return;
           if(openingSession&&historyKey!==openingSession)return;
           if(currentSession && (m.sessionId!==currentSession||historyRunner!==currentSessionRunner)) return;
+          // Conversa que o usuário acabou de criar num projeto oculto: o projeto volta, senão ela nasceria sumida.
+          if(creatingSession&&recHidden.delete(projectLabelOf((m.session&&m.session.cwd)||(pendingNewSession&&pendingNewSession.cwd)||''))) saveRecHidden();
           if(creatingSession&&currentMachine==='all'){
             const s=m.session||{}, opt={id:m.sessionId,runnerId:historyRunner,machine:machineLabel(historyRunner),title:s.title||'Nova sessão',agent:s.agent||(pendingNewSession&&pendingNewSession.agent)||currentAgent,cwd:s.cwd||(pendingNewSession&&pendingNewSession.cwd)||'',updatedAt:Date.now(),started:(m.messages||[]).length>0,source:s.native?'native':'managed',writable:s.writable!==false};
             upsertOptimisticSession(opt); scheduleAllRefresh();

@@ -34,6 +34,7 @@ interface ClientHandle {
   socket(): FakeSocket;
   store: Record<string, string>;
   openSession(id: string, runnerId?: string): void;
+  startNewSession(opts?: { target?: string; cwd?: string }): void;
   organizeSessions(list: any[], opts: any): { groups: any[]; total: number; shownCount: number; groupBy: string; sortBy: string; status: string };
   // Espaço de Soluções + fluxo de subagente (test-only handles).
   el(k: string): any;
@@ -143,9 +144,10 @@ function fakeEl(tag = "div"): any {
 }
 
 /** Load app.js into an isolated scope. `machine` seeds localStorage['jarvis_machine']. */
-function loadClient(opts: { machine?: string; origin?: string; webviewServerUrl?: string; wakePhrase?: string } = {}): ClientHandle {
+function loadClient(opts: { machine?: string; recentsPrefs?: any; origin?: string; webviewServerUrl?: string; wakePhrase?: string } = {}): ClientHandle {
   const store: Record<string, string> = {};
   if (opts.machine) store["jarvis_machine"] = opts.machine;
+  if (opts.recentsPrefs) store["jarvis_recents_prefs"] = JSON.stringify(opts.recentsPrefs);
   if (opts.wakePhrase) store["jarvis"] = JSON.stringify({ wakePhrase: opts.wakePhrase });
 
   const sockets: FakeSocket[] = [];
@@ -172,7 +174,7 @@ function loadClient(opts: { machine?: string; origin?: string; webviewServerUrl?
   }
 
   const document: any = {
-    getElementById: () => fakeEl(), createElement: (t: string) => fakeEl(t),
+    getElementById: () => fakeEl(), createElement: (t: string) => fakeEl(t), createDocumentFragment: () => fakeEl(),
     createTextNode: () => fakeEl("#text"), querySelector: () => fakeEl(), querySelectorAll: () => [],
     addEventListener() {}, removeEventListener() {}, execCommand() {},
     body: fakeEl("body"), documentElement: fakeEl("html"), head: fakeEl("head"),
@@ -205,6 +207,7 @@ function loadClient(opts: { machine?: string; origin?: string; webviewServerUrl?
   get sessions(){ return sessions; },
   get recentsRows(){ return E.recents.children.map(c=>String(c.textContent||'')); },
   openSession: (id,rid)=>openSession(id,rid),
+  startNewSession: (opts)=>{ startNewSession(opts); },
   organizeSessions: (list,opts)=>organizeSessions(list,opts),
   el: (k)=>E[k],
   makeEl: (t)=>document.createElement(t),
@@ -598,6 +601,115 @@ test("organizeSessions: status filter hides archived by default and can show onl
   assert.deepEqual(client.organizeSessions(ORG, { status: "active" }).groups.flatMap((g: any) => g.sessions.map((s: any) => s.id)).sort(), ["a", "b"], "active esconde arquivada 'c'");
   assert.deepEqual(client.organizeSessions(ORG, { status: "archived" }).groups.flatMap((g: any) => g.sessions.map((s: any) => s.id)), ["c"], "archived mostra só 'c'");
   assert.equal(client.organizeSessions(ORG, { status: "all" }).total, 3);
+});
+
+test("organizeSessions: hidden projects leave the list in every grouping", async () => {
+  const client = loadClient();
+  await authenticate(client, MACHINES);
+  for (const groupBy of ["project", "machine", "agent", "date", "none"]) {
+    const org = client.organizeSessions(ORG, { groupBy, status: "all", hidden: new Set(["api"]) });
+    assert.deepEqual(org.groups.flatMap((g: any) => g.sessions.map((s: any) => s.id)), ["c"], groupBy);
+    assert.equal(org.total, 1, "o total (paginação) conta só o que aparece");
+  }
+});
+
+/** O popover do filtro de projetos, lido e acionado como o usuário faz. */
+function projectFilter(client: ClientHandle) {
+  client.el("recProjBtn").onclick();
+  const [, query, actions, list] = client.el("pop").children;
+  const rows = () => list.children.filter((c: any) => c.className.startsWith("projrow"));
+  const row = (label: string) => { const r = rows().find((x: any) => x.children[1].textContent === label); assert.ok(r, `projeto "${label}" no filtro`); return r; };
+  return {
+    labels: () => rows().map((r: any) => r.children[1].textContent),
+    checked: () => rows().filter((r: any) => r.children[0].checked).map((r: any) => r.children[1].textContent),
+    search: (text: string) => { query.value = text; query.oninput(); },
+    toggle: (label: string) => { const box = row(label).children[0]; box.checked = !box.checked; box.onchange(); },
+    only: (label: string) => row(label).children[3].onclick({ preventDefault() {}, stopPropagation() {} }),
+    showAll: actions.children[0], hideAll: actions.children[1],
+  };
+}
+const PROJECTS = { t: "sessions", runnerId: "local", recentDirs: [], sessions: [
+  { id: "1", title: "Conversa api", cwd: "C:\\work\\api", updatedAt: 500 },
+  { id: "2", title: "Conversa web", cwd: "/work/web", updatedAt: 400 },
+  { id: "3", title: "Conversa web 2", cwd: "/outra/web", updatedAt: 300 },
+  { id: "4", title: "Conversa Órion", cwd: "/work/Órion", updatedAt: 200 },
+  { id: "5", title: "Conversa velha", cwd: "/work/legado", updatedAt: 100, archived: true },
+] };
+const shownTitles = (client: ClientHandle) => client.recentsHtml.map((h) => /class="rtitle">([^<]*)/.exec(h)?.[1]).filter(Boolean);
+const savedHidden = (client: ClientHandle) => JSON.parse(client.store["jarvis_recents_prefs"]).hiddenProjects;
+
+test("project filter: search, toggle and 'only this' drive what the list shows", async () => {
+  const client = loadClient();
+  const sock = await authenticate(client, MACHINES);
+  sock.deliver(PROJECTS);
+  assert.equal(client.el("recProjLabel").textContent, "", "sem filtro, o botão não mostra contagem");
+  const filter = projectFilter(client);
+  assert.deepEqual(filter.labels(), ["api", "Órion", "web"], "um por pasta, em ordem alfabética, só do que o status atual mostra");
+  assert.deepEqual(filter.checked(), ["api", "Órion", "web"]);
+
+  filter.toggle("web");
+  assert.deepEqual(shownTitles(client), ["Conversa api", "Conversa Órion"]);
+  assert.equal(client.el("recProjLabel").textContent, "2/3", "o botão denuncia que há projeto oculto");
+  assert.deepEqual(savedHidden(client), ["web"]);
+  filter.toggle("web");
+  assert.equal(client.el("recProjLabel").textContent, "");
+
+  // Busca sem acento; a ação em massa vale só para o que foi encontrado.
+  filter.search("ORI");
+  assert.deepEqual(filter.labels(), ["Órion"]);
+  filter.hideAll.onclick();
+  assert.deepEqual(shownTitles(client), ["Conversa api", "Conversa web", "Conversa web 2"]);
+  filter.search("nada disso");
+  assert.deepEqual(filter.labels(), []);
+  filter.search("");
+  assert.deepEqual(filter.checked(), ["api", "web"], "limpar a busca traz todos de volta, com o estado mantido");
+
+  filter.only("Órion");
+  assert.deepEqual(filter.checked(), ["Órion"]);
+  assert.deepEqual(shownTitles(client), ["Conversa Órion"]);
+  filter.toggle("api");
+  assert.deepEqual(shownTitles(client), ["Conversa api", "Conversa Órion"], "dá para somar projetos depois do 'só este'");
+
+  filter.hideAll.onclick();
+  assert.deepEqual(shownTitles(client), []);
+  assert.ok(client.recentsRows.some((r) => r.includes("projetos estão ocultos")), "lista vazia explica o motivo");
+  filter.showAll.onclick();
+  assert.deepEqual(savedHidden(client), []);
+  assert.equal(shownTitles(client).length, 4);
+});
+
+test("project filter survives a reload and never hides a project it does not know", async () => {
+  const client = loadClient({ recentsPrefs: { groupBy: "date", hiddenProjects: ["web", 7, null, "sumiu"] } });
+  const sock = await authenticate(client, MACHINES);
+  sock.deliver(PROJECTS);
+  assert.deepEqual(shownTitles(client), ["Conversa api", "Conversa Órion"], "vale também agrupado por data");
+  assert.equal(client.el("recProjLabel").textContent, "2/3", "projeto que não existe mais não entra na conta");
+  sock.deliver({ ...PROJECTS, sessions: [...PROJECTS.sessions, { id: "6", title: "Conversa nova", cwd: "/work/novo", updatedAt: 900 }] });
+  assert.ok(shownTitles(client).includes("Conversa nova"), "projeto novo aparece sozinho");
+});
+
+test("creating a conversation in a hidden project brings that project back", async () => {
+  const created = { agent: "claude-code", cwd: "/work/web", title: "Recém-criada" };
+  // "Todas as máquinas": a conversa entra na lista já na resposta da criação.
+  const all = loadClient({ machine: "all", recentsPrefs: { hiddenProjects: ["web", "api"] } });
+  const allSock = await authenticate(all, MACHINES);
+  all.startNewSession({ target: "local", cwd: "/work/web" });
+  allSock.deliver({ t: "history", runnerId: "local", sessionId: "nova", session: created, messages: [] });
+  assert.ok(shownTitles(all).includes("Recém-criada"), "a conversa que acabei de criar precisa aparecer");
+  assert.deepEqual(savedHidden(all), ["api"], "os outros projetos continuam ocultos");
+  // Uma máquina só: a lista nova chega depois, do servidor.
+  const one = loadClient({ recentsPrefs: { hiddenProjects: ["web", "api"] } });
+  const oneSock = await authenticate(one, MACHINES);
+  one.startNewSession({ cwd: "/work/web" });
+  oneSock.deliver({ t: "history", runnerId: "local", sessionId: "nova", session: created, messages: [] });
+  oneSock.deliver({ t: "sessions", runnerId: "local", sessions: [{ id: "nova", updatedAt: 9, ...created }] });
+  assert.deepEqual(shownTitles(one), ["Recém-criada"]);
+  // Só abrir uma conversa que já existia não mexe no filtro.
+  const open = loadClient({ recentsPrefs: { hiddenProjects: ["web"] } });
+  const openSock = await authenticate(open, MACHINES);
+  open.openSession("nova", "local");
+  openSock.deliver({ t: "history", runnerId: "local", sessionId: "nova", session: created, messages: [] });
+  assert.deepEqual(savedHidden(open), ["web"], "abrir não é criar");
 });
 
 test("organizeSessions: alpha and cost sorts reorder the flat set", async () => {
