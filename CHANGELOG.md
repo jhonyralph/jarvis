@@ -1,3 +1,10 @@
+## [0.72.2](https://github.com/jhonyralph/jarvis/compare/v0.72.1...v0.72.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **terminal:** terminal volta a abrir no macOS ([81e177f](https://github.com/jhonyralph/jarvis/commit/81e177fcbb84a1782b0832e80cc67dda97e1a2dd))
+
 ## [0.72.1](https://github.com/jhonyralph/jarvis/compare/v0.72.0...v0.72.1) (2026-12-23)
 
 
