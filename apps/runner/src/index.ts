@@ -1680,6 +1680,9 @@ function connect(): void {
           const terminal = terminals.open({ cwd: m.cwd, shell: m.shell, title: m.title, cols: m.cols, rows: m.rows });
           send({ t: "terminal_opened", reqId: m.reqId, terminal });
         } catch (error: any) {
+          // O Hub troca esta mensagem por "erro no terminal remoto" (texto de runner não é confiável);
+          // sem este log o motivo real não ficaria em lugar nenhum.
+          console.error(`[runner] terminal não abriu: ${String(error?.message ?? error)}`);
           send({ t: "terminal_error", reqId: m.reqId, message: String(error?.message ?? error) });
         }
         return;

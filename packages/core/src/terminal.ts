@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import * as pty from "node-pty";
 import type { TerminalInfo } from "@jarvis/protocol";
 import { childProcessEnv } from "./secret-vault.js";
+import { ensureSpawnHelperExecutable } from "./spawn-helper.js";
 
 export interface TerminalOpenInput {
   cwd?: string;
@@ -71,6 +72,7 @@ export class TerminalManager {
     const rows = clamp(input.rows, 30, 8, 120);
     const now = Date.now();
     const info: TerminalInfo = { id: randomUUID(), title: safeTitle(input, cwd, shell), cwd, shell, cols, rows, createdAt: now, updatedAt: now };
+    ensureSpawnHelperExecutable(); // macOS: sem isto o spawn falha com "posix_spawnp failed."
     const proc = pty.spawn(shell, args, {
       name: "xterm-256color",
       cols,
